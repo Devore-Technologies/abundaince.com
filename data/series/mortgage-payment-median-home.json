@@ -1,19 +1,3851 @@
 {
   "schema_version": 1,
-  "status": "missing",
-  "source_org": "",
-  "source_url": "",
-  "series_id": "",
-  "units": "",
-  "frequency": "",
-  "last_updated": "",
-  "method_notes": "",
-  "gap_treatment": "none",
-  "observations": [],
   "id": "mortgage-payment-median-home",
   "title": "Mortgage payment on a median home",
   "section": "housing",
-  "description": "Monthly principal and interest on a median-priced home. No observations are loaded.",
+  "description": "Derived. Monthly principal and interest equals the payment on a 30-year fixed loan for 80 percent of the Census median new-home price (MSPNHSUS). The interest rate is the last published Freddie Mac 30-year weekly rate (MORTGAGE30US) in that month, divided by 12. Taxes and insurance are excluded. If the price is blank or that month has no published weekly rate, the payment is null. The rate is not carried into a later month.",
+  "status": "available",
+  "source_org": "U.S. Census Bureau and Freddie Mac",
+  "source_url": "https://fred.stlouisfed.org/series/MSPNHSUS",
+  "series_id": "MSPNHSUS/MORTGAGE30US",
+  "units": "U.S. Dollars per month",
+  "frequency": "monthly",
+  "last_updated": "2026-11-25",
+  "method_notes": "Monthly principal and interest equals the payment on a 30-year fixed loan for 80 percent of the Census median new-home price (MSPNHSUS). The interest rate is the last published Freddie Mac 30-year weekly rate (MORTGAGE30US) in that month, divided by 12. Taxes and insurance are excluded. If the price is blank or that month has no published weekly rate, the payment is null. The rate is not carried into a later month.",
   "estimate": false,
-  "ai_attribution": false
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "derived": true,
+  "observations": [
+    {
+      "date": "1963-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1963-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1964-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1965-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1966-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1967-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1968-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1969-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-04-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-05-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-06-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-07-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-08-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-09-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-10-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-11-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1970-12-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-01-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-02-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-03-01",
+      "value": null,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-04-01",
+      "value": 141.36160031271515,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-05-01",
+      "value": 142.0814191696893,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-06-01",
+      "value": 146.56831999603173,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-07-01",
+      "value": 143.5937338039811,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-08-01",
+      "value": 144.16355020796516,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-09-01",
+      "value": 144.45323717970635,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-10-01",
+      "value": 145.02660845482288,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-11-01",
+      "value": 143.89931422838703,
+      "provenance": "derived"
+    },
+    {
+      "date": "1971-12-01",
+      "value": 141.2439322495069,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-01-01",
+      "value": 136.8142484916753,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-02-01",
+      "value": 145.48513650153401,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-03-01",
+      "value": 149.2358010534598,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-04-01",
+      "value": 146.87367931440397,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-05-01",
+      "value": 149.55403681276246,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-06-01",
+      "value": 148.15381939461807,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-07-01",
+      "value": 153.43136369309337,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-08-01",
+      "value": 155.95380517003736,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-09-01",
+      "value": 155.5517631612305,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-10-01",
+      "value": 160.393771153526,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-11-01",
+      "value": 161.82174784889855,
+      "provenance": "derived"
+    },
+    {
+      "date": "1972-12-01",
+      "value": 165.3206411996585,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-01-01",
+      "value": 166.1070613757426,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-02-01",
+      "value": 165.3206411996585,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-03-01",
+      "value": 175.4707068724596,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-04-01",
+      "value": 184.55316328667143,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-05-01",
+      "value": 182.5178045033554,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-06-01",
+      "value": 189.88898116365846,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-07-01",
+      "value": 204.20169567010515,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-08-01",
+      "value": 207.24270832938248,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-09-01",
+      "value": 210.84744169406096,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-10-01",
+      "value": 208.24653885363088,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-11-01",
+      "value": 210.10907036395236,
+      "provenance": "derived"
+    },
+    {
+      "date": "1973-12-01",
+      "value": 220.81728149098643,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-01-01",
+      "value": 210.76265657063766,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-02-01",
+      "value": 213.09968377954792,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-03-01",
+      "value": 219.61273653895447,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-04-01",
+      "value": 224.2738004685475,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-05-01",
+      "value": 230.4169821097093,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-06-01",
+      "value": 227.96139485165216,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-07-01",
+      "value": 245.83093899039142,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-08-01",
+      "value": 245.16478880840825,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-09-01",
+      "value": 254.78697524045222,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-10-01",
+      "value": 259.84676817937367,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-11-01",
+      "value": 255.71451410031204,
+      "provenance": "derived"
+    },
+    {
+      "date": "1974-12-01",
+      "value": 252.89441744434097,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-01-01",
+      "value": 245.69132365400478,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-02-01",
+      "value": 244.39802791993114,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-03-01",
+      "value": 246.6344627902792,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-04-01",
+      "value": 248.72778288919784,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-05-01",
+      "value": 251.7636711754227,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-06-01",
+      "value": 241.78314079028664,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-07-01",
+      "value": 246.0272837309194,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-08-01",
+      "value": 246.33257695359816,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-09-01",
+      "value": 258.753928018378,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-10-01",
+      "value": 267.6272012969386,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-11-01",
+      "value": 267.16645256822466,
+      "provenance": "derived"
+    },
+    {
+      "date": "1975-12-01",
+      "value": 273.18077907632613,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-01-01",
+      "value": 265.3872996537183,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-02-01",
+      "value": 268.7368585575275,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-03-01",
+      "value": 274.40110147794377,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-04-01",
+      "value": 272.5130205044717,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-05-01",
+      "value": 275.14879444890255,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-06-01",
+      "value": 294.09506043356765,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-07-01",
+      "value": 286.5760413218209,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-08-01",
+      "value": 284.5145573516747,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-09-01",
+      "value": 286.96147118543917,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-10-01",
+      "value": 288.99145851714997,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-11-01",
+      "value": 289.55645801571677,
+      "provenance": "derived"
+    },
+    {
+      "date": "1976-12-01",
+      "value": 289.66352443129875,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-01-01",
+      "value": 285.8391574599135,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-02-01",
+      "value": 295.61261682566135,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-03-01",
+      "value": 289.4456044957697,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-04-01",
+      "value": 307.33363049682464,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-05-01",
+      "value": 313.09574926256647,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-06-01",
+      "value": 310.1229127975453,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-07-01",
+      "value": 310.8809936211103,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-08-01",
+      "value": 313.4396849266338,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-09-01",
+      "value": 309.40586618282066,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-10-01",
+      "value": 327.9064231298346,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-11-01",
+      "value": 331.3505240652986,
+      "provenance": "derived"
+    },
+    {
+      "date": "1977-12-01",
+      "value": 339.22889530391984,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-01-01",
+      "value": 338.16045293761437,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-02-01",
+      "value": 347.0508077372948,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-03-01",
+      "value": 350.13066109461914,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-04-01",
+      "value": 356.36453110528794,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-05-01",
+      "value": 380.55058794306564,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-06-01",
+      "value": 389.0463846143829,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-07-01",
+      "value": 376.6532942465568,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-08-01",
+      "value": 387.2374886907422,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-09-01",
+      "value": 394.8466828319652,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-10-01",
+      "value": 405.1696171040665,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-11-01",
+      "value": 421.856811863094,
+      "provenance": "derived"
+    },
+    {
+      "date": "1978-12-01",
+      "value": 434.0496853579041,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-01-01",
+      "value": 437.66771060364266,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-02-01",
+      "value": 444.2000644932493,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-03-01",
+      "value": 440.1967636944937,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-04-01",
+      "value": 459.22505116159067,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-05-01",
+      "value": 468.98103668326905,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-06-01",
+      "value": 492.99811626244184,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-07-01",
+      "value": 489.1537330754596,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-08-01",
+      "value": 492.62562545419286,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-09-01",
+      "value": 516.8394390554431,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-10-01",
+      "value": 512.6605183076714,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-11-01",
+      "value": 561.4963026217187,
+      "provenance": "derived"
+    },
+    {
+      "date": "1979-12-01",
+      "value": 540.4072396124523,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-01-01",
+      "value": 552.3164561388573,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-02-01",
+      "value": 598.3766229684943,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-03-01",
+      "value": 674.6659201251016,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-04-01",
+      "value": 689.0189972130842,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-05-01",
+      "value": 566.3116243160351,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-06-01",
+      "value": 548.0840600241717,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-07-01",
+      "value": 533.7543679065898,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-08-01",
+      "value": 559.0828790328861,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-09-01",
+      "value": 622.8451903525489,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-10-01",
+      "value": 621.8206949544691,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-11-01",
+      "value": 644.091794844943,
+      "provenance": "derived"
+    },
+    {
+      "date": "1980-12-01",
+      "value": 675.5993737157344,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-01-01",
+      "value": 686.8395358141505,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-02-01",
+      "value": 682.371986648025,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-03-01",
+      "value": 691.8062206109952,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-04-01",
+      "value": 728.894281825608,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-05-01",
+      "value": 798.3119100989557,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-06-01",
+      "value": 767.7324509535476,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-07-01",
+      "value": 797.6421853590043,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-08-01",
+      "value": 850.6960388785811,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-09-01",
+      "value": 808.8107543077547,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-10-01",
+      "value": 859.1627514347186,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-11-01",
+      "value": 821.7813427474457,
+      "provenance": "derived"
+    },
+    {
+      "date": "1981-12-01",
+      "value": 781.9066621771858,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-01-01",
+      "value": 780.4472944635644,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-02-01",
+      "value": 771.5564093460704,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-03-01",
+      "value": 768.1890014372351,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-04-01",
+      "value": 792.0019221064955,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-05-01",
+      "value": 773.7609117274799,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-06-01",
+      "value": 778.2526150615788,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-07-01",
+      "value": 792.5443647377559,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-08-01",
+      "value": 748.7156786618341,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-09-01",
+      "value": 694.0826690813508,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-10-01",
+      "value": 667.3102495119358,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-11-01",
+      "value": 686.0143910425058,
+      "provenance": "derived"
+    },
+    {
+      "date": "1982-12-01",
+      "value": 660.168963232465,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-01-01",
+      "value": 655.0444483815706,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-02-01",
+      "value": 652.1773791411314,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-03-01",
+      "value": 635.2551194507237,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-04-01",
+      "value": 648.4771102370705,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-05-01",
+      "value": 644.4214275208508,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-06-01",
+      "value": 668.9040008985079,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-07-01",
+      "value": 696.1866625850622,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-08-01",
+      "value": 717.3000721265203,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-09-01",
+      "value": 749.881910497208,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-10-01",
+      "value": 692.1515365704018,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-11-01",
+      "value": 692.1515365704018,
+      "provenance": "derived"
+    },
+    {
+      "date": "1983-12-01",
+      "value": 692.1515365704018,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-01-01",
+      "value": 688.1844152426621,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-02-01",
+      "value": 713.2901050644454,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-03-01",
+      "value": 720.87069218912,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-04-01",
+      "value": 740.9386431624744,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-05-01",
+      "value": 775.7137917652288,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-06-01",
+      "value": 788.6140174909781,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-07-01",
+      "value": 799.3147713053537,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-08-01",
+      "value": 797.048117897304,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-09-01",
+      "value": 784.0447369977253,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-10-01",
+      "value": 761.8025302450525,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-11-01",
+      "value": 751.8198311370846,
+      "provenance": "derived"
+    },
+    {
+      "date": "1984-12-01",
+      "value": 699.7845261821757,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-01-01",
+      "value": 728.0287608723866,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-02-01",
+      "value": 722.5916846044452,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-03-01",
+      "value": 760.4347475516031,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-04-01",
+      "value": 763.9538291815325,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-05-01",
+      "value": 694.3572281390113,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-06-01",
+      "value": 718.1357200758769,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-07-01",
+      "value": 677.1098661036382,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-08-01",
+      "value": 691.1152546755095,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-09-01",
+      "value": 705.8674457567545,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-10-01",
+      "value": 706.4315741540728,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-11-01",
+      "value": 695.0885467962781,
+      "provenance": "derived"
+    },
+    {
+      "date": "1985-12-01",
+      "value": 674.4603736034427,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-01-01",
+      "value": 654.0176410804285,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-02-01",
+      "value": 656.9534760288665,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-03-01",
+      "value": 627.9748503389899,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-04-01",
+      "value": 641.7604225783117,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-05-01",
+      "value": 667.3785646321029,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-06-01",
+      "value": 673.9481216322763,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-07-01",
+      "value": 682.993890013313,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-08-01",
+      "value": 638.5991658286717,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-09-01",
+      "value": 672.5773481646452,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-10-01",
+      "value": 670.5228437245506,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-11-01",
+      "value": 632.3223637984199,
+      "provenance": "derived"
+    },
+    {
+      "date": "1986-12-01",
+      "value": 627.437520084152,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-01-01",
+      "value": 638.5837972445153,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-02-01",
+      "value": 616.6404369910376,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-03-01",
+      "value": 635.0989086721399,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-04-01",
+      "value": 698.6864671858182,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-05-01",
+      "value": 780.2250706604416,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-06-01",
+      "value": 787.8901415096776,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-07-01",
+      "value": 753.9742626023186,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-08-01",
+      "value": 770.714833934666,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-09-01",
+      "value": 812.6673825062271,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-10-01",
+      "value": 809.4487403797784,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-11-01",
+      "value": 859.6968263699297,
+      "provenance": "derived"
+    },
+    {
+      "date": "1987-12-01",
+      "value": 825.5072552939815,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-01-01",
+      "value": 846.7258402401654,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-02-01",
+      "value": 770.0721436175518,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-03-01",
+      "value": 763.8966426296892,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-04-01",
+      "value": 797.7190139148796,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-05-01",
+      "value": 810.2385562144042,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-06-01",
+      "value": 809.2860652123743,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-07-01",
+      "value": 862.8082108256812,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-08-01",
+      "value": 816.1760906353775,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-09-01",
+      "value": 847.6946981577921,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-10-01",
+      "value": 807.3451257365572,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-11-01",
+      "value": 800.643328208363,
+      "provenance": "derived"
+    },
+    {
+      "date": "1988-12-01",
+      "value": 905.0655772505546,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-01-01",
+      "value": 833.6903744489744,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-02-01",
+      "value": 883.335924854169,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-03-01",
+      "value": 951.2404045203506,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-04-01",
+      "value": 891.2061257110952,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-05-01",
+      "value": 870.8318083574032,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-06-01",
+      "value": 867.2123552647362,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-07-01",
+      "value": 801.3874204010227,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-08-01",
+      "value": 878.1245837672761,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-09-01",
+      "value": 853.8411834354611,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-10-01",
+      "value": 850.4708237538623,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-11-01",
+      "value": 858.4201288809813,
+      "provenance": "derived"
+    },
+    {
+      "date": "1989-12-01",
+      "value": 862.7365565543114,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-01-01",
+      "value": 881.2686486339151,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-02-01",
+      "value": 914.2532847541196,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-03-01",
+      "value": 853.8264660136839,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-04-01",
+      "value": 955.9971783463266,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-05-01",
+      "value": 902.0538786688505,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-06-01",
+      "value": 888.6761745321936,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-07-01",
+      "value": 831.9388599372868,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-08-01",
+      "value": 848.0830975748962,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-09-01",
+      "value": 808.0602232792822,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-10-01",
+      "value": 854.5534079736466,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-11-01",
+      "value": 827.7256364954667,
+      "provenance": "derived"
+    },
+    {
+      "date": "1990-12-01",
+      "value": 867.6826690981926,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-01-01",
+      "value": 800.6745611094673,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-02-01",
+      "value": 791.8921964009454,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-03-01",
+      "value": 825.4675386376962,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-04-01",
+      "value": 816.0665043898481,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-05-01",
+      "value": 776.9295738456974,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-06-01",
+      "value": 812.3277100025226,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-07-01",
+      "value": 807.2200388916,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-08-01",
+      "value": 788.0401799749102,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-09-01",
+      "value": 766.9181539453971,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-10-01",
+      "value": 782.8307500322542,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-11-01",
+      "value": 742.4091803625263,
+      "provenance": "derived"
+    },
+    {
+      "date": "1991-12-01",
+      "value": 740.1088463750094,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-01-01",
+      "value": 750.4379778509222,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-02-01",
+      "value": 742.9739480496448,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-03-01",
+      "value": 771.0566134219397,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-04-01",
+      "value": 762.0991868460036,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-05-01",
+      "value": 701.514590143442,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-06-01",
+      "value": 760.9022030838346,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-07-01",
+      "value": 695.9669826947161,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-08-01",
+      "value": 725.6482714824557,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-09-01",
+      "value": 702.8122829698989,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-10-01",
+      "value": 748.4564197613895,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-11-01",
+      "value": 777.6078078764612,
+      "provenance": "derived"
+    },
+    {
+      "date": "1992-12-01",
+      "value": 749.4959599696531,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-01-01",
+      "value": 683.4829174612373,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-02-01",
+      "value": 725.9546129827205,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-03-01",
+      "value": 699.2145085527765,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-04-01",
+      "value": 705.5383543384385,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-05-01",
+      "value": 726.6237172880454,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-06-01",
+      "value": 685.5381909842151,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-07-01",
+      "value": 676.1731287916956,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-08-01",
+      "value": 671.7790245697225,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-09-01",
+      "value": 685.2484726841101,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-10-01",
+      "value": 655.9268469293205,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-11-01",
+      "value": 713.7006696301669,
+      "provenance": "derived"
+    },
+    {
+      "date": "1993-12-01",
+      "value": 674.0560364948727,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-01-01",
+      "value": 668.5952377234205,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-02-01",
+      "value": 713.8583009239624,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-03-01",
+      "value": 761.9109380895084,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-04-01",
+      "value": 780.3915239410962,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-05-01",
+      "value": 801.2654062835466,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-06-01",
+      "value": 818.1739181469228,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-07-01",
+      "value": 770.1652873793744,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-08-01",
+      "value": 824.5082247268484,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-09-01",
+      "value": 821.4733057785171,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-10-01",
+      "value": 851.9619506577486,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-11-01",
+      "value": 854.924302184042,
+      "provenance": "derived"
+    },
+    {
+      "date": "1994-12-01",
+      "value": 883.0163629429467,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-01-01",
+      "value": 832.8787354118439,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-02-01",
+      "value": 848.0942034524907,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-03-01",
+      "value": 790.8422176937892,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-04-01",
+      "value": 806.1115508589999,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-05-01",
+      "value": 774.8363453756498,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-06-01",
+      "value": 750.0782979581896,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-07-01",
+      "value": 753.6989181175768,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-08-01",
+      "value": 782.8694578998704,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-09-01",
+      "value": 735.7478116887683,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-10-01",
+      "value": 752.5707303095567,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-11-01",
+      "value": 755.1134378970692,
+      "provenance": "derived"
+    },
+    {
+      "date": "1995-12-01",
+      "value": 745.8968391035386,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-01-01",
+      "value": 702.0271929130733,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-02-01",
+      "value": 766.0650280893022,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-03-01",
+      "value": 780.6484734581511,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-04-01",
+      "value": 815.5787447883296,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-05-01",
+      "value": 803.5558541251688,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-06-01",
+      "value": 844.5701559558149,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-07-01",
+      "value": 861.8000227790053,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-08-01",
+      "value": 811.0929514710741,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-09-01",
+      "value": 828.3832146284497,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-10-01",
+      "value": 832.9224028044571,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-11-01",
+      "value": 804.2710322705511,
+      "provenance": "derived"
+    },
+    {
+      "date": "1996-12-01",
+      "value": 821.6709895106403,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-01-01",
+      "value": 841.4831089361098,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-02-01",
+      "value": 811.6843877475997,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-03-01",
+      "value": 866.3023642729518,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-04-01",
+      "value": 887.2190029173707,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-05-01",
+      "value": 822.9732093559661,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-06-01",
+      "value": 817.452772234129,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-07-01",
+      "value": 810.535794472269,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-08-01",
+      "value": 811.8151669083765,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-09-01",
+      "value": 800.8020551397545,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-10-01",
+      "value": 769.1547144719465,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-11-01",
+      "value": 785.0399074060251,
+      "provenance": "derived"
+    },
+    {
+      "date": "1997-12-01",
+      "value": 775.7573430210971,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-01-01",
+      "value": 797.2831950178532,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-02-01",
+      "value": 837.8545376474661,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-03-01",
+      "value": 819.3074690547672,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-04-01",
+      "value": 799.681599265915,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-05-01",
+      "value": 821.164615608255,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-06-01",
+      "value": 784.5400437618205,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-07-01",
+      "value": 795.4160804344502,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-08-01",
+      "value": 817.7956922608818,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-09-01",
+      "value": 795.2158388199603,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-10-01",
+      "value": 808.2510203787701,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-11-01",
+      "value": 785.9169688800707,
+      "provenance": "derived"
+    },
+    {
+      "date": "1998-12-01",
+      "value": 797.7882239984623,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-01-01",
+      "value": 793.5889676457105,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-02-01",
+      "value": 842.152190860385,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-03-01",
+      "value": 835.5270681794005,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-04-01",
+      "value": 845.0497239833331,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-05-01",
+      "value": 840.9491854983281,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-06-01",
+      "value": 902.4507315177066,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-07-01",
+      "value": 902.3223960134632,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-08-01",
+      "value": 891.4876282407854,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-09-01",
+      "value": 936.2502031996695,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-10-01",
+      "value": 942.0844653860458,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-11-01",
+      "value": 985.7832498892473,
+      "provenance": "derived"
+    },
+    {
+      "date": "1999-12-01",
+      "value": 972.9153787750876,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-01-01",
+      "value": 982.6567180986094,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-02-01",
+      "value": 981.5310839024512,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-03-01",
+      "value": 990.4164710927702,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-04-01",
+      "value": 966.2957087577706,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-05-01",
+      "value": 1024.34706849991,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-06-01",
+      "value": 959.5223568093339,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-07-01",
+      "value": 1004.329488192271,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-08-01",
+      "value": 977.0324626744177,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-09-01",
+      "value": 995.2714012589161,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-10-01",
+      "value": 1003.6139627724754,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-11-01",
+      "value": 999.3268680904574,
+      "provenance": "derived"
+    },
+    {
+      "date": "2000-12-01",
+      "value": 873.5766232973551,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-01-01",
+      "value": 925.5774186098058,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-02-01",
+      "value": 910.9499207940471,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-03-01",
+      "value": 877.0916641851875,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-04-01",
+      "value": 943.8109173454588,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-05-01",
+      "value": 951.9325849571723,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-06-01",
+      "value": 965.4682029954894,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-07-01",
+      "value": 934.2459044962294,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-08-01",
+      "value": 917.0504308955143,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-09-01",
+      "value": 860.7608238118585,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-10-01",
+      "value": 878.8417625152205,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-11-01",
+      "value": 896.5058501618313,
+      "provenance": "derived"
+    },
+    {
+      "date": "2001-12-01",
+      "value": 974.6405543795804,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-01-01",
+      "value": 991.8070418097068,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-02-01",
+      "value": 997.6817931323071,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-03-01",
+      "value": 993.9323852900045,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-04-01",
+      "value": 983.7911687863264,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-05-01",
+      "value": 940.1327636262243,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-06-01",
+      "value": 968.7967074877232,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-07-01",
+      "value": 873.1991493508422,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-08-01",
+      "value": 878.4238745469688,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-09-01",
+      "value": 850.4490153614337,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-10-01",
+      "value": 937.8640787481252,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-11-01",
+      "value": 881.2610023826289,
+      "provenance": "derived"
+    },
+    {
+      "date": "2002-12-01",
+      "value": 940.6669248426133,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-01-01",
+      "value": 862.1832256873518,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-02-01",
+      "value": 876.8301095103569,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-03-01",
+      "value": 879.2642983292131,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-04-01",
+      "value": 888.5524371776078,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-05-01",
+      "value": 869.467974163681,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-06-01",
+      "value": 829.1417999555536,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-07-01",
+      "value": 906.4147845016436,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-08-01",
+      "value": 945.3022681146977,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-09-01",
+      "value": 918.9354887695098,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-10-01",
+      "value": 925.0005766128762,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-11-01",
+      "value": 981.6486646137881,
+      "provenance": "derived"
+    },
+    {
+      "date": "2003-12-01",
+      "value": 925.0273847931222,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-01-01",
+      "value": 970.627972828533,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-02-01",
+      "value": 1006.3274664424478,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-03-01",
+      "value": 941.5748318069737,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-04-01",
+      "value": 1067.384290105781,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-05-01",
+      "value": 1050.5012606817927,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-06-01",
+      "value": 1062.4816010557863,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-07-01",
+      "value": 1027.512236485864,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-08-01",
+      "value": 1025.9899857993373,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-09-01",
+      "value": 984.6483798228738,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-10-01",
+      "value": 1057.2607281971568,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-11-01",
+      "value": 1044.6765655493157,
+      "provenance": "derived"
+    },
+    {
+      "date": "2004-12-01",
+      "value": 1078.9179545026136,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-01-01",
+      "value": 1031.3789707791157,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-02-01",
+      "value": 1100.629436414138,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-03-01",
+      "value": 1104.5373986245131,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-04-01",
+      "value": 1106.7914629622148,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-05-01",
+      "value": 1054.2634461452762,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-06-01",
+      "value": 1030.4239309524435,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-07-01",
+      "value": 1072.3699600615216,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-08-01",
+      "value": 1123.368356940538,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-09-01",
+      "value": 1141.9510389969898,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-10-01",
+      "value": 1188.7259847807306,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-11-01",
+      "value": 1175.5489205569277,
+      "provenance": "derived"
+    },
+    {
+      "date": "2005-12-01",
+      "value": 1171.5591753320668,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-01-01",
+      "value": 1189.7971593322652,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-02-01",
+      "value": 1236.680213874307,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-03-01",
+      "value": 1188.7190916999282,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-04-01",
+      "value": 1310.367708861995,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-05-01",
+      "value": 1219.5466328490313,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-06-01",
+      "value": 1265.7947472293588,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-07-01",
+      "value": 1231.6535585913673,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-08-01",
+      "value": 1225.6019744849812,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-09-01",
+      "value": 1123.7515150750528,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-10-01",
+      "value": 1253.0134374315398,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-11-01",
+      "value": 1168.962169533109,
+      "provenance": "derived"
+    },
+    {
+      "date": "2006-12-01",
+      "value": 1196.429836316788,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-01-01",
+      "value": 1253.1076463077982,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-02-01",
+      "value": 1231.4628716399093,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-03-01",
+      "value": 1281.2269310535255,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-04-01",
+      "value": 1183.158913863214,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-05-01",
+      "value": 1228.559404284477,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-06-01",
+      "value": 1211.9569854617127,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-07-01",
+      "value": 1269.633299397142,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-08-01",
+      "value": 1189.6581203149813,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-09-01",
+      "value": 1204.9911218349382,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-10-01",
+      "value": 1163.8705590654195,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-11-01",
+      "value": 1207.626408634925,
+      "provenance": "derived"
+    },
+    {
+      "date": "2007-12-01",
+      "value": 1112.129781669152,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-01-01",
+      "value": 1076.7252548226782,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-02-01",
+      "value": 1207.0074126927955,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-03-01",
+      "value": 1082.1876496584844,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-04-01",
+      "value": 1185.6386414837846,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-05-01",
+      "value": 1109.268153607385,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-06-01",
+      "value": 1178.5915331492606,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-07-01",
+      "value": 1202.4159920399031,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-08-01",
+      "value": 1105.8944475733638,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-09-01",
+      "value": 1090.596771843715,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-10-01",
+      "value": 1073.5723839692446,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-11-01",
+      "value": 1059.4662849963497,
+      "provenance": "derived"
+    },
+    {
+      "date": "2008-12-01",
+      "value": 997.2901437818643,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-01-01",
+      "value": 906.0745818505961,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-02-01",
+      "value": 907.7625367029651,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-03-01",
+      "value": 865.8367506784296,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-04-01",
+      "value": 917.9344241735425,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-05-01",
+      "value": 944.9256419843244,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-06-01",
+      "value": 966.6307180076004,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-07-01",
+      "value": 946.2562639903554,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-08-01",
+      "value": 903.6357484950291,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-09-01",
+      "value": 934.4451666134195,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-10-01",
+      "value": 926.9202605357295,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-11-01",
+      "value": 916.2593613557076,
+      "provenance": "derived"
+    },
+    {
+      "date": "2009-12-01",
+      "value": 971.2666229598913,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-01-01",
+      "value": 934.9433136283951,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-02-01",
+      "value": 958.3977458803922,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-03-01",
+      "value": 964.321200297216,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-04-01",
+      "value": 900.6801048521213,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-05-01",
+      "value": 965.2549487773795,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-06-01",
+      "value": 909.6728420908056,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-07-01",
+      "value": 863.781134831946,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-08-01",
+      "value": 903.5011804534441,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-09-01",
+      "value": 904.7888671594986,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-10-01",
+      "value": 801.7214509722515,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-11-01",
+      "value": 879.7367670384003,
+      "provenance": "derived"
+    },
+    {
+      "date": "2010-12-01",
+      "value": 1019.4040788588932,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-01-01",
+      "value": 1007.7772126188352,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-02-01",
+      "value": 939.8622120310845,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-03-01",
+      "value": 931.9179079120478,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-04-01",
+      "value": 940.9665379187727,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-05-01",
+      "value": 910.4563979405841,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-06-01",
+      "value": 974.7885957062123,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-07-01",
+      "value": 937.3676354457047,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-08-01",
+      "value": 861.1573567817961,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-09-01",
+      "value": 829.7940910725587,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-10-01",
+      "value": 868.9839505907194,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-11-01",
+      "value": 816.505270580374,
+      "provenance": "derived"
+    },
+    {
+      "date": "2011-12-01",
+      "value": 829.8707181212482,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-01-01",
+      "value": 844.7000396064811,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-02-01",
+      "value": 910.7318631165939,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-03-01",
+      "value": 914.767866300711,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-04-01",
+      "value": 889.853336975582,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-05-01",
+      "value": 886.217996032417,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-06-01",
+      "value": 852.2901465571302,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-07-01",
+      "value": 851.7658725413218,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-08-01",
+      "value": 919.791773209234,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-09-01",
+      "value": 903.2825755505913,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-10-01",
+      "value": 878.1253910844291,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-11-01",
+      "value": 860.5525317192125,
+      "provenance": "derived"
+    },
+    {
+      "date": "2012-12-01",
+      "value": 910.6904403363786,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-01-01",
+      "value": 906.850632595489,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-02-01",
+      "value": 953.5182196035186,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-03-01",
+      "value": 933.1001927594748,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-04-01",
+      "value": 990.9144672084846,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-05-01",
+      "value": 984.1849340866621,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-06-01",
+      "value": 1048.160763018271,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-07-01",
+      "value": 1039.2743979156255,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-08-01",
+      "value": 1036.0679787002332,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-09-01",
+      "value": 1070.66682613874,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-10-01",
+      "value": 1021.6746358591065,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-11-01",
+      "value": 1095.7297169097824,
+      "provenance": "derived"
+    },
+    {
+      "date": "2013-12-01",
+      "value": 1114.1168171392883,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-01-01",
+      "value": 1070.66682613874,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-02-01",
+      "value": 1071.4321645509333,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-03-01",
+      "value": 1130.9184395944462,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-04-01",
+      "value": 1090.6095782869015,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-05-01",
+      "value": 1106.6640870046808,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-06-01",
+      "value": 1114.7576382903328,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-07-01",
+      "value": 1086.5147408827468,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-08-01",
+      "value": 1127.5917188047722,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-09-01",
+      "value": 1023.0239274086883,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-10-01",
+      "value": 1131.600864966734,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-11-01",
+      "value": 1135.1803591836633,
+      "provenance": "derived"
+    },
+    {
+      "date": "2014-12-01",
+      "value": 1133.52213017069,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-01-01",
+      "value": 1069.9429182918402,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-02-01",
+      "value": 1068.347014360336,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-03-01",
+      "value": 1054.040431497081,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-04-01",
+      "value": 1081.7633171290222,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-05-01",
+      "value": 1080.8876033965948,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-06-01",
+      "value": 1091.520266470706,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-07-01",
+      "value": 1113.6933765312333,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-08-01",
+      "value": 1097.54829619869,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-09-01",
+      "value": 1124.6332829198045,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-10-01",
+      "value": 1105.420777959628,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-11-01",
+      "value": 1186.7227195091593,
+      "provenance": "derived"
+    },
+    {
+      "date": "2015-12-01",
+      "value": 1136.0913569477289,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-01-01",
+      "value": 1073.7438127986402,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-02-01",
+      "value": 1114.995549362091,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-03-01",
+      "value": 1117.8347823617798,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-04-01",
+      "value": 1166.3110646996327,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-05-01",
+      "value": 1079.005548076464,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-06-01",
+      "value": 1115.164070247147,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-07-01",
+      "value": 1065.7127072349022,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-08-01",
+      "value": 1064.433949408579,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-09-01",
+      "value": 1119.6578138894292,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-10-01",
+      "value": 1083.7132884103478,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-11-01",
+      "value": 1207.4490575915593,
+      "provenance": "derived"
+    },
+    {
+      "date": "2016-12-01",
+      "value": 1297.6577173734916,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-01-01",
+      "value": 1231.6344006715858,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-02-01",
+      "value": 1160.2579508749634,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-03-01",
+      "value": 1249.5384398536585,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-04-01",
+      "value": 1192.4996883070921,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-05-01",
+      "value": 1228.481996267319,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-06-01",
+      "value": 1186.4711159674425,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-07-01",
+      "value": 1221.3750145422391,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-08-01",
+      "value": 1174.094040415636,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-09-01",
+      "value": 1240.2523193939044,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-10-01",
+      "value": 1211.448677348725,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-11-01",
+      "value": 1295.7668908476887,
+      "provenance": "derived"
+    },
+    {
+      "date": "2017-12-01",
+      "value": 1309.590527527248,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-01-01",
+      "value": 1281.7572415225584,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-02-01",
+      "value": 1310.79175853809,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-03-01",
+      "value": 1349.9890073073177,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-04-01",
+      "value": 1286.3985294856486,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-05-01",
+      "value": 1292.7861303466618,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-06-01",
+      "value": 1265.9967412174478,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-07-01",
+      "value": 1333.7497485028869,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-08-01",
+      "value": 1305.846548217771,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-09-01",
+      "value": 1365.3093495163291,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-10-01",
+      "value": 1387.5222184468266,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-11-01",
+      "value": 1296.3662950706355,
+      "provenance": "derived"
+    },
+    {
+      "date": "2018-12-01",
+      "value": 1344.280597679203,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-01-01",
+      "value": 1232.1335528321013,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-02-01",
+      "value": 1277.5841848270231,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-03-01",
+      "value": 1194.8927089976157,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-04-01",
+      "value": 1326.214575111072,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-05-01",
+      "value": 1192.8603494254892,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-06-01",
+      "value": 1152.366525906942,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-07-01",
+      "value": 1142.228295053487,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-08-01",
+      "value": 1186.414212196427,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-09-01",
+      "value": 1153.9364889151072,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-10-01",
+      "value": 1198.862585628017,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-11-01",
+      "value": 1204.816190215006,
+      "provenance": "derived"
+    },
+    {
+      "date": "2019-12-01",
+      "value": 1219.2774163746308,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-01-01",
+      "value": 1182.9956334500082,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-02-01",
+      "value": 1184.548018100365,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-03-01",
+      "value": 1179.0117323108473,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-04-01",
+      "value": 1074.8548811011647,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-05-01",
+      "value": 1086.0310501563245,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-06-01",
+      "value": 1116.1982147132803,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-07-01",
+      "value": 1079.2735540460928,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-08-01",
+      "value": 1071.5878536538999,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-09-01",
+      "value": 1106.1727952182987,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-10-01",
+      "value": 1102.622371159654,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-11-01",
+      "value": 1085.2778745198777,
+      "provenance": "derived"
+    },
+    {
+      "date": "2020-12-01",
+      "value": 1096.6614508296739,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-01-01",
+      "value": 1155.7470684577415,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-02-01",
+      "value": 1180.6696625998634,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-03-01",
+      "value": 1181.1573249548987,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-04-01",
+      "value": 1225.9178366911433,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-05-01",
+      "value": 1249.0286305557124,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-06-01",
+      "value": 1221.0479460125387,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-07-01",
+      "value": 1265.554884986573,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-08-01",
+      "value": 1335.7567557182228,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-09-01",
+      "value": 1345.7936363037309,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-10-01",
+      "value": 1431.0978890134877,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-11-01",
+      "value": 1433.4086478432691,
+      "provenance": "derived"
+    },
+    {
+      "date": "2021-12-01",
+      "value": 1404.4482158958929,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-01-01",
+      "value": 1495.0494581831485,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-02-01",
+      "value": 1516.17370608899,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-03-01",
+      "value": 1736.9830452408976,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-04-01",
+      "value": 1909.0114032758247,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-05-01",
+      "value": 1865.141061585072,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-06-01",
+      "value": 2004.4709166417465,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-07-01",
+      "value": 1967.5554443749381,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-08-01",
+      "value": 1972.6774694001188,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-09-01",
+      "value": 2241.4375845200907,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-10-01",
+      "value": 2469.726444046558,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-11-01",
+      "value": 2180.717000312355,
+      "provenance": "derived"
+    },
+    {
+      "date": "2022-12-01",
+      "value": 2145.716608544195,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-01-01",
+      "value": 1985.268991018704,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-02-01",
+      "value": 2191.000596636015,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-03-01",
+      "value": 2177.9168791366974,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-04-01",
+      "value": 2094.2489231025547,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-05-01",
+      "value": 2145.3521665979865,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-06-01",
+      "value": 2157.961169452032,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-07-01",
+      "value": 2275.1947956413364,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-08-01",
+      "value": 2389.4481389005614,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-09-01",
+      "value": 2339.291194841647,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-10-01",
+      "value": 2402.0557123212852,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-11-01",
+      "value": 2337.5142452446835,
+      "provenance": "derived"
+    },
+    {
+      "date": "2023-12-01",
+      "value": 2139.4186502441007,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-01-01",
+      "value": 2219.537660684525,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-02-01",
+      "value": 2226.654625518578,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-03-01",
+      "value": 2273.6761675511175,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-04-01",
+      "value": 2248.4625761773946,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-05-01",
+      "value": 2211.760447044502,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-06-01",
+      "value": 2172.4297170299096,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-07-01",
+      "value": 2232.8369513215252,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-08-01",
+      "value": 2020.0259941868965,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-09-01",
+      "value": 2037.12524851317,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-10-01",
+      "value": 2205.1823268689623,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-11-01",
+      "value": 2075.7628516452396,
+      "provenance": "derived"
+    },
+    {
+      "date": "2024-12-01",
+      "value": 2217.3971779460753,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-01-01",
+      "value": 2274.9825646452377,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-02-01",
+      "value": 2156.072431940584,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-03-01",
+      "value": 2120.5383653428235,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-04-01",
+      "value": 2159.2945559367986,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-05-01",
+      "value": 2235.9140667343227,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-06-01",
+      "value": 2127.6046237392165,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-07-01",
+      "value": 2055.169923680597,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-08-01",
+      "value": 2126.338983944632,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-09-01",
+      "value": 2063.9028691850203,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-10-01",
+      "value": 1974.1890985975897,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-11-01",
+      "value": 1978.4228208718346,
+      "provenance": "derived"
+    },
+    {
+      "date": "2025-12-01",
+      "value": 2091.358425868846,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-01-01",
+      "value": 2017.7202379520509,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-02-01",
+      "value": 1971.8824029845728,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-03-01",
+      "value": 1990.9386099253768,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-04-01",
+      "value": 2058.4559086377467,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-05-01",
+      "value": 2101.469682231234,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-06-01",
+      "value": 2072.036750182819,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-07-01",
+      "value": 2040.983130787615,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-08-01",
+      "value": 1999.3409057010167,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-09-01",
+      "value": 2095.9139548869693,
+      "provenance": "derived"
+    },
+    {
+      "date": "2026-10-01",
+      "value": 2133.3617726219204,
+      "provenance": "derived"
+    }
+  ]
 }

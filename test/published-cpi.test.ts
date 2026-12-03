@@ -161,5 +161,45 @@ describe("published series", () => {
     assert.match(carInsurance.method_notes, /10-year window/);
     assert.equal(valueOn(carInsurance, "2025-10-01"), null);
     assert.equal(valueOn(carInsurance, "2025-11-01"), null);
+
+    const housing = [
+      ["fhfa-purchase-only", "HPIPONM226S", "2026-09-01", 444.44],
+      ["rents", "CUSR0000SEHA", "2026-10-01", 451.337],
+      ["owners-equivalent-rent", "CUSR0000SEHC", "2026-10-01", 446.687],
+      ["new-home-price", "MSPNHSUS", "2026-10-01", 391300],
+      ["new-home-price-quarterly", "MSPUS", "2026-07-01", 393300],
+      ["mortgage-rate", "MORTGAGE30US", "2026-11-25", 7.21],
+      ["household-income", "MEHOINUSA646N", "2025-01-01", 87460],
+    ] as const;
+    for (const [id, seriesId, date, value] of housing) {
+      const item = series.find((entry) => entry.id === id);
+      assert.ok(item, id);
+      assert.equal(item.status, "available");
+      assert.equal(item.section, "housing");
+      assert.equal(item.series_id, seriesId);
+      assert.equal(valueOn(item, date), value);
+      assert.equal(item.derived, undefined);
+    }
+    const quarterlyPrice = series.find((item) => item.id === "new-home-price-quarterly");
+    assert.ok(quarterlyPrice);
+    assert.match(quarterlyPrice.description, /New Houses/);
+    assert.equal(quarterlyPrice.source_org, "U.S. Census Bureau");
+    const rate = series.find((item) => item.id === "mortgage-rate");
+    assert.ok(rate);
+    assert.equal(rate.source_org, "Freddie Mac");
+    assert.match(rate.method_notes, /citation required/);
+    const payment = series.find((item) => item.id === "mortgage-payment-median-home");
+    const ratio = series.find((item) => item.id === "price-to-income");
+    assert.ok(payment && ratio);
+    assert.equal(payment.derived, true);
+    assert.equal(ratio.derived, true);
+    assert.equal(payment.observations.every((observation) => observation.provenance === "derived"), true);
+    assert.equal(valueOn(payment, "1963-01-01"), null);
+    assert.equal(valueOn(ratio, "2026-07-01"), null);
+    assert.match(payment.method_notes, /80 percent/);
+    const paymentPage = pages.find((page) => page.path === "series/mortgage-payment-median-home/index.html");
+    assert.ok(paymentPage);
+    assert.match(paymentPage.html, /Derived/);
+    assert.equal(series.some((item) => /case-shiller|zillow|truflation|manheim/i.test(item.id + item.title + item.description)), false);
   });
 });

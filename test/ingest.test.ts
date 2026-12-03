@@ -132,6 +132,38 @@ describe("public source parsers", () => {
     assert.equal(facts.seasonalAdjustment, "Not Seasonally Adjusted");
   });
 
+  it("reads a quarterly FRED observation and a thousands separator", () => {
+    const facts = readFredSeriesFacts(
+      [
+        '<meta property="og:title" content="Median Sales Price of New Houses Sold for the United States">',
+        '<span class="series-meta-value-units">Dollars</span>,</div><div class="default-text">Not Seasonally Adjusted</span>',
+        '<span class="series-meta-value-frequency">Quarterly</span>',
+        '<span class="series-meta-updated-date">Oct 27, 2026</span>',
+        'Q3 2026: <span class="series-meta-observation-value">393,300</span>',
+        '<a class="note-source series-source" href="http://www.census.gov/">U.S. Census Bureau</a>',
+      ].join("\n"),
+    );
+    assert.equal(facts.frequency, "quarterly");
+    assert.equal(facts.latestDate, "2026-07-01");
+    assert.equal(facts.latestValue, 393300);
+  });
+
+  it("reads an annual FRED observation as the first of that year", () => {
+    const facts = readFredSeriesFacts(
+      [
+        '<meta property="og:title" content="Median Household Income in the United States">',
+        '<span class="series-meta-value-units">Current Dollars</span>,</div><div class="default-text">Not Seasonally Adjusted</span>',
+        '<span class="series-meta-value-frequency">Annual</span>',
+        '<span class="series-meta-updated-date">Sep 9, 2026</span>',
+        '2025: <span class="series-meta-observation-value">87,460</span>',
+        '<a class="note-source series-source" href="http://www.census.gov/">U.S. Census Bureau</a>',
+      ].join("\n"),
+    );
+    assert.equal(facts.frequency, "annual");
+    assert.equal(facts.latestDate, "2025-01-01");
+    assert.equal(facts.latestValue, 87460);
+  });
+
   it("reads a BLS cu.series row without rewriting the base period", () => {
     const catalog = parseCuSeriesCatalog(
       [

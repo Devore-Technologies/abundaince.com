@@ -10,6 +10,8 @@ Headline CPI-U and core CPI-U (not seasonally adjusted) are the reference lines.
 
 The household basket is loaded from public BLS prices and CPI item indexes, plus the EIA weekly regular gasoline price. Item indexes that FRED does not publish cover the ten years the unregistered BLS API returns.
 
+Housing uses the FHFA purchase-only index, BLS rent and owners' equivalent rent, Census new-home prices and household income, and the Freddie Mac 30-year mortgage rate. The mortgage payment and price-to-income lines are derived from those published series.
+
 A series with no loaded file is an explicit card: **Series not available yet**. Those cards are not charts. Case-Shiller is not listed. It is a proprietary index.
 
 ## Modules
@@ -27,7 +29,7 @@ The site is split so the pages can move to another host later. These pieces do n
 ## Data rules
 
 - A published series needs `source_org`, `source_url`, `series_id`, `units`, `frequency`, `last_updated`, and `method_notes`.
-- Observations are `{ "date", "value", "provenance" }`. `provenance` must be `"source"`. Copy the number. Do not invent one.
+- Observations are `{ "date", "value", "provenance" }`. `provenance` is `"source"` for a copied number. A calculated series sets `derived` to true and uses `"derived"`. Do not invent an input. If an input is missing, the calculated period is null.
 - A month the source did not publish is stored as `"value": null`. Do not interpolate, carry forward, or omit the month from a monthly series. `gap_treatment` must be `"none"`. The validator fails the build otherwise.
 - Indexing a chart to 100, or a 12-month percent change, only rescales published pairs. A pair with a null month is skipped.
 - `ai_attribution: true` requires `estimate: true`. Once the series has observations, `method_notes` must explain the estimate, and the page prints that method.
@@ -74,6 +76,8 @@ The site is split so the pages can move to another host later. These pieces do n
 To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the public FRED CSV (or the FRED API when `FRED_API_KEY` is set) and checks every overlapping month against BLS. It refuses to write the file if the two sources disagree.
 
 `npm run fetch:cpi-items` reloads the seasonally adjusted and not seasonally adjusted CPI groups from the keyless FRED CSV at `https://fred.stlouisfed.org/graph/fredgraph.csv?id=ID`. It also reads the FRED series page for the title, units, frequency, seasonal adjustment, source, and latest observation. The file is not written if that page disagrees with the CSV.
+
+`npm run fetch:housing` reloads the public housing series from the same FRED CSV. The mortgage payment and the price-to-income ratio are calculated from Census new-home prices. They are labeled derived. A period with a missing input stays null.
 
 `npm run fetch:basket` reloads the household basket the same way. Groceries, eggs, ground beef, electricity, tenants and household insurance, and new and used vehicles come from the FRED CSV. Weekly gasoline is FRED series GASREGW, checked against the EIA weekly regular all-formulations series EMM_EPMR_PTE_NUS_DPG. Motor vehicle insurance, health insurance, day care and preschool, and college tuition are not on FRED. Those four are copied from the BLS public API, which returns ten years without a registration key. The older history is left out, not estimated.
 

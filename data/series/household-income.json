@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "id": "household-income",
+  "title": "Median household income",
+  "section": "housing",
+  "description": "Median Household Income in the United States. Not Seasonally Adjusted.",
+  "status": "available",
+  "source_org": "U.S. Census Bureau",
+  "source_url": "https://fred.stlouisfed.org/series/MEHOINUSA646N",
+  "series_id": "MEHOINUSA646N",
+  "units": "Current Dollars",
+  "frequency": "annual",
+  "last_updated": "2026-09-16",
+  "method_notes": "Not Seasonally Adjusted annual series MEHOINUSA646N, copied on 2026-12-03 from the FRED public CSV. No API key was used. The FRED series page names the source as U.S. Census Bureau and the units as Current Dollars. A blank cell is stored as null. A annual period the CSV skips is stored as null. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2025-01-01, matched the CSV.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": [
+    {
+      "date": "1984-01-01",
+      "value": 22420,
+      "provenance": "source"
+    },
+    {
+      "date": "1985-01-01",
+      "value": 23620,
+      "provenance": "source"
+    },
+    {
+      "date": "1986-01-01",
+      "value": 24900,
+      "provenance": "source"
+    },
+    {
+      "date": "1987-01-01",
+      "value": 26060,
+      "provenance": "source"
+    },
+    {
+      "date": "1988-01-01",
+      "value": 27230,
+      "provenance": "source"
+    },
+    {
+      "date": "1989-01-01",
+      "value": 28910,
+      "provenance": "source"
+    },
+    {
+      "date": "1990-01-01",
+      "value": 29940,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-01-01",
+      "value": 30130,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-01-01",
+      "value": 30640,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-01-01",
+      "value": 31240,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-01-01",
+      "value": 32260,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-01-01",
+      "value": 34080,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-01-01",
+      "value": 35490,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-01-01",
+      "value": 37010,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-01-01",
+      "value": 38890,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-01-01",
+      "value": 40700,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-01-01",
+      "value": 41990,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-01-01",
+      "value": 42230,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-01-01",
+      "value": 42410,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-01-01",
+      "value": 43320,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-01-01",
+      "value": 44330,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-01-01",
+      "value": 46330,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-01-01",
+      "value": 48200,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-01-01",
+      "value": 50230,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-01-01",
+      "value": 50300,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-01-01",
+      "value": 49780,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-01-01",
+      "value": 49280,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-01-01",
+      "value": 50050,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-01-01",
+      "value": 51020,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-01-01",
+      "value": 53590,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-01-01",
+      "value": 53660,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-01-01",
+      "value": 56520,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-01-01",
+      "value": 59040,
+      "provenance": "source"
+    },
+    {
+      "date": "2017-01-01",
+      "value": 61140,
+      "provenance": "source"
+    },
+    {
+      "date": "2018-01-01",
+      "value": 63180,
+      "provenance": "source"
+    },
+    {
+      "date": "2019-01-01",
+      "value": 68700,
+      "provenance": "source"
+    },
+    {
+      "date": "2020-01-01",
+      "value": 68010,
+      "provenance": "source"
+    },
+    {
+      "date": "2021-01-01",
+      "value": 70780,
+      "provenance": "source"
+    },
+    {
+      "date": "2022-01-01",
+      "value": 74580,
+      "provenance": "source"
+    },
+    {
+      "date": "2023-01-01",
+      "value": 80610,
+      "provenance": "source"
+    },
+    {
+      "date": "2024-01-01",
+      "value": 83160,
+      "provenance": "source"
+    },
+    {
+      "date": "2025-01-01",
+      "value": 87460,
+      "provenance": "source"
+    }
+  ]
+}

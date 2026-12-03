@@ -81,7 +81,17 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "housing",
     title: "Housing",
-    lede: "Sale prices, rents, the mortgage payment on a median home, and the ratio of price to income. None of these files are loaded yet.",
-    seriesIds: ["rents", "mortgage-payment-median-home", "price-to-income"],
+    lede: "Public home prices, rents, the mortgage rate, and two derived lines. The FHFA purchase-only index is the home-price line. The mortgage payment and the price-to-income ratio are calculated from Census new-home prices and are labeled derived. A period with a missing input is left blank.",
+    seriesIds: [
+      "fhfa-purchase-only",
+      "rents",
+      "owners-equivalent-rent",
+      "new-home-price",
+      "new-home-price-quarterly",
+      "mortgage-rate",
+      "household-income",
+      "mortgage-payment-median-home",
+      "price-to-income",
+    ],
   },
 ];

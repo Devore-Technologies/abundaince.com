@@ -11,7 +11,7 @@ export type Frequency = (typeof FREQUENCIES)[number];
 export interface Observation {
   date: string;
   value: number | null;
-  /** Only "source" is valid. Any other value means the number was not copied from the source. */
+  /** "source" for a copied observation. "derived" for a value calculated from published inputs. */
   provenance: string;
   note?: string;
 }
@@ -34,6 +34,8 @@ export interface Series {
   ai_attribution: boolean;
   /** Only "none" is valid. Gaps are stored as null, not filled. */
   gap_treatment: string;
+  /** True when every observation is calculated from other published series. */
+  derived?: boolean;
   observations: Observation[];
 }
 
