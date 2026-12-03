@@ -71,7 +71,7 @@ The site is split so the pages can move to another host later. These pieces do n
 
 To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the public FRED CSV (or the FRED API when `FRED_API_KEY` is set) and checks every overlapping month against BLS. It refuses to write the file if the two sources disagree.
 
-`npm run fetch:cpi-items` reloads the seasonally adjusted CPI groups from the keyless FRED CSV at `https://fred.stlouisfed.org/graph/fredgraph.csv?id=ID`. It also reads the FRED series page for the title, units, frequency, seasonal adjustment, source, and latest observation. The file is not written if that page disagrees with the CSV.
+`npm run fetch:cpi-items` reloads the seasonally adjusted and not seasonally adjusted CPI groups from the keyless FRED CSV at `https://fred.stlouisfed.org/graph/fredgraph.csv?id=ID`. It also reads the FRED series page for the title, units, frequency, seasonal adjustment, source, and latest observation. The file is not written if that page disagrees with the CSV.
 
 ## Fetch CPI
 

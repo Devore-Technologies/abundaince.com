@@ -96,5 +96,31 @@ describe("published series", () => {
     assert.match(saPage.html, /Frequency: monthly/);
     assert.match(saPage.html, /1-month percent change/);
     assert.match(saPage.html, /CPIAUCNS/);
+
+    const nsaIds = [
+      ["cpi-food-nsa", "CPIUFDNS"],
+      ["cpi-food-at-home-nsa", "CUUR0000SAF11"],
+      ["cpi-food-away-from-home-nsa", "CUUR0000SEFV"],
+      ["cpi-energy-nsa", "CPIENGNS"],
+      ["cpi-housing-nsa", "CPIHOSNS"],
+      ["cpi-shelter-nsa", "CUUR0000SAH1"],
+      ["cpi-apparel-nsa", "CPIAPPNS"],
+      ["cpi-transportation-nsa", "CPITRNNS"],
+      ["cpi-medical-care-nsa", "CPIMEDNS"],
+      ["cpi-recreation-nsa", "CPIRECNS"],
+      ["cpi-education-and-communication-nsa", "CPIEDUNS"],
+      ["cpi-other-goods-and-services-nsa", "CPIOGSNS"],
+      ["cpi-commodities-nsa", "CUUR0000SAC"],
+      ["cpi-services-nsa", "CUUR0000SAS"],
+    ] as const;
+    for (const [id, fredId] of nsaIds) {
+      const item = series.find((entry) => entry.id === id);
+      assert.ok(item, id);
+      assert.equal(item.status, "available");
+      assert.equal(item.series_id, fredId);
+      assert.match(item.description, /Not Seasonally Adjusted/);
+      assert.equal(item.source_org, "U.S. Bureau of Labor Statistics");
+      assert.equal(valueOn(item, "2025-10-01"), null);
+    }
   });
 });

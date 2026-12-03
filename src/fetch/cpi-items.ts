@@ -8,6 +8,7 @@ import { fetchPublicFredSeries, type PublicFredSpec } from "./fred.ts";
 
 const BLS = "U.S. Bureau of Labor Statistics";
 const SA = "Seasonally Adjusted" as const;
+const NSA = "Not Seasonally Adjusted" as const;
 
 export const CPI_ITEM_SPECS: readonly PublicFredSpec[] = [
   { id: "cpi-u-headline-sa", title: "Headline CPI-U (SA)", section: "cpi", seriesId: "CPIAUCSL", sourceOrg: BLS, seasonalAdjustment: SA },
@@ -26,6 +27,20 @@ export const CPI_ITEM_SPECS: readonly PublicFredSpec[] = [
   { id: "cpi-other-goods-and-services", title: "Other goods and services", section: "cpi", seriesId: "CPIOGSSL", sourceOrg: BLS, seasonalAdjustment: SA },
   { id: "cpi-commodities", title: "Commodities", section: "cpi", seriesId: "CUSR0000SAC", sourceOrg: BLS, seasonalAdjustment: SA },
   { id: "cpi-services", title: "Services", section: "cpi", seriesId: "CUSR0000SAS", sourceOrg: BLS, seasonalAdjustment: SA },
+  { id: "cpi-food-nsa", title: "Food (NSA)", section: "cpi", seriesId: "CPIUFDNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-food-at-home-nsa", title: "Food at home (NSA)", section: "cpi", seriesId: "CUUR0000SAF11", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-food-away-from-home-nsa", title: "Food away from home (NSA)", section: "cpi", seriesId: "CUUR0000SEFV", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-energy-nsa", title: "Energy (NSA)", section: "cpi", seriesId: "CPIENGNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-housing-nsa", title: "Housing (NSA)", section: "cpi", seriesId: "CPIHOSNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-shelter-nsa", title: "Shelter (NSA)", section: "cpi", seriesId: "CUUR0000SAH1", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-apparel-nsa", title: "Apparel (NSA)", section: "cpi", seriesId: "CPIAPPNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-transportation-nsa", title: "Transportation (NSA)", section: "cpi", seriesId: "CPITRNNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-medical-care-nsa", title: "Medical care (NSA)", section: "cpi", seriesId: "CPIMEDNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-recreation-nsa", title: "Recreation (NSA)", section: "cpi", seriesId: "CPIRECNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-education-and-communication-nsa", title: "Education and communication (NSA)", section: "cpi", seriesId: "CPIEDUNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-other-goods-and-services-nsa", title: "Other goods and services (NSA)", section: "cpi", seriesId: "CPIOGSNS", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-commodities-nsa", title: "Commodities (NSA)", section: "cpi", seriesId: "CUUR0000SAC", sourceOrg: BLS, seasonalAdjustment: NSA },
+  { id: "cpi-services-nsa", title: "Services (NSA)", section: "cpi", seriesId: "CUUR0000SAS", sourceOrg: BLS, seasonalAdjustment: NSA },
 ];
 
 export async function fetchCpiItems(now = new Date()): Promise<Series[]> {
