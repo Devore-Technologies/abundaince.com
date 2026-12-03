@@ -78,9 +78,9 @@ const FREQUENCY_LABELS: Record<string, FredPageFacts["frequency"]> = {
 
 /** Read the fields a FRED series page prints. Does not invent a unit, frequency, or date. */
 export function readFredSeriesFacts(html: string): FredPageFacts {
-  const title = html.match(/<meta property="og:title" content="([^"]+)"/)?.[1]?.trim();
+  const title = decodeHtml(html.match(/<meta property="og:title" content="([^"]+)"/)?.[1]?.trim() ?? "");
   if (!title) throw new Error("FRED page did not include a series title");
-  const units = html.match(/series-meta-value-units">([^<]+)/)?.[1]?.trim();
+  const units = decodeHtml(html.match(/series-meta-value-units">([^<]+)/)?.[1]?.trim() ?? "");
   if (!units) throw new Error("FRED page did not include units");
   const aroundUnits = html.match(/series-meta-value-units">[^<]*<\/span>([\s\S]{0,240})/)?.[1] ?? "";
   const seasonalAdjustment = /Not Seasonally Adjusted/.test(aroundUnits)
@@ -89,22 +89,22 @@ export function readFredSeriesFacts(html: string): FredPageFacts {
       ? "Seasonally Adjusted"
       : undefined;
   if (!seasonalAdjustment) throw new Error("FRED page did not include seasonal adjustment");
-  const frequencyLabel = html.match(/series-meta-value-frequency">\s*([^<]+)/)?.[1]?.trim();
+  const frequencyHtml = html.match(/series-meta-value-frequency">([\s\S]*?)<\/span>/)?.[1];
+  const frequencyLabel = frequencyHtml
+    ?.replace(/<br\s*\/?>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!frequencyLabel) throw new Error("FRED page did not include a frequency");
-  const frequency = FREQUENCY_LABELS[frequencyLabel];
+  const frequencyName = frequencyLabel.replace(/,.*$/, "").trim();
+  const frequency = FREQUENCY_LABELS[frequencyName];
   if (!frequency) throw new Error(`FRED frequency is not supported: ${frequencyLabel}`);
   const source = html.match(/class="note-source[^"]*"[^>]*href="([^"]+)"[^>]*>\s*([^<]+)/);
   if (!source) throw new Error("FRED page did not include a source");
   const sourceHref = source[1].trim();
-  const sourceOrg = source[2].trim().replace(/\s+/g, " ");
+  const sourceOrg = decodeHtml(source[2].trim().replace(/\s+/g, " "));
   if (!sourceOrg || !/^https?:\/\//.test(sourceHref)) throw new Error("FRED page source is incomplete");
-  const latest = html.match(/([A-Z][a-z]{2})\s+(\d{4}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
-  if (!latest) throw new Error("FRED page did not include a latest observation");
-  const month = SHORT_MONTHS[latest[1]];
-  if (!month) throw new Error(`FRED latest observation has an unknown month: ${latest[1]}`);
-  const latestDate = `${latest[2]}-${month}-01`;
-  if (!isIsoDate(latestDate)) throw new Error("FRED latest observation date is invalid");
-  const latestRaw = latest[3].trim();
+  const latest = readLatestObservation(html);
   return {
     title,
     units,
@@ -114,9 +114,34 @@ export function readFredSeriesFacts(html: string): FredPageFacts {
     lastUpdated: readFredUpdatedDate(html),
     sourceOrg,
     sourceHref,
-    latestDate,
-    latestValue: parseSourceNumber(latestRaw),
+    latestDate: latest.date,
+    latestValue: latest.value,
   };
+}
+
+function readLatestObservation(html: string): { date: string; value: number | null } {
+  const iso = html.match(/(\d{4}-\d{2}-\d{2}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
+  const named = html.match(/([A-Z][a-z]{2})\s+(\d{4}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
+  const isoAt = iso?.index ?? Number.POSITIVE_INFINITY;
+  const namedAt = named?.index ?? Number.POSITIVE_INFINITY;
+  if (iso && isoAt <= namedAt) {
+    if (!isIsoDate(iso[1])) throw new Error(`FRED latest observation date is invalid: ${iso[1]}`);
+    return { date: iso[1], value: parseSourceNumber(iso[2].trim()) };
+  }
+  if (!named) throw new Error("FRED page did not include a latest observation");
+  const month = SHORT_MONTHS[named[1]];
+  if (!month) throw new Error(`FRED latest observation has an unknown month: ${named[1]}`);
+  const date = `${named[2]}-${month}-01`;
+  if (!isIsoDate(date)) throw new Error("FRED latest observation date is invalid");
+  return { date, value: parseSourceNumber(named[3].trim()) };
+}
+
+function decodeHtml(value: string): string {
+  return value
+    .replaceAll("&amp;", "&")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'")
+    .replace(/&#(\d+);/g, (_, digits: string) => String.fromCodePoint(Number(digits)));
 }
 
 export function parseFredApiObservations(payload: unknown): DatedValue[] {
@@ -139,6 +164,42 @@ export function parseFredApiUpdated(payload: unknown): string {
   const date = raw.slice(0, 10);
   if (!isIsoDate(date)) throw new Error("FRED API last_updated is not a date");
   return date;
+}
+
+export interface CuSeriesRecord {
+  seriesId: string;
+  seasonal: string;
+  periodicity: string;
+  basePeriod: string;
+  title: string;
+  beginYear: string;
+  beginPeriod: string;
+  endYear: string;
+  endPeriod: string;
+}
+
+/** Read the public BLS cu.series catalog. The series title and base period come from that file. */
+export function parseCuSeriesCatalog(text: string): Map<string, CuSeriesRecord> {
+  const catalog = new Map<string, CuSeriesRecord>();
+  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
+    if (line.trim() === "" || line.startsWith("series_id")) continue;
+    const parts = line.split("\t");
+    if (parts.length < 13) continue;
+    const seriesId = parts[0].trim();
+    if (!seriesId) continue;
+    catalog.set(seriesId, {
+      seriesId,
+      seasonal: parts[3].trim(),
+      periodicity: parts[4].trim(),
+      basePeriod: parts[6].trim(),
+      title: parts[7].trim(),
+      beginYear: parts[9].trim(),
+      beginPeriod: parts[10].trim(),
+      endYear: parts[11].trim(),
+      endPeriod: parts[12].trim(),
+    });
+  }
+  return catalog;
 }
 
 export function parseBlsSeries(input: unknown): DatedValue[] {

@@ -4,6 +4,7 @@ import {
   agreeOnOverlap,
   buildPublicFredSeries,
   parseBlsSeries,
+  parseCuSeriesCatalog,
   parseFredCsv,
   parseFredUpdatedLabel,
   readFredSeriesFacts,
@@ -111,6 +112,37 @@ describe("public source parsers", () => {
         ),
       /does not match the CSV/,
     );
+  });
+
+  it("reads a weekly FRED page, including a frequency label with a comma", () => {
+    const facts = readFredSeriesFacts(
+      [
+        '<meta property="og:title" content="US Regular All Formulations Gas Price">',
+        '<span class="series-meta-value-units">Dollars per Gallon</span>,</div><div class="default-text">Not Seasonally Adjusted</span>',
+        '<span class="series-meta-value-frequency">Weekly,<br />Ending Monday</span>',
+        '<span class="series-meta-updated-date">Dec 1, 2026</span>',
+        '2026-11-30: <span class="series-meta-observation-value">3.505</span>',
+        '<a class="note-source series-source" href="http://www.eia.gov/">U.S. Energy Information Administration</a>',
+      ].join("\n"),
+    );
+    assert.equal(facts.frequency, "weekly");
+    assert.equal(facts.frequencyLabel, "Weekly, Ending Monday");
+    assert.equal(facts.latestDate, "2026-11-30");
+    assert.equal(facts.latestValue, 3.505);
+    assert.equal(facts.seasonalAdjustment, "Not Seasonally Adjusted");
+  });
+
+  it("reads a BLS cu.series row without rewriting the base period", () => {
+    const catalog = parseCuSeriesCatalog(
+      [
+        "series_id\tarea_code\titem_code\tseasonal\tperiodicity_code\tbase_code\tbase_period\tseries_title\tfootnote_codes\tbegin_year\tbegin_period\tend_year\tend_period",
+        "CUUR0000SETE\t0000\tSETE\tU\tR\tS\t1982-84=100\tMotor vehicle insurance in U.S. city average, all urban consumers, not seasonally adjusted\t\t1935\tM13\t2026\tM10",
+      ].join("\n"),
+    );
+    const row = catalog.get("CUUR0000SETE");
+    assert.equal(row?.basePeriod, "1982-84=100");
+    assert.equal(row?.seasonal, "U");
+    assert.equal(row?.title.startsWith("Motor vehicle insurance"), true);
   });
 
   it("rejects an overlap where one source has a number and the other has a gap", () => {

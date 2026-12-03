@@ -44,7 +44,8 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
     if (partner.units !== series.units && !sameIndex) {
       charts.push(figure(seriesToSvg([series, partner], { transform: "index100", from, title: `${series.title} and ${partner.title}, indexed to 100` }), [series, partner], "index100"));
     }
-    charts.push(figure(seriesToSvg([series, partner], { transform: "yoy", from, title: `12-month percent change, ${series.title} and ${partner.title}` }), [series, partner], "yoy"));
+    const changeName = series.frequency === "weekly" && partner.frequency === "weekly" ? "52-week" : "12-month";
+    charts.push(figure(seriesToSvg([series, partner], { transform: "yoy", from, title: `${changeName} percent change, ${series.title} and ${partner.title}` }), [series, partner], "yoy"));
     if (series.series_id === "CPIAUCSL" || series.series_id === "CPILFESL") {
       charts.push(figure(seriesToSvg([series, partner], { transform: "mom", from, title: `1-month percent change, ${series.title} and ${partner.title}` }), [series, partner], "mom"));
     }
@@ -55,10 +56,13 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
 
   const badge = series.estimate ? `<p class="badge">Estimate</p>` : "";
   const method = series.method_notes.trim() ? `<p class="method">${escapeHtml(series.method_notes)}</p>` : "";
+  const weeklyNote = partner && series.frequency === "weekly" && partner.frequency === "monthly"
+    ? `<p class="method">The weekly series is plotted with the monthly series using the last published weekly value in each month. Weeks are not averaged. A month with no published week is left blank.</p>`
+    : "";
   const changeNote = charts.length > 1
     ? `<p class="method">A percent change is the ratio of two published values. If either value is missing, that change is omitted.</p>`
     : "";
-  return `<article class="series">${badge}<${heading}>${escapeHtml(series.title)}</${heading}><p>${escapeHtml(series.description)}</p>${latestLine(series)}${charts.join("")}${unpublishedCaption(series)}${changeNote}${method}${renderTable(series)}<p><a href="/data/${escapeHtml(series.id)}.json">Data file</a></p></article>`;
+  return `<article class="series">${badge}<${heading}>${escapeHtml(series.title)}</${heading}><p>${escapeHtml(series.description)}</p>${latestLine(series)}${charts.join("")}${unpublishedCaption(series)}${weeklyNote}${changeNote}${method}${renderTable(series)}<p><a href="/data/${escapeHtml(series.id)}.json">Data file</a></p></article>`;
 }
 
 export function renderSite(series: Series[]): SitePage[] {
@@ -145,10 +149,12 @@ function renderCompactCard(series: Series): string {
 }
 
 function figure(svg: string, seriesList: Series[], transform: "level" | "yoy" | "mom" | "index100"): string {
-  return `<figure class="chart">${svg}<figcaption>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform))).join("")}</figcaption></figure>`;
+  return `<figure class="chart">${svg}<figcaption>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform, seriesList))).join("")}</figcaption></figure>`;
 }
 
-function unitsFor(series: Series, transform: "level" | "yoy" | "mom" | "index100"): string {
+function unitsFor(series: Series, transform: "level" | "yoy" | "mom" | "index100", seriesList: Series[]): string {
+  const mixedWeekly = seriesList.some((item) => item.frequency === "weekly") && seriesList.some((item) => item.frequency === "monthly");
+  if (transform === "yoy" && series.frequency === "weekly" && !mixedWeekly) return `52-week percent change, computed from ${series.units}`;
   if (transform === "yoy") return `12-month percent change, computed from ${series.units}`;
   if (transform === "mom") return `1-month percent change, computed from ${series.units}`;
   if (transform === "index100") return `Index, 100 at the first shared published month. Original units: ${series.units}`;
@@ -168,7 +174,9 @@ function laterStart(left: Series, right: Series): string | undefined {
   const a = left.observations[0]?.date;
   const b = right.observations[0]?.date;
   if (!a || !b) return undefined;
-  return a > b ? a : b;
+  const start = a > b ? a : b;
+  if (left.frequency === "weekly" || right.frequency === "weekly") return `${start.slice(0, 7)}-01`;
+  return start;
 }
 
 function indexBase(units: string): string | null {
@@ -180,7 +188,8 @@ function indexBase(units: string): string | null {
 function latestLine(series: Series): string {
   const latest = [...series.observations].reverse().find((observation) => observation.value !== null);
   if (!latest || latest.value === null) return `<p class="latest">${escapeHtml(series.title)}: no published value.</p>`;
-  return `<p class="latest">${escapeHtml(series.title)}: ${formatFull(latest.value)} (${escapeHtml(formatMonth(latest.date))}).</p>`;
+  const when = series.frequency === "weekly" || series.frequency === "daily" ? latest.date : formatMonth(latest.date);
+  return `<p class="latest">${escapeHtml(series.title)}: ${formatFull(latest.value)} (${escapeHtml(when)}).</p>`;
 }
 
 function unpublishedCaption(series: Series): string {

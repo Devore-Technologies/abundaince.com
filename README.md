@@ -8,6 +8,8 @@ This repository is a scaffold. It has no Cloudflare account id, no API token, an
 
 Headline CPI-U and core CPI-U (not seasonally adjusted) are the reference lines. Seasonally adjusted headline, core, and the CPI-U groups are drawn from the FRED public CSV of the BLS series. October 2025 is null where the source published no value. The chart leaves that month blank.
 
+The household basket is loaded from public BLS prices and CPI item indexes, plus the EIA weekly regular gasoline price. Item indexes that FRED does not publish cover the ten years the unregistered BLS API returns.
+
 A series with no loaded file is an explicit card: **Series not available yet**. Those cards are not charts. Case-Shiller is not listed. It is a proprietary index.
 
 ## Modules
@@ -72,6 +74,8 @@ The site is split so the pages can move to another host later. These pieces do n
 To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the public FRED CSV (or the FRED API when `FRED_API_KEY` is set) and checks every overlapping month against BLS. It refuses to write the file if the two sources disagree.
 
 `npm run fetch:cpi-items` reloads the seasonally adjusted and not seasonally adjusted CPI groups from the keyless FRED CSV at `https://fred.stlouisfed.org/graph/fredgraph.csv?id=ID`. It also reads the FRED series page for the title, units, frequency, seasonal adjustment, source, and latest observation. The file is not written if that page disagrees with the CSV.
+
+`npm run fetch:basket` reloads the household basket the same way. Groceries, eggs, ground beef, electricity, tenants and household insurance, and new and used vehicles come from the FRED CSV. Weekly gasoline is FRED series GASREGW, checked against the EIA weekly regular all-formulations series EMM_EPMR_PTE_NUS_DPG. Motor vehicle insurance, health insurance, day care and preschool, and college tuition are not on FRED. Those four are copied from the BLS public API, which returns ten years without a registration key. The older history is left out, not estimated.
 
 ## Fetch CPI
 

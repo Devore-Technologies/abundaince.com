@@ -66,6 +66,50 @@ describe("seriesToSvg", () => {
     assert.equal(svg.includes("latest plotted value 120"), false);
   });
 
+  it("computes a weekly change from the published value 364 days earlier", () => {
+    const svg = seriesToSvg(
+      availableSeries({
+        frequency: "weekly",
+        observations: [
+          { date: "2024-01-01", value: 100, provenance: "source" },
+          { date: "2024-12-30", value: 110, provenance: "source" },
+          { date: "2025-01-06", value: 120, provenance: "source" },
+        ],
+      }),
+      { transform: "yoy" },
+    );
+    assert.match(svg, /52-week percent change/);
+    assert.match(svg, /latest plotted value 10 \(2024-12-30\)/);
+    assert.match(svg, /Blank: 2024-01-01, 2025-01-06/);
+  });
+
+  it("plots a weekly series against a monthly series using the last published week in each month", () => {
+    const weekly = availableSeries({
+      id: "gasoline",
+      title: "Gasoline",
+      frequency: "weekly",
+      units: "Dollars per Gallon",
+      observations: [
+        { date: "2024-01-08", value: 8, provenance: "source" },
+        { date: "2024-01-29", value: 10, provenance: "source" },
+        { date: "2025-01-06", value: 9, provenance: "source" },
+        { date: "2025-01-27", value: 12, provenance: "source" },
+      ],
+    });
+    const monthly = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI-U",
+      observations: [
+        { date: "2024-01-01", value: 100, provenance: "source" },
+        { date: "2025-01-01", value: 110, provenance: "source" },
+      ],
+    });
+    const svg = seriesToSvg([weekly, monthly], { transform: "yoy" });
+    assert.match(svg, /last published weekly value in each month/);
+    assert.match(svg, /Gasoline: latest plotted value 20 \(January 2025\)/);
+    assert.match(svg, /Headline CPI-U: latest plotted value 10 \(January 2025\)/);
+  });
+
   it("rebases published values to 100 and leaves gaps null", () => {
     const svg = seriesToSvg(
       availableSeries({
