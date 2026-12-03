@@ -6,9 +6,9 @@ This repository is a scaffold. It has no Cloudflare account id, no API token, an
 
 ## What renders
 
-Headline CPI-U and core CPI-U (not seasonally adjusted) are drawn from files in `data/series/`. October 2025 is null in both the BLS series and the FRED mirror, because the source published no value for that month. The chart leaves the month blank.
+Headline CPI-U and core CPI-U (not seasonally adjusted) are the reference lines. Seasonally adjusted headline, core, and the CPI-U groups are drawn from the FRED public CSV of the BLS series. October 2025 is null where the source published no value. The chart leaves that month blank.
 
-Every other series is an explicit card: **Series not available yet**. Those cards are not charts.
+A series with no loaded file is an explicit card: **Series not available yet**. Those cards are not charts. Case-Shiller is not listed. It is a proprietary index.
 
 ## Modules
 
@@ -70,6 +70,8 @@ The site is split so the pages can move to another host later. These pieces do n
 4. Run `npm run validate` and `npm test`.
 
 To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the public FRED CSV (or the FRED API when `FRED_API_KEY` is set) and checks every overlapping month against BLS. It refuses to write the file if the two sources disagree.
+
+`npm run fetch:cpi-items` reloads the seasonally adjusted CPI groups from the keyless FRED CSV at `https://fred.stlouisfed.org/graph/fredgraph.csv?id=ID`. It also reads the FRED series page for the title, units, frequency, seasonal adjustment, source, and latest observation. The file is not written if that page disagrees with the CSV.
 
 ## Fetch CPI
 

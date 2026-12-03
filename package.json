@@ -10,6 +10,7 @@
     "test": "node --experimental-strip-types --test test/*.test.ts",
     "validate": "node --experimental-strip-types scripts/validate.ts",
     "fetch:cpi": "node --experimental-strip-types scripts/fetch-cpi.ts",
+    "fetch:cpi-items": "node --experimental-strip-types scripts/fetch-cpi-items.ts",
     "build": "node --experimental-strip-types scripts/build.ts",
     "typecheck": "wrangler types && tsc --noEmit",
     "types": "wrangler types",

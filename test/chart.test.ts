@@ -49,6 +49,23 @@ describe("seriesToSvg", () => {
     assert.equal(svg.includes("latest plotted value 130"), false);
   });
 
+  it("computes a 1-month change only from the adjacent published month", () => {
+    const svg = seriesToSvg(
+      availableSeries({
+        observations: [
+          { date: "2025-08-01", value: 100, provenance: "source" },
+          { date: "2025-09-01", value: 110, provenance: "source" },
+          { date: "2025-10-01", value: null, provenance: "source" },
+          { date: "2025-11-01", value: 120, provenance: "source" },
+        ],
+      }),
+      { transform: "mom" },
+    );
+    assert.match(svg, /latest plotted value 10 \(September 2025\)/);
+    assert.match(svg, /Blank: August 2025, October 2025, November 2025/);
+    assert.equal(svg.includes("latest plotted value 120"), false);
+  });
+
   it("rebases published values to 100 and leaves gaps null", () => {
     const svg = seriesToSvg(
       availableSeries({

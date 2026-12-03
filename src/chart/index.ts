@@ -7,8 +7,8 @@ import type { Series } from "../schema/index.ts";
 import { addMonths, formatMonth, monthIndex } from "../schema/index.ts";
 
 export interface ChartOptions {
-  transform?: "level" | "yoy" | "index100";
-  /** Inclusive ISO date. Year-over-year is calculated on the full series, then trimmed. */
+  transform?: "level" | "yoy" | "mom" | "index100";
+  /** Inclusive ISO date. Changes are calculated on the full series, then trimmed. */
   from?: string;
   title?: string;
 }
@@ -94,7 +94,11 @@ export function seriesToSvg(input: Series | readonly Series[], options: ChartOpt
 function project(seriesList: Series[], transform: ChartOptions["transform"], from: string | undefined): Projected[] {
   const mode = transform ?? "level";
   const projected = seriesList.map((series) => {
-    const points = mode === "yoy" ? yearOverYear(series.observations) : series.observations.map((observation) => ({ date: observation.date, value: observation.value }));
+    const points = mode === "yoy"
+      ? yearOverYear(series.observations)
+      : mode === "mom"
+        ? monthOverMonth(series.observations)
+        : series.observations.map((observation) => ({ date: observation.date, value: observation.value }));
     return {
       label: series.title,
       frequency: series.frequency,
@@ -112,9 +116,17 @@ interface Projected {
 }
 
 function yearOverYear(observations: Series["observations"]): Point[] {
+  return changeOver(observations, -12);
+}
+
+function monthOverMonth(observations: Series["observations"]): Point[] {
+  return changeOver(observations, -1);
+}
+
+function changeOver(observations: Series["observations"], months: number): Point[] {
   const values = new Map(observations.map((observation) => [observation.date, observation.value]));
   return observations.map((observation) => {
-    const base = values.get(addMonths(observation.date, -12));
+    const base = values.get(addMonths(observation.date, months));
     if (base === undefined || base === null || base === 0 || observation.value === null) {
       return { date: observation.date, value: null };
     }
@@ -171,6 +183,7 @@ function describe(projected: Projected[], transform: ChartOptions["transform"]):
   const sentences: string[] = [];
   if (transform === "index100") sentences.push("Indexed to 100 at the first published value in the window.");
   if (transform === "yoy") sentences.push("12-month percent change from published values. A missing month is omitted, not estimated.");
+  if (transform === "mom") sentences.push("1-month percent change from adjacent published values. A missing month is omitted, not estimated.");
   for (const series of projected) {
     const latest = [...series.points].reverse().find((point) => point.value !== null);
     const blanks = series.points.filter((point) => point.value === null).map((point) => formatMonth(point.date));

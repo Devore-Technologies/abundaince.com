@@ -28,8 +28,9 @@ describe("renderSeriesCard", () => {
   it("prints source, units, and last updated on a chart", () => {
     const html = renderSeriesCard(availableSeries());
     assert.match(html, /<svg/);
-    assert.match(html, /Source: Example Statistical Agency/);
+    assert.match(html, /Source: <a href="https:\/\/example.com\/series\/example-index">Example Statistical Agency<\/a>/);
     assert.match(html, /Units: Index/);
+    assert.match(html, /Frequency: monthly/);
     assert.match(html, /Last updated: 2026-11-10/);
     assert.match(html, /not published/);
     assert.equal(html.includes(">0<"), false);
