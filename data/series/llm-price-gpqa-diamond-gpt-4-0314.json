@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "llm-price-gpqa-diamond-gpt-4-0314",
+  "title": "Lowest LLM price, GPQA Diamond, GPT-4-0314",
+  "section": "ai-deflation",
+  "description": "Lowest published inference price at a fixed performance level. Benchmark GPQA Diamond. Threshold model GPT-4-0314. Performance range [33.0, 100].",
+  "status": "available",
+  "source_org": "Epoch AI",
+  "source_url": "https://epoch.ai/data-insights/llm-inference-price-trends",
+  "series_id": "GPQA Diamond / GPT-4-0314",
+  "units": "USD per 1M Tokens",
+  "frequency": "irregular",
+  "last_updated": "2025-11-20",
+  "method_notes": "Copied on 2026-12-03 from Epoch AI’s lowest-inference-price table at https://epoch.ai/data-insights/llm-inference-price-trends. The file is lowest_price_models_data.csv. Each value is the USD per 1M Tokens cell for that benchmark and threshold. The release date is the date in the file. The model name is stored on the observation note. Epoch also publishes a predicted log price from a log-linear regression. That column is not copied. No price is inserted between release dates. The insight page says the dataset combines Artificial Analysis and Epoch AI prices and scores. Epoch AI publishes this under the Creative Commons Attribution 4.0 license, https://creativecommons.org/licenses/by/4.0/. Credit Epoch AI. Authors named on the page: Ben Cottier, Ben Snodin, David Owen, Tom Adamczewski.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": [
+    {
+      "date": "2023-03-14",
+      "value": 37.5,
+      "provenance": "source",
+      "note": "Model: GPT-4-0314"
+    },
+    {
+      "date": "2023-11-06",
+      "value": 15,
+      "provenance": "source",
+      "note": "Model: GPT-4 Turbo"
+    },
+    {
+      "date": "2024-02-26",
+      "value": 6,
+      "provenance": "source",
+      "note": "Model: Mistral-Large-2024-02"
+    },
+    {
+      "date": "2024-03-04",
+      "value": 0.5,
+      "provenance": "source",
+      "note": "Model: Claude-3-Haiku"
+    },
+    {
+      "date": "2024-05-10",
+      "value": 0.13,
+      "provenance": "source",
+      "note": "Model: Gemini-1.5-Flash-2024-05"
+    },
+    {
+      "date": "2024-12-13",
+      "value": 0.1225,
+      "provenance": "source",
+      "note": "Model: Phi 4"
+    }
+  ]
+}

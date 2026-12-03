@@ -12,6 +12,8 @@ The household basket is loaded from public BLS prices and CPI item indexes, plus
 
 Housing uses the FHFA purchase-only index, BLS rent and owners' equivalent rent, Census new-home prices and household income, and the Freddie Mac 30-year mortgage rate. The mortgage payment and price-to-income lines are derived from those published series.
 
+AI deflation copies Epoch AI’s lowest published inference price at each fixed performance level (CC BY 4.0). The fitted regression column is not copied. Tax return preparation is the BLS item index. Translation, transcription, stock images, freelance coding, and customer support have no public time series yet.
+
 A series with no loaded file is an explicit card: **Series not available yet**. Those cards are not charts. Case-Shiller is not listed. It is a proprietary index.
 
 ## Modules

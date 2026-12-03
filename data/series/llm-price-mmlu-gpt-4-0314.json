@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "llm-price-mmlu-gpt-4-0314",
+  "title": "Lowest LLM price, MMLU, GPT-4-0314",
+  "section": "ai-deflation",
+  "description": "Lowest published inference price at a fixed performance level. Benchmark MMLU. Threshold model GPT-4-0314. Performance range [86.0, 100].",
+  "status": "available",
+  "source_org": "Epoch AI",
+  "source_url": "https://epoch.ai/data-insights/llm-inference-price-trends",
+  "series_id": "MMLU / GPT-4-0314",
+  "units": "USD per 1M Tokens",
+  "frequency": "irregular",
+  "last_updated": "2025-11-20",
+  "method_notes": "Copied on 2026-12-03 from Epoch AI’s lowest-inference-price table at https://epoch.ai/data-insights/llm-inference-price-trends. The file is lowest_price_models_data.csv. Each value is the USD per 1M Tokens cell for that benchmark and threshold. The release date is the date in the file. The model name is stored on the observation note. Epoch also publishes a predicted log price from a log-linear regression. That column is not copied. No price is inserted between release dates. The insight page says the dataset combines Artificial Analysis and Epoch AI prices and scores. Epoch AI publishes this under the Creative Commons Attribution 4.0 license, https://creativecommons.org/licenses/by/4.0/. Credit Epoch AI. Authors named on the page: Ben Cottier, Ben Snodin, David Owen, Tom Adamczewski.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": [
+    {
+      "date": "2023-03-14",
+      "value": 37.5,
+      "provenance": "source",
+      "note": "Model: GPT-4-0314"
+    },
+    {
+      "date": "2023-11-06",
+      "value": 15,
+      "provenance": "source",
+      "note": "Model: GPT-4 Turbo"
+    },
+    {
+      "date": "2024-05-13",
+      "value": 7.5,
+      "provenance": "source",
+      "note": "Model: GPT-4o-2024-05"
+    },
+    {
+      "date": "2024-05-23",
+      "value": 2.19,
+      "provenance": "source",
+      "note": "Model: Gemini-1.5-Pro-2024-05"
+    },
+    {
+      "date": "2025-02-05",
+      "value": 0.175,
+      "provenance": "source",
+      "note": "Model: Gemini 2.0 Flash"
+    }
+  ]
+}

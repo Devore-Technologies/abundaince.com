@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "llm-price-math-500-gpt-3-5-turbo-2023-06",
+  "title": "Lowest LLM price, MATH-500, GPT-3.5-Turbo-2023-06",
+  "section": "ai-deflation",
+  "description": "Lowest published inference price at a fixed performance level. Benchmark MATH-500. Threshold model GPT-3.5-Turbo-2023-06. Performance range [44.0, 100].",
+  "status": "available",
+  "source_org": "Epoch AI",
+  "source_url": "https://epoch.ai/data-insights/llm-inference-price-trends",
+  "series_id": "MATH-500 / GPT-3.5-Turbo-2023-06",
+  "units": "USD per 1M Tokens",
+  "frequency": "irregular",
+  "last_updated": "2025-11-20",
+  "method_notes": "Copied on 2026-12-03 from Epoch AI’s lowest-inference-price table at https://epoch.ai/data-insights/llm-inference-price-trends. The file is lowest_price_models_data.csv. Each value is the USD per 1M Tokens cell for that benchmark and threshold. The release date is the date in the file. The model name is stored on the observation note. Epoch also publishes a predicted log price from a log-linear regression. That column is not copied. No price is inserted between release dates. The insight page says the dataset combines Artificial Analysis and Epoch AI prices and scores. Epoch AI publishes this under the Creative Commons Attribution 4.0 license, https://creativecommons.org/licenses/by/4.0/. Credit Epoch AI. Authors named on the page: Ben Cottier, Ben Snodin, David Owen, Tom Adamczewski.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": [
+    {
+      "date": "2023-06-13",
+      "value": 3.25,
+      "provenance": "source",
+      "note": "Model: GPT-3.5-Turbo-2023-06"
+    },
+    {
+      "date": "2023-11-06",
+      "value": 0.75,
+      "provenance": "source",
+      "note": "Model: GPT-3.5-Turbo-2023-11"
+    },
+    {
+      "date": "2024-05-10",
+      "value": 0.13,
+      "provenance": "source",
+      "note": "Model: Gemini-1.5-Flash-2024-05"
+    },
+    {
+      "date": "2024-07-23",
+      "value": 0.1,
+      "provenance": "source",
+      "note": "Model: Llama-3.1-Instruct-8B"
+    },
+    {
+      "date": "2024-09-24",
+      "value": 0.08,
+      "provenance": "source",
+      "note": "Model: Llama-3.2-Instruct-3B"
+    },
+    {
+      "date": "2024-10-03",
+      "value": 0.07,
+      "provenance": "source",
+      "note": "Model: Gemini-1.5-Flash-8B"
+    }
+  ]
+}

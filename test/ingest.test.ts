@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   agreeOnOverlap,
+  buildEpochSeries,
   buildPublicFredSeries,
   parseBlsSeries,
   parseCuSeriesCatalog,
@@ -162,6 +163,28 @@ describe("public source parsers", () => {
     assert.equal(facts.frequency, "annual");
     assert.equal(facts.latestDate, "2025-01-01");
     assert.equal(facts.latestValue, 87460);
+  });
+
+  it("copies Epoch's published token price and leaves out the regression column", () => {
+    const csv = [
+      "Benchmark,Threshold model,Performance range,Model Name,Release Date,USD per 1M Tokens,Predicted log price,Benchmark score",
+      'MMLU,GPT-3,"[43.9, 100]",GPT-3,2021-11-20,60.0,60.19,43.9',
+      'MMLU,GPT-3,"[43.9, 100]",GPT-3.5 Turbo,2023-03-06,2.0,2.5,68.0',
+    ].join("\n");
+    const [series] = buildEpochSeries(csv, "2026-12-01", "2026-12-03");
+    assert.equal(series.id, "llm-price-mmlu-gpt-3");
+    assert.equal(series.frequency, "irregular");
+    assert.equal(series.estimate, false);
+    assert.equal(series.ai_attribution, false);
+    assert.deepEqual(
+      series.observations.map((observation) => [observation.date, observation.value, observation.note]),
+      [
+        ["2021-11-20", 60, "Model: GPT-3"],
+        ["2023-03-06", 2, "Model: GPT-3.5 Turbo"],
+      ],
+    );
+    assert.match(series.method_notes, /Creative Commons Attribution 4\.0/);
+    assert.equal(JSON.stringify(series).includes("60.19"), false);
   });
 
   it("reads a BLS cu.series row without rewriting the base period", () => {

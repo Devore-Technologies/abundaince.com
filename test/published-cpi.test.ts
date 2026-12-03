@@ -200,6 +200,27 @@ describe("published series", () => {
     const paymentPage = pages.find((page) => page.path === "series/mortgage-payment-median-home/index.html");
     assert.ok(paymentPage);
     assert.match(paymentPage.html, /Derived/);
+    const llm = series.find((item) => item.id === "llm-price-mmlu-gpt-3");
+    assert.ok(llm);
+    assert.equal(llm.status, "available");
+    assert.equal(llm.frequency, "irregular");
+    assert.equal(llm.estimate, false);
+    assert.equal(valueOn(llm, "2021-11-20"), 60);
+    assert.equal(valueOn(llm, "2024-10-03"), 0.07);
+    assert.equal(llm.last_updated, "2025-11-20");
+    assert.match(llm.method_notes, /Creative Commons Attribution 4\.0/);
+    assert.equal(JSON.stringify(llm).includes("Predicted"), false);
+    const tax = series.find((item) => item.id === "tax-preparation");
+    assert.ok(tax);
+    assert.equal(tax.series_id, "CUUR0000SS68023");
+    assert.equal(valueOn(tax, "2026-10-01"), 369.976);
+    assert.match(tax.method_notes, /10-year window/);
+    for (const id of ["machine-translation", "speech-transcription", "stock-images", "freelance-coding-rates", "customer-support"]) {
+      const item = series.find((entry) => entry.id === id);
+      assert.ok(item, id);
+      assert.equal(item.status, "missing");
+      assert.match(item.description, /No public time series yet/);
+    }
     assert.equal(series.some((item) => /case-shiller|zillow|truflation|manheim/i.test(item.id + item.title + item.description)), false);
   });
 });

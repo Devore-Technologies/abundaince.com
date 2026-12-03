@@ -110,6 +110,32 @@ describe("seriesToSvg", () => {
     assert.match(svg, /Headline CPI-U: latest plotted value 10 \(January 2025\)/);
   });
 
+  it("plots an irregular series only in months that have a published release", () => {
+    const prices = availableSeries({
+      id: "llm-price-example",
+      title: "Lowest LLM price",
+      frequency: "irregular",
+      units: "USD per 1M Tokens",
+      observations: [
+        { date: "2024-03-15", value: 2, provenance: "source" },
+        { date: "2025-03-20", value: 1, provenance: "source" },
+      ],
+    });
+    const monthly = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI-U",
+      observations: [
+        { date: "2024-03-01", value: 100, provenance: "source" },
+        { date: "2024-04-01", value: 101, provenance: "source" },
+        { date: "2025-03-01", value: 110, provenance: "source" },
+      ],
+    });
+    const svg = seriesToSvg([prices, monthly], { transform: "yoy" });
+    assert.match(svg, /last published value in each month/);
+    assert.match(svg, /Lowest LLM price: latest plotted value -50 \(March 2025\)/);
+    assert.equal(svg.includes("April 2024"), false);
+  });
+
   it("rebases published values to 100 and leaves gaps null", () => {
     const svg = seriesToSvg(
       availableSeries({
