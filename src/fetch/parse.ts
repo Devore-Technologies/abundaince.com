@@ -120,20 +120,28 @@ export function readFredSeriesFacts(html: string): FredPageFacts {
 }
 
 function readLatestObservation(html: string): { date: string; value: number | null } {
+  const found: { index: number; date: string; raw: string }[] = [];
   const iso = html.match(/(\d{4}-\d{2}-\d{2}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
-  const named = html.match(/([A-Z][a-z]{2})\s+(\d{4}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
-  const isoAt = iso?.index ?? Number.POSITIVE_INFINITY;
-  const namedAt = named?.index ?? Number.POSITIVE_INFINITY;
-  if (iso && isoAt <= namedAt) {
+  if (iso?.index !== undefined) {
     if (!isIsoDate(iso[1])) throw new Error(`FRED latest observation date is invalid: ${iso[1]}`);
-    return { date: iso[1], value: parseSourceNumber(iso[2].trim()) };
+    found.push({ index: iso.index, date: iso[1], raw: iso[2] });
   }
-  if (!named) throw new Error("FRED page did not include a latest observation");
-  const month = SHORT_MONTHS[named[1]];
-  if (!month) throw new Error(`FRED latest observation has an unknown month: ${named[1]}`);
-  const date = `${named[2]}-${month}-01`;
-  if (!isIsoDate(date)) throw new Error("FRED latest observation date is invalid");
-  return { date, value: parseSourceNumber(named[3].trim()) };
+  const quarter = html.match(/Q([1-4])\s+(\d{4}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
+  if (quarter?.index !== undefined) {
+    const month = ["01", "04", "07", "10"][Number(quarter[1]) - 1];
+    found.push({ index: quarter.index, date: `${quarter[2]}-${month}-01`, raw: quarter[3] });
+  }
+  const named = html.match(/([A-Z][a-z]{2})\s+(\d{4}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
+  if (named?.index !== undefined) {
+    const month = SHORT_MONTHS[named[1]];
+    if (!month) throw new Error(`FRED latest observation has an unknown month: ${named[1]}`);
+    found.push({ index: named.index, date: `${named[2]}-${month}-01`, raw: named[3] });
+  }
+  const annual = html.match(/(?:^|[\s>])(\d{4}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
+  if (annual?.index !== undefined) found.push({ index: annual.index, date: `${annual[1]}-01-01`, raw: annual[2] });
+  const latest = found.sort((left, right) => left.index - right.index)[0];
+  if (!latest || !isIsoDate(latest.date)) throw new Error("FRED page did not include a latest observation");
+  return { date: latest.date, value: parseSourceNumber(latest.raw.replaceAll(",", "").trim()) };
 }
 
 function decodeHtml(value: string): string {

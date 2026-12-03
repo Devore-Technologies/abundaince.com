@@ -19,6 +19,7 @@ const SERIES_KEYS = new Set([
   "estimate",
   "ai_attribution",
   "gap_treatment",
+  "derived",
   "observations",
 ]);
 
@@ -56,6 +57,10 @@ export function validateSeries(input: unknown, filename?: string): string[] {
   if (input.ai_attribution === true && input.estimate !== true) {
     errors.push(`${id}: estimate must be true when ai_attribution is true`);
   }
+  if (input.derived !== undefined && typeof input.derived !== "boolean") {
+    errors.push(`${id}: derived must be boolean`);
+  }
+  const derived = input.derived === true;
 
   const available = input.status === "available";
   if (available) {
@@ -102,8 +107,9 @@ export function validateSeries(input: unknown, filename?: string): string[] {
     } else if (typeof observation.value === "number") {
       published += 1;
     }
-    if (observation.provenance !== "source") {
-      errors.push(`${id}: provenance must be source (${observation.date})`);
+    const provenance = derived ? "derived" : "source";
+    if (observation.provenance !== provenance) {
+      errors.push(`${id}: provenance must be ${provenance} (${observation.date})`);
     }
     if (observation.note !== undefined && typeof observation.note !== "string") {
       errors.push(`${id}: note must be a string`);

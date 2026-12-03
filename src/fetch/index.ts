@@ -13,4 +13,5 @@ export { buildPublicFredSeries, fetchPublicFredSeries, insertSkippedPeriods, una
 export { CPI_ITEM_SPECS, fetchCpiItems } from "./cpi-items.ts";
 export { fetchBlsItems } from "./bls.ts";
 export { fetchBasket } from "./basket.ts";
+export { fetchHousing, mortgagePayment, priceToIncome, monthlyPrincipalAndInterest } from "./housing.ts";
 export { parseCuSeriesCatalog } from "./parse.ts";

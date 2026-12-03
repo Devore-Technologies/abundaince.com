@@ -124,6 +124,24 @@ describe("validateSeries", () => {
     assert.ok(validateSeries(smuggled, "example-index.json").some((error) => error.includes("missing")));
   });
 
+  it("accepts a derived series and rejects a copied series that uses derived provenance", () => {
+    const derived = availableSeries({
+      derived: true,
+      method_notes: "Calculated from published inputs. A missing input stays null.",
+      observations: [
+        { date: "2025-09-01", value: 100, provenance: "derived" },
+        { date: "2025-10-01", value: null, provenance: "derived" },
+        { date: "2025-11-01", value: 102, provenance: "derived" },
+      ],
+    });
+    assert.deepEqual(validateSeries(derived, "example-index.json"), []);
+
+    const copied = availableSeries({
+      observations: [{ date: "2025-11-01", value: 1, provenance: "derived" }],
+    });
+    assert.ok(validateSeries(copied, "example-index.json").some((error) => error.includes("provenance must be source")));
+  });
+
   it("rejects a file whose id does not match the file name", () => {
     const errors = validateSeries(availableSeries({ id: "other" }), "example-index.json");
     assert.ok(errors.some((error) => error.includes("example-index")));

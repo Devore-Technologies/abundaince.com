@@ -54,7 +54,11 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
     if (!ownChange.includes("latest plotted value none")) charts.push(figure(ownChange, [series], "yoy"));
   }
 
-  const badge = series.estimate ? `<p class="badge">Estimate</p>` : "";
+  const badge = series.derived
+    ? `<p class="badge">Derived</p>`
+    : series.estimate
+      ? `<p class="badge">Estimate</p>`
+      : "";
   const method = series.method_notes.trim() ? `<p class="method">${escapeHtml(series.method_notes)}</p>` : "";
   const weeklyNote = partner && series.frequency === "weekly" && partner.frequency === "monthly"
     ? `<p class="method">The weekly series is plotted with the monthly series using the last published weekly value in each month. Weeks are not averaged. A month with no published week is left blank.</p>`
@@ -135,7 +139,7 @@ function renderBenchmark(byId: Map<string, Series>): string {
 }
 
 function renderMethod(): string {
-  return `<article class="method-page"><h1>Method</h1><p>abundAInce publishes sourced price series and leaves holes where a source left holes.</p><ul><li>Each series is a JSON file with a source organization, a source URL, a series id, units, and a last-updated date.</li><li>Observations are copied from that source. A null value means the source published no number. The build rejects a file that marks a gap as filled, interpolated, or simply drops the month.</li><li>Indexing a chart to 100, or calculating a 12-month change, only rescales published pairs. It does not invent the missing month.</li><li>A number that attributes a price change to AI is an estimate. The chart says so and prints the method.</li><li>A series with no observations is shown as “Series not available yet.” It is not given a placeholder line.</li></ul><p><a href="/">Back to the tracker</a></p></article>`;
+  return `<article class="method-page"><h1>Method</h1><p>abundAInce publishes sourced price series and leaves holes where a source left holes.</p><ul><li>Each series is a JSON file with a source organization, a source URL, a series id, units, and a last-updated date.</li><li>Observations are copied from that source. A null value means the source published no number. The build rejects a file that marks a gap as filled, interpolated, or simply drops the month.</li><li>Indexing a chart to 100, or calculating a 12-month change, only rescales published pairs. It does not invent the missing month.</li><li>A number that attributes a price change to AI is an estimate. The chart says so and prints the method.</li><li>A derived series is calculated from published inputs. The page labels it derived and prints the formula. If an input is missing, that period is null.</li><li>A series with no observations is shown as “Series not available yet.” It is not given a placeholder line.</li></ul><p><a href="/">Back to the tracker</a></p></article>`;
 }
 
 function renderCompactCard(series: Series): string {
@@ -180,7 +184,7 @@ function laterStart(left: Series, right: Series): string | undefined {
 }
 
 function indexBase(units: string): string | null {
-  if (/^Index/.test(units) && /1982/.test(units)) return "1982";
+  if (/^Index/.test(units) && /1982-1984|1982-84|1982–84/.test(units)) return "1982-84";
   if (/^Index/.test(units) && /1997/.test(units)) return "1997";
   return null;
 }

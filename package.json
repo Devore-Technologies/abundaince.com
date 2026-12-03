@@ -12,6 +12,7 @@
     "fetch:cpi": "node --experimental-strip-types scripts/fetch-cpi.ts",
     "fetch:cpi-items": "node --experimental-strip-types scripts/fetch-cpi-items.ts",
     "fetch:basket": "node --experimental-strip-types scripts/fetch-basket.ts",
+    "fetch:housing": "node --experimental-strip-types scripts/fetch-housing.ts",
     "build": "node --experimental-strip-types scripts/build.ts",
     "typecheck": "wrangler types && tsc --noEmit",
     "types": "wrangler types",
