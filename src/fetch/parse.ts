@@ -55,6 +55,70 @@ export function readFredUpdatedDate(html: string): string {
   return parseFredUpdatedLabel(match[1]);
 }
 
+export interface FredPageFacts {
+  title: string;
+  units: string;
+  frequencyLabel: string;
+  frequency: "daily" | "weekly" | "monthly" | "quarterly" | "annual";
+  seasonalAdjustment: "Seasonally Adjusted" | "Not Seasonally Adjusted";
+  lastUpdated: string;
+  sourceOrg: string;
+  sourceHref: string;
+  latestDate: string;
+  latestValue: number | null;
+}
+
+const FREQUENCY_LABELS: Record<string, FredPageFacts["frequency"]> = {
+  Daily: "daily",
+  Weekly: "weekly",
+  Monthly: "monthly",
+  Quarterly: "quarterly",
+  Annual: "annual",
+};
+
+/** Read the fields a FRED series page prints. Does not invent a unit, frequency, or date. */
+export function readFredSeriesFacts(html: string): FredPageFacts {
+  const title = html.match(/<meta property="og:title" content="([^"]+)"/)?.[1]?.trim();
+  if (!title) throw new Error("FRED page did not include a series title");
+  const units = html.match(/series-meta-value-units">([^<]+)/)?.[1]?.trim();
+  if (!units) throw new Error("FRED page did not include units");
+  const aroundUnits = html.match(/series-meta-value-units">[^<]*<\/span>([\s\S]{0,240})/)?.[1] ?? "";
+  const seasonalAdjustment = /Not Seasonally Adjusted/.test(aroundUnits)
+    ? "Not Seasonally Adjusted"
+    : /Seasonally Adjusted/.test(aroundUnits)
+      ? "Seasonally Adjusted"
+      : undefined;
+  if (!seasonalAdjustment) throw new Error("FRED page did not include seasonal adjustment");
+  const frequencyLabel = html.match(/series-meta-value-frequency">\s*([^<]+)/)?.[1]?.trim();
+  if (!frequencyLabel) throw new Error("FRED page did not include a frequency");
+  const frequency = FREQUENCY_LABELS[frequencyLabel];
+  if (!frequency) throw new Error(`FRED frequency is not supported: ${frequencyLabel}`);
+  const source = html.match(/class="note-source[^"]*"[^>]*href="([^"]+)"[^>]*>\s*([^<]+)/);
+  if (!source) throw new Error("FRED page did not include a source");
+  const sourceHref = source[1].trim();
+  const sourceOrg = source[2].trim().replace(/\s+/g, " ");
+  if (!sourceOrg || !/^https?:\/\//.test(sourceHref)) throw new Error("FRED page source is incomplete");
+  const latest = html.match(/([A-Z][a-z]{2})\s+(\d{4}):\s*<span class="series-meta-observation-value">([^<]*)<\/span>/);
+  if (!latest) throw new Error("FRED page did not include a latest observation");
+  const month = SHORT_MONTHS[latest[1]];
+  if (!month) throw new Error(`FRED latest observation has an unknown month: ${latest[1]}`);
+  const latestDate = `${latest[2]}-${month}-01`;
+  if (!isIsoDate(latestDate)) throw new Error("FRED latest observation date is invalid");
+  const latestRaw = latest[3].trim();
+  return {
+    title,
+    units,
+    frequencyLabel,
+    frequency,
+    seasonalAdjustment,
+    lastUpdated: readFredUpdatedDate(html),
+    sourceOrg,
+    sourceHref,
+    latestDate,
+    latestValue: parseSourceNumber(latestRaw),
+  };
+}
+
 export function parseFredApiObservations(payload: unknown): DatedValue[] {
   if (!isRecord(payload) || !Array.isArray(payload.observations)) throw new Error("FRED API observations payload is invalid");
   return payload.observations.map((entry) => {

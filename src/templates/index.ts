@@ -38,11 +38,16 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
   const partner = options?.compareWith?.status === "available" ? options.compareWith : undefined;
   const level = seriesToSvg(series, { transform: "level", title: `${series.title}, ${series.units}` });
   const charts = [figure(level, [series], "level")];
-  if (partner && partner.units === series.units) {
-    charts.push(figure(seriesToSvg([series, partner], { transform: "yoy", title: `12-month percent change, ${series.title} and ${partner.title}` }), [series, partner], "yoy"));
-  } else if (partner) {
-    charts.push(figure(seriesToSvg([series, partner], { transform: "index100", title: `${series.title} and ${partner.title}, indexed to 100` }), [series, partner], "index100"));
-    charts.push(figure(seriesToSvg([series, partner], { transform: "yoy", title: `12-month percent change, ${series.title} and ${partner.title}` }), [series, partner], "yoy"));
+  if (partner) {
+    const from = laterStart(series, partner);
+    const sameIndex = indexBase(series.units) !== null && indexBase(series.units) === indexBase(partner.units);
+    if (partner.units !== series.units && !sameIndex) {
+      charts.push(figure(seriesToSvg([series, partner], { transform: "index100", from, title: `${series.title} and ${partner.title}, indexed to 100` }), [series, partner], "index100"));
+    }
+    charts.push(figure(seriesToSvg([series, partner], { transform: "yoy", from, title: `12-month percent change, ${series.title} and ${partner.title}` }), [series, partner], "yoy"));
+    if (series.series_id === "CPIAUCSL" || series.series_id === "CPILFESL") {
+      charts.push(figure(seriesToSvg([series, partner], { transform: "mom", from, title: `1-month percent change, ${series.title} and ${partner.title}` }), [series, partner], "mom"));
+    }
   } else {
     const ownChange = seriesToSvg(series, { transform: "yoy", title: `12-month percent change, ${series.title}` });
     if (!ownChange.includes("latest plotted value none")) charts.push(figure(ownChange, [series], "yoy"));
@@ -51,7 +56,7 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
   const badge = series.estimate ? `<p class="badge">Estimate</p>` : "";
   const method = series.method_notes.trim() ? `<p class="method">${escapeHtml(series.method_notes)}</p>` : "";
   const changeNote = charts.length > 1
-    ? `<p class="method">A 12-month percent change is the ratio of two published values a year apart. If either month is missing, that change is omitted.</p>`
+    ? `<p class="method">A percent change is the ratio of two published values. If either value is missing, that change is omitted.</p>`
     : "";
   return `<article class="series">${badge}<${heading}>${escapeHtml(series.title)}</${heading}><p>${escapeHtml(series.description)}</p>${latestLine(series)}${charts.join("")}${unpublishedCaption(series)}${changeNote}${method}${renderTable(series)}<p><a href="/data/${escapeHtml(series.id)}.json">Data file</a></p></article>`;
 }
@@ -139,21 +144,37 @@ function renderCompactCard(series: Series): string {
   return `<article class="card"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a></h3>${latestLine(series)}${sourceLine(series)}</article>`;
 }
 
-function figure(svg: string, seriesList: Series[], transform: "level" | "yoy" | "index100"): string {
+function figure(svg: string, seriesList: Series[], transform: "level" | "yoy" | "mom" | "index100"): string {
   return `<figure class="chart">${svg}<figcaption>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform))).join("")}</figcaption></figure>`;
 }
 
-function unitsFor(series: Series, transform: "level" | "yoy" | "index100"): string {
+function unitsFor(series: Series, transform: "level" | "yoy" | "mom" | "index100"): string {
   if (transform === "yoy") return `12-month percent change, computed from ${series.units}`;
+  if (transform === "mom") return `1-month percent change, computed from ${series.units}`;
   if (transform === "index100") return `Index, 100 at the first shared published month. Original units: ${series.units}`;
   return series.units;
 }
 
 function sourceLine(series: Series, units = series.units): string {
-  const link = series.source_url
-    ? ` Series ID: <a href="${escapeHtml(series.source_url)}">${escapeHtml(series.series_id)}</a>.`
-    : "";
-  return `<p class="source">Source: ${escapeHtml(series.source_org)}.${link} Units: ${escapeHtml(units)}. Last updated: ${escapeHtml(series.last_updated)}.</p>`;
+  const org = series.source_url
+    ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
+    : escapeHtml(series.source_org);
+  const id = series.series_id ? ` Series ID: ${escapeHtml(series.series_id)}.` : "";
+  const frequency = series.frequency ? ` Frequency: ${escapeHtml(series.frequency)}.` : "";
+  return `<p class="source">Source: ${org}.${id} Units: ${escapeHtml(units)}.${frequency} Last updated: ${escapeHtml(series.last_updated)}.</p>`;
+}
+
+function laterStart(left: Series, right: Series): string | undefined {
+  const a = left.observations[0]?.date;
+  const b = right.observations[0]?.date;
+  if (!a || !b) return undefined;
+  return a > b ? a : b;
+}
+
+function indexBase(units: string): string | null {
+  if (/^Index/.test(units) && /1982/.test(units)) return "1982";
+  if (/^Index/.test(units) && /1997/.test(units)) return "1997";
+  return null;
 }
 
 function latestLine(series: Series): string {

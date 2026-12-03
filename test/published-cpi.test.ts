@@ -70,7 +70,8 @@ describe("published series", () => {
     assert.match(home.html, /<svg/);
     assert.match(eggs.html, /Series not available yet/);
     assert.equal(eggs.html.includes("<svg"), false);
-    assert.match(headlinePage.html, /Source: U\.S\. Bureau of Labor Statistics/);
+    assert.match(headlinePage.html, /Source: <a href="https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCNS">U\.S\. Bureau of Labor Statistics<\/a>/);
+    assert.match(headlinePage.html, /Frequency: monthly/);
     assert.match(headlinePage.html, /Units: Index, 1982–84 = 100/);
     assert.match(headlinePage.html, /Last updated: 2026-11-10/);
     assert.match(headlinePage.html, /337\.511/);
@@ -78,5 +79,48 @@ describe("published series", () => {
 
     const listed = SECTION_PAGES.flatMap((section) => section.seriesIds);
     assert.deepEqual(listed.slice().sort(), series.map((item) => item.id).sort());
+    assert.equal(series.some((item) => item.id === "case-shiller"), false);
+
+    const sa = series.find((item) => item.id === "cpi-u-headline-sa");
+    assert.ok(sa);
+    assert.equal(sa.series_id, "CPIAUCSL");
+    assert.equal(sa.status, "available");
+    assert.equal(sa.units, "Index 1982-1984=100");
+    assert.equal(sa.frequency, "monthly");
+    assert.equal(sa.last_updated, "2026-11-10");
+    assert.equal(valueOn(sa, "2025-10-01"), null);
+    assert.equal(valueOn(sa, "2026-10-01"), 337.476);
+    assert.match(sa.source_url, /^https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCSL$/);
+    const saPage = pages.find((page) => page.path === "series/cpi-u-headline-sa/index.html");
+    assert.ok(saPage);
+    assert.match(saPage.html, /Frequency: monthly/);
+    assert.match(saPage.html, /1-month percent change/);
+    assert.match(saPage.html, /CPIAUCNS/);
+
+    const nsaIds = [
+      ["cpi-food-nsa", "CPIUFDNS"],
+      ["cpi-food-at-home-nsa", "CUUR0000SAF11"],
+      ["cpi-food-away-from-home-nsa", "CUUR0000SEFV"],
+      ["cpi-energy-nsa", "CPIENGNS"],
+      ["cpi-housing-nsa", "CPIHOSNS"],
+      ["cpi-shelter-nsa", "CUUR0000SAH1"],
+      ["cpi-apparel-nsa", "CPIAPPNS"],
+      ["cpi-transportation-nsa", "CPITRNNS"],
+      ["cpi-medical-care-nsa", "CPIMEDNS"],
+      ["cpi-recreation-nsa", "CPIRECNS"],
+      ["cpi-education-and-communication-nsa", "CPIEDUNS"],
+      ["cpi-other-goods-and-services-nsa", "CPIOGSNS"],
+      ["cpi-commodities-nsa", "CUUR0000SAC"],
+      ["cpi-services-nsa", "CUUR0000SAS"],
+    ] as const;
+    for (const [id, fredId] of nsaIds) {
+      const item = series.find((entry) => entry.id === id);
+      assert.ok(item, id);
+      assert.equal(item.status, "available");
+      assert.equal(item.series_id, fredId);
+      assert.match(item.description, /Not Seasonally Adjusted/);
+      assert.equal(item.source_org, "U.S. Bureau of Labor Statistics");
+      assert.equal(valueOn(item, "2025-10-01"), null);
+    }
   });
 });
