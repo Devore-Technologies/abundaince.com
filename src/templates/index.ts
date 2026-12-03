@@ -62,7 +62,9 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
   const method = series.method_notes.trim() ? `<p class="method">${escapeHtml(series.method_notes)}</p>` : "";
   const weeklyNote = partner && series.frequency === "weekly" && partner.frequency === "monthly"
     ? `<p class="method">The weekly series is plotted with the monthly series using the last published weekly value in each month. Weeks are not averaged. A month with no published week is left blank.</p>`
-    : "";
+    : partner && series.frequency === "irregular" && partner.frequency === "monthly"
+      ? `<p class="method">The irregular series is plotted with the monthly series using the last published value in each month. Values are not averaged. A month with no published observation is left blank.</p>`
+      : "";
   const changeNote = charts.length > 1
     ? `<p class="method">A percent change is the ratio of two published values. If either value is missing, that change is omitted.</p>`
     : "";
@@ -179,7 +181,9 @@ function laterStart(left: Series, right: Series): string | undefined {
   const b = right.observations[0]?.date;
   if (!a || !b) return undefined;
   const start = a > b ? a : b;
-  if (left.frequency === "weekly" || right.frequency === "weekly") return `${start.slice(0, 7)}-01`;
+  if (left.frequency === "weekly" || right.frequency === "weekly" || left.frequency === "irregular" || right.frequency === "irregular") {
+    return `${start.slice(0, 7)}-01`;
+  }
   return start;
 }
 
@@ -192,7 +196,9 @@ function indexBase(units: string): string | null {
 function latestLine(series: Series): string {
   const latest = [...series.observations].reverse().find((observation) => observation.value !== null);
   if (!latest || latest.value === null) return `<p class="latest">${escapeHtml(series.title)}: no published value.</p>`;
-  const when = series.frequency === "weekly" || series.frequency === "daily" ? latest.date : formatMonth(latest.date);
+  const when = series.frequency === "weekly" || series.frequency === "daily" || series.frequency === "irregular"
+    ? latest.date
+    : formatMonth(latest.date);
   return `<p class="latest">${escapeHtml(series.title)}: ${formatFull(latest.value)} (${escapeHtml(when)}).</p>`;
 }
 

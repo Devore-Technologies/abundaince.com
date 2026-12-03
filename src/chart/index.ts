@@ -93,37 +93,45 @@ export function seriesToSvg(input: Series | readonly Series[], options: ChartOpt
 
 function project(seriesList: Series[], transform: ChartOptions["transform"], from: string | undefined): Projected[] {
   const mode = transform ?? "level";
-  const aligned = alignWeeklyWithMonthly(seriesList);
-  const projected = aligned.map(({ series, collapsedWeekly }) => {
+  const aligned = alignSparseWithMonthly(seriesList);
+  const anchorDates = new Set(
+    aligned
+      .filter((item) => item.collapsedFrom !== "")
+      .flatMap((item) => item.series.observations.map((observation) => observation.date)),
+  );
+  let projected = aligned.map(({ series, collapsedFrom }) => {
     const points = mode === "yoy"
       ? yearOverYear(series)
       : mode === "mom"
         ? monthOverMonth(series.observations)
         : series.observations.map((observation) => ({ date: observation.date, value: observation.value }));
+    const windowed = from ? points.filter((point) => point.date >= from) : points;
     return {
       label: series.title,
       frequency: series.frequency,
-      collapsedWeekly,
-      points: from ? points.filter((point) => point.date >= from) : points,
+      collapsedFrom,
+      points: anchorDates.size > 0 ? windowed.filter((point) => anchorDates.has(point.date)) : windowed,
     };
   });
-  if (mode !== "index100") return projected;
-  return rebaseTogether(projected);
+  if (mode === "index100") projected = rebaseTogether(projected);
+  return projected;
 }
 
 interface Projected {
   label: string;
   frequency: string;
-  collapsedWeekly: boolean;
+  collapsedFrom: "" | "weekly" | "irregular";
   points: Point[];
 }
 
-function alignWeeklyWithMonthly(seriesList: Series[]): { series: Series; collapsedWeekly: boolean }[] {
-  const mixed = seriesList.some((series) => series.frequency === "weekly") && seriesList.some((series) => series.frequency === "monthly");
+function alignSparseWithMonthly(seriesList: Series[]): { series: Series; collapsedFrom: "" | "weekly" | "irregular" }[] {
+  const hasMonthly = seriesList.some((series) => series.frequency === "monthly");
   return seriesList.map((series) => {
-    if (!mixed || series.frequency !== "weekly") return { series, collapsedWeekly: false };
+    if (!hasMonthly || (series.frequency !== "weekly" && series.frequency !== "irregular")) {
+      return { series, collapsedFrom: "" };
+    }
     return {
-      collapsedWeekly: true,
+      collapsedFrom: series.frequency,
       series: { ...series, frequency: "monthly", observations: lastPublishedWeekByMonth(series.observations) },
     };
   });
@@ -229,8 +237,11 @@ function contiguous(points: Point[], maxGap: number): { date: string; value: num
 
 function describe(projected: Projected[], transform: ChartOptions["transform"]): string {
   const sentences: string[] = [];
-  if (projected.some((series) => series.collapsedWeekly)) {
+  if (projected.some((series) => series.collapsedFrom === "weekly")) {
     sentences.push("A weekly series drawn with a monthly series uses the last published weekly value in each month. Weeks are not averaged.");
+  }
+  if (projected.some((series) => series.collapsedFrom === "irregular")) {
+    sentences.push("An irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.");
   }
   if (transform === "index100") sentences.push("Indexed to 100 at the first published value in the window.");
   if (transform === "yoy" && projected.some((series) => series.frequency === "weekly")) {
@@ -252,7 +263,7 @@ function describe(projected: Projected[], transform: ChartOptions["transform"]):
 }
 
 function formatPointDate(date: string, frequency: string): string {
-  if (frequency === "weekly" || frequency === "daily") return date;
+  if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") return date;
   return formatMonth(date);
 }
 

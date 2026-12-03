@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "id": "llm-price-lmsys-chatbot-arena-elo-gpt-4o-2024-05",
+  "title": "Lowest LLM price, LMSys Chatbot Arena ELO, GPT-4o-2024-05",
+  "section": "ai-deflation",
+  "description": "Lowest published inference price at a fixed performance level. Benchmark LMSys Chatbot Arena ELO. Threshold model GPT-4o-2024-05. Performance range [1285.0, inf].",
+  "status": "available",
+  "source_org": "Epoch AI",
+  "source_url": "https://epoch.ai/data-insights/llm-inference-price-trends",
+  "series_id": "LMSys Chatbot Arena ELO / GPT-4o-2024-05",
+  "units": "USD per 1M Tokens",
+  "frequency": "irregular",
+  "last_updated": "2025-11-20",
+  "method_notes": "Copied on 2026-12-03 from Epoch AI’s lowest-inference-price table at https://epoch.ai/data-insights/llm-inference-price-trends. The file is lowest_price_models_data.csv. Each value is the USD per 1M Tokens cell for that benchmark and threshold. The release date is the date in the file. The model name is stored on the observation note. Epoch also publishes a predicted log price from a log-linear regression. That column is not copied. No price is inserted between release dates. The insight page says the dataset combines Artificial Analysis and Epoch AI prices and scores. Epoch AI publishes this under the Creative Commons Attribution 4.0 license, https://creativecommons.org/licenses/by/4.0/. Credit Epoch AI. Authors named on the page: Ben Cottier, Ben Snodin, David Owen, Tom Adamczewski.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": [
+    {
+      "date": "2024-05-13",
+      "value": 7.5,
+      "provenance": "source",
+      "note": "Model: GPT-4o-2024-05"
+    },
+    {
+      "date": "2024-08-06",
+      "value": 4.38,
+      "provenance": "source",
+      "note": "Model: GPT-4o-2024-08"
+    },
+    {
+      "date": "2024-09-24",
+      "value": 2.19,
+      "provenance": "source",
+      "note": "Model: Gemini-1.5-Pro-2024-09"
+    },
+    {
+      "date": "2024-12-26",
+      "value": 0.4775,
+      "provenance": "source",
+      "note": "Model: DeepSeek-V3"
+    },
+    {
+      "date": "2025-02-05",
+      "value": 0.175,
+      "provenance": "source",
+      "note": "Model: Gemini 2.0 Flash"
+    }
+  ]
+}
