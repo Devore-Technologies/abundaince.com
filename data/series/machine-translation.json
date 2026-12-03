@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "status": "missing",
+  "source_org": "",
+  "source_url": "",
+  "series_id": "",
+  "units": "",
+  "frequency": "",
+  "last_updated": "",
+  "method_notes": "",
+  "gap_treatment": "none",
+  "observations": [],
+  "id": "machine-translation",
+  "title": "Machine translation",
+  "section": "ai-deflation",
+  "description": "Price of machine translation per unit of text. No observations are loaded.",
+  "estimate": true,
+  "ai_attribution": true
+}
