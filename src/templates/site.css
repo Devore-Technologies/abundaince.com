@@ -1,0 +1,247 @@
+html {
+  background: #f3efe6;
+  color: #1c1915;
+}
+
+body {
+  max-width: 70rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+  font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  line-height: 1.5;
+}
+
+.kicker,
+nav,
+.source,
+.badge,
+.flag,
+th,
+.latest {
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+a {
+  color: #1d4e89;
+}
+
+a:hover {
+  color: #9a3412;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  background: #fffdf8;
+  padding: 0.4rem 0.6rem;
+  z-index: 1;
+}
+
+.mast {
+  border-bottom: 1px solid #d9d0c2;
+  margin-bottom: 1.75rem;
+  padding-bottom: 1rem;
+}
+
+.kicker {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  color: #6b645b;
+  margin: 0 0 0.35rem;
+}
+
+.wordmark,
+h1.wordmark {
+  font-size: 2.7rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin: 0;
+  color: #1c1915;
+  text-decoration: none;
+}
+
+.dek {
+  font-size: 1.18rem;
+  max-width: 40rem;
+  margin: 0.8rem 0 0;
+}
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0 0;
+}
+
+nav a {
+  color: #1c1915;
+  text-decoration: none;
+  border-bottom: 1px solid #c8bfb0;
+}
+
+nav a[aria-current="page"] {
+  border-bottom-color: #9a3412;
+  border-bottom-width: 2px;
+}
+
+h1 {
+  font-size: 2.1rem;
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  margin: 0 0 0.4rem;
+}
+
+h2 {
+  font-size: 1.55rem;
+  font-weight: 560;
+  margin: 0 0 0.35rem;
+}
+
+h3 {
+  font-size: 1.12rem;
+  margin: 0 0 0.35rem;
+}
+
+.lede,
+.method,
+.gap,
+.source {
+  color: #3f3a33;
+}
+
+.benchmark,
+.section,
+.method-page {
+  margin: 0 0 2.4rem;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr));
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.card {
+  background: #fffdf8;
+  border: 1px solid #ddd4c4;
+  padding: 0.9rem 1rem 1rem;
+  margin: 0 0 1rem;
+}
+
+article.series {
+  margin: 0 0 1.25rem;
+}
+
+.section-cpi .card:not(.missing) {
+  border-top: 3px solid #9a3412;
+}
+
+.section-ai-deflation .card:not(.missing) {
+  border-top: 3px solid #0f5f5c;
+}
+
+.section-realflation .card:not(.missing) {
+  border-top: 3px solid #8a5a12;
+}
+
+.section-housing .card:not(.missing) {
+  border-top: 3px solid #243e73;
+}
+
+.card.missing {
+  background: transparent;
+  border-style: dashed;
+  color: #3f3a33;
+}
+
+.unavailable {
+  margin: 0 0 0.45rem;
+  font-weight: 650;
+}
+
+.badge {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  border: 1px solid #8a5a12;
+  color: #6d4710;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+figure.chart {
+  margin: 1rem 0;
+  background: #fffdf8;
+  border: 1px solid #ddd4c4;
+  padding: 0.35rem 0.4rem 0.2rem;
+}
+
+figure.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+figcaption p,
+.source,
+.method,
+.gap,
+.latest,
+.flag {
+  font-size: 0.92rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  margin-top: 0.5rem;
+}
+
+caption {
+  text-align: left;
+  color: #5c564c;
+  margin-bottom: 0.35rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.32rem 0.35rem;
+  border-bottom: 1px solid #e6dfd2;
+  font-variant-numeric: tabular-nums;
+  vertical-align: top;
+}
+
+footer {
+  border-top: 1px solid #d9d0c2;
+  padding-top: 1rem;
+  color: #5c564c;
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .wordmark,
+  h1.wordmark {
+    font-size: 2.2rem;
+  }
+
+  h1 {
+    font-size: 1.7rem;
+  }
+
+  .cards {
+    grid-template-columns: 1fr;
+  }
+}

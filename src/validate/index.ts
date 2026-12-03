@@ -1,0 +1,201 @@
+/** Rejects series that lack a source or that fill, invent, or drop gaps. No I/O. */
+
+import { FREQUENCIES, SECTION_IDS, addMonths, isIsoDate } from "../schema/index.ts";
+
+const SERIES_KEYS = new Set([
+  "schema_version",
+  "id",
+  "title",
+  "section",
+  "description",
+  "status",
+  "source_org",
+  "source_url",
+  "series_id",
+  "units",
+  "frequency",
+  "last_updated",
+  "method_notes",
+  "estimate",
+  "ai_attribution",
+  "gap_treatment",
+  "observations",
+]);
+
+const OBSERVATION_KEYS = new Set(["date", "value", "provenance", "note"]);
+
+const UNAVAILABLE_NOTE = /unavailable|not published|no observation/i;
+
+export function validateSeries(input: unknown, filename?: string): string[] {
+  const errors: string[] = [];
+  if (!isRecord(input)) return ["series is not an object"];
+
+  for (const key of Object.keys(input)) {
+    if (!SERIES_KEYS.has(key)) errors.push(`unexpected field ${key}`);
+  }
+
+  const id = typeof input.id === "string" && input.id.trim() ? input.id.trim() : (filename ?? "series");
+  if (typeof input.id !== "string" || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(input.id)) {
+    errors.push(`${id}: id must be kebab-case`);
+  }
+  if (filename && input.id !== filename.replace(/\.json$/, "")) {
+    errors.push(`${id}: id does not match file name ${filename.replace(/\.json$/, "")}`);
+  }
+  if (input.schema_version !== 1) errors.push(`${id}: schema_version must be 1`);
+  if (typeof input.title !== "string" || input.title.trim() === "") errors.push(`${id}: title is required`);
+  if (typeof input.description !== "string" || input.description.trim() === "") {
+    errors.push(`${id}: description is required`);
+  }
+  if (typeof input.section !== "string" || !SECTION_IDS.includes(input.section as (typeof SECTION_IDS)[number])) {
+    errors.push(`${id}: section is not a known section`);
+  }
+  if (input.status !== "available" && input.status !== "missing") errors.push(`${id}: status must be available or missing`);
+  if (input.gap_treatment !== "none") errors.push(`${id}: gap_treatment must be none`);
+  if (typeof input.estimate !== "boolean") errors.push(`${id}: estimate must be boolean`);
+  if (typeof input.ai_attribution !== "boolean") errors.push(`${id}: ai_attribution must be boolean`);
+  if (input.ai_attribution === true && input.estimate !== true) {
+    errors.push(`${id}: estimate must be true when ai_attribution is true`);
+  }
+
+  const available = input.status === "available";
+  if (available) {
+    requireText(errors, id, "source_org", input.source_org);
+    requireUrl(errors, id, input.source_url);
+    requireText(errors, id, "series_id", input.series_id);
+    requireText(errors, id, "units", input.units);
+    requireDate(errors, id, "last_updated", input.last_updated);
+    requireText(errors, id, "method_notes", input.method_notes);
+    if (typeof input.frequency !== "string" || !FREQUENCIES.includes(input.frequency as (typeof FREQUENCIES)[number])) {
+      errors.push(`${id}: frequency is required`);
+    }
+  } else {
+    if (typeof input.source_url === "string" && input.source_url.trim() !== "") requireUrl(errors, id, input.source_url);
+    if (typeof input.last_updated === "string" && input.last_updated.trim() !== "") {
+      requireDate(errors, id, "last_updated", input.last_updated);
+    }
+  }
+
+  if (!Array.isArray(input.observations)) {
+    errors.push(`${id}: observations must be an array`);
+    return errors;
+  }
+  if (!available && input.observations.length > 0) {
+    errors.push(`${id}: missing series must not contain observations`);
+  }
+
+  const observations = input.observations;
+  let published = 0;
+  for (const observation of observations) {
+    if (!isRecord(observation)) {
+      errors.push(`${id}: observation is not an object`);
+      continue;
+    }
+    for (const key of Object.keys(observation)) {
+      if (!OBSERVATION_KEYS.has(key)) errors.push(`${id}: unexpected observation field ${key}`);
+    }
+    if (typeof observation.date !== "string" || !isIsoDate(observation.date)) {
+      errors.push(`${id}: observation date is invalid`);
+      continue;
+    }
+    if (observation.value !== null && (typeof observation.value !== "number" || !Number.isFinite(observation.value))) {
+      errors.push(`${id}: observation value must be a finite number or null`);
+    } else if (typeof observation.value === "number") {
+      published += 1;
+    }
+    if (observation.provenance !== "source") {
+      errors.push(`${id}: provenance must be source (${observation.date})`);
+    }
+    if (observation.note !== undefined && typeof observation.note !== "string") {
+      errors.push(`${id}: note must be a string`);
+    }
+    if (
+      typeof observation.value === "number" &&
+      typeof observation.note === "string" &&
+      UNAVAILABLE_NOTE.test(observation.note)
+    ) {
+      errors.push(`${id}: ${observation.date} is marked unavailable but a value is present`);
+    }
+  }
+
+  if (available && published === 0) errors.push(`${id}: available series has no published value`);
+  if (available && typeof input.frequency === "string") {
+    checkContinuity(errors, id, input.frequency, observations);
+  }
+  return errors;
+}
+
+function checkContinuity(
+  errors: string[],
+  id: string,
+  frequency: string,
+  observations: unknown[],
+): void {
+  const stepMonths = frequency === "monthly" ? 1 : frequency === "quarterly" ? 3 : frequency === "annual" ? 12 : 0;
+  if (stepMonths === 0) {
+    let previous = "";
+    for (const observation of observations) {
+      if (!isRecord(observation) || typeof observation.date !== "string") continue;
+      if (previous && observation.date <= previous) {
+        errors.push(`${id}: dates must be strictly increasing`);
+        return;
+      }
+      previous = observation.date;
+    }
+    return;
+  }
+
+  const dates: string[] = [];
+  for (const observation of observations) {
+    if (!isRecord(observation) || typeof observation.date !== "string" || !isIsoDate(observation.date)) continue;
+    if (!observation.date.endsWith("-01")) {
+      errors.push(`${id}: ${frequency} observations must be dated on the first of the period`);
+      return;
+    }
+    dates.push(observation.date);
+  }
+  for (let index = 0; index < dates.length; index += 1) {
+    const date = dates[index];
+    if (index > 0 && date <= dates[index - 1]) {
+      errors.push(`${id}: dates must be strictly increasing`);
+      return;
+    }
+    if (index === 0) continue;
+    let expected = addMonths(dates[index - 1], stepMonths);
+    while (expected < date) {
+      errors.push(
+        `${id}: ${expected.slice(0, 7)} is absent. Add an observation with value null. Do not insert a calculated number.`,
+      );
+      expected = addMonths(expected, stepMonths);
+      if (errors.length > 40) return;
+    }
+  }
+}
+
+function requireText(errors: string[], id: string, field: string, value: unknown): void {
+  if (typeof value !== "string" || value.trim() === "") errors.push(`${id}: ${field} is required`);
+}
+
+function requireDate(errors: string[], id: string, field: string, value: unknown): void {
+  if (typeof value !== "string" || value.trim() === "") {
+    errors.push(`${id}: ${field} is required`);
+    return;
+  }
+  if (!isIsoDate(value)) errors.push(`${id}: ${field} must be YYYY-MM-DD`);
+}
+
+function requireUrl(errors: string[], id: string, value: unknown): void {
+  if (typeof value !== "string" || value.trim() === "") {
+    errors.push(`${id}: source_url is required`);
+    return;
+  }
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") errors.push(`${id}: source_url is not an http(s) URL`);
+  } catch {
+    errors.push(`${id}: source_url is not an http(s) URL`);
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

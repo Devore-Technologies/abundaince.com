@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { seriesToSvg } from "../src/chart/index.ts";
+import { availableSeries } from "./support.ts";
+
+function moveCount(svg: string): number {
+  let count = 0;
+  for (const path of svg.matchAll(/<path d="([^"]*)"/g)) {
+    count += path[1].match(/M/g)?.length ?? 0;
+  }
+  return count;
+}
+
+describe("seriesToSvg", () => {
+  it("does not connect a line across a missing month", () => {
+    const svg = seriesToSvg(availableSeries(), { transform: "level" });
+    assert.equal(moveCount(svg), 2);
+  });
+
+  it("does not connect observations that skip a month even if the null row was dropped", () => {
+    const svg = seriesToSvg(
+      availableSeries({
+        observations: [
+          { date: "2025-09-01", value: 100, provenance: "source" },
+          { date: "2025-11-01", value: 102, provenance: "source" },
+        ],
+      }),
+      { transform: "level" },
+    );
+    assert.equal(moveCount(svg), 2);
+  });
+
+  it("computes a 12-month change only when both published values exist", () => {
+    const svg = seriesToSvg(
+      availableSeries({
+        observations: [
+          { date: "2024-09-01", value: 100, provenance: "source" },
+          { date: "2024-10-01", value: 100, provenance: "source" },
+          { date: "2025-09-01", value: 110, provenance: "source" },
+          { date: "2025-10-01", value: null, provenance: "source" },
+          { date: "2026-09-01", value: 121, provenance: "source" },
+          { date: "2026-10-01", value: 130, provenance: "source" },
+        ],
+      }),
+      { transform: "yoy", from: "2025-09-01" },
+    );
+    assert.match(svg, /Example index: latest plotted value 10 \(September 2026\)/);
+    assert.match(svg, /Blank: October 2025, October 2026/);
+    assert.equal(svg.includes("latest plotted value 130"), false);
+  });
+
+  it("rebases published values to 100 and leaves gaps null", () => {
+    const svg = seriesToSvg(
+      availableSeries({
+        observations: [
+          { date: "2025-09-01", value: 50, provenance: "source" },
+          { date: "2025-10-01", value: null, provenance: "source" },
+          { date: "2025-11-01", value: 60, provenance: "source" },
+        ],
+      }),
+      { transform: "index100" },
+    );
+    assert.match(svg, /Indexed to 100/);
+    assert.match(svg, /latest plotted value 120 \(November 2025\)/);
+    assert.match(svg, /Blank: October 2025/);
+    assert.equal(moveCount(svg), 2);
+  });
+});

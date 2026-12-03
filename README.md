@@ -1,2 +1,101 @@
-# abundaince.com
-abundAInce.com: a sourced tracker of how AI is changing what things cost, charted against CPI.
+# abundAInce
+
+abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The tone is a public statistical record: if a number is not in a source file, the page says so.
+
+This repository is a scaffold. It has no Cloudflare account id, no API token, and no DNS or route configuration. Do not deploy it from here, and do not commit secrets.
+
+## What renders
+
+Headline CPI-U and core CPI-U (not seasonally adjusted) are drawn from files in `data/series/`. October 2025 is null in both the BLS series and the FRED mirror, because the source published no value for that month. The chart leaves the month blank.
+
+Every other series is an explicit card: **Series not available yet**. Those cards are not charts.
+
+## Modules
+
+The site is split so the pages can move to another host later. These pieces do not reach into each other:
+
+1. **Data and schema** (`data/series/*.json`, `src/schema`) is the series contract: id, source, units, observations.
+2. **Validator** (`src/validate`) checks that contract. It does not render or fetch.
+3. **Charts** (`src/chart`) is a pure function, `seriesToSvg`, from series values to an SVG string.
+4. **Templates** (`src/templates`) are the HTML layout. They call `seriesToSvg`. They do not fetch.
+5. **Fetchers** (`src/fetch`, `scripts/fetch-cpi.ts`) download public sources and return series files. They do not import charts or templates.
+
+`scripts/build.ts` is the only composition step: read the files, validate, render, write `dist/`. `src/index.ts` is a thin Worker that serves those static files.
+
+## Data rules
+
+- A published series needs `source_org`, `source_url`, `series_id`, `units`, `frequency`, `last_updated`, and `method_notes`.
+- Observations are `{ "date", "value", "provenance" }`. `provenance` must be `"source"`. Copy the number. Do not invent one.
+- A month the source did not publish is stored as `"value": null`. Do not interpolate, carry forward, or omit the month from a monthly series. `gap_treatment` must be `"none"`. The validator fails the build otherwise.
+- Indexing a chart to 100, or a 12-month percent change, only rescales published pairs. A pair with a null month is skipped.
+- `ai_attribution: true` requires `estimate: true`. Once the series has observations, `method_notes` must explain the estimate, and the page prints that method.
+- `status: "missing"` means `observations` is empty. The page shows “Series not available yet” and no SVG.
+- Files are versioned in git. Replace a file in a new commit when a source revises it. Do not rewrite history to hide a revision.
+
+`npm run validate` and `npm run build` both exit non-zero when a file breaks these rules. `npm test` covers the validator, the chart gaps, and the missing-series card.
+
+## Series file
+
+`data/series/<id>.json`:
+
+```json
+{
+  "schema_version": 1,
+  "id": "eggs",
+  "title": "Eggs",
+  "section": "realflation",
+  "description": "What this series will measure, with no invented number.",
+  "status": "missing",
+  "source_org": "",
+  "source_url": "",
+  "series_id": "",
+  "units": "",
+  "frequency": "",
+  "last_updated": "",
+  "method_notes": "",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": []
+}
+```
+
+`section` is one of `ai-deflation`, `cpi`, `realflation`, `housing`. Monthly observations are dated `YYYY-MM-01`.
+
+## Add a series
+
+1. Add `data/series/<id>.json` with a real source. Use `null` for unpublished periods.
+2. Add the same id to that section’s list in `src/templates/sections.ts`, in the order it should appear.
+3. If the number attributes a change to AI, set `ai_attribution` and `estimate` to true and write the method in `method_notes`.
+4. Run `npm run validate` and `npm test`.
+
+To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the public FRED CSV (or the FRED API when `FRED_API_KEY` is set) and checks every overlapping month against BLS. It refuses to write the file if the two sources disagree.
+
+## Fetch CPI
+
+```bash
+npm run fetch:cpi
+```
+
+No key is required. The committed CPI files were fetched that way. Optional keys are read from the environment at runtime and are never written into the repo:
+
+```bash
+# see .env.example
+FRED_API_KEY=... BLS_API_KEY=... npm run fetch:cpi
+```
+
+`FRED_API_KEY` switches the download from the public CSV to the FRED API. `BLS_API_KEY` is sent only as the BLS registration key for the cross-check. Neither value is logged.
+
+## Local development
+
+Requires Node.js 22 or newer.
+
+```bash
+npm install
+npm test
+npm run dev
+```
+
+`npm run dev` validates the series, writes static HTML and SVG into `dist/`, and starts Wrangler on the local URL it prints (usually `http://127.0.0.1:8787`). `npm run check` runs validate, test, typecheck, and build.
+
+The Worker name in `wrangler.jsonc` is a placeholder (`abundance-placeholder`). There is no `account_id`.
