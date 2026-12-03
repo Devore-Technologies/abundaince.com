@@ -30,7 +30,7 @@ export function buildPublicFredSeries(spec: PublicFredSpec, csvText: string, htm
   if (facts.seasonalAdjustment !== spec.seasonalAdjustment) {
     throw new Error(`FRED page seasonal adjustment was ${facts.seasonalAdjustment}, expected ${spec.seasonalAdjustment}`);
   }
-  const rows = withSkippedPeriods(parsed.rows, facts.frequency);
+  const rows = insertSkippedPeriods(parsed.rows, facts.frequency);
   const published = rows.find((row) => row.date === facts.latestDate);
   if (!published) throw new Error(`FRED page latest date ${facts.latestDate} is not in the CSV for ${spec.seriesId}`);
   if (!samePublishedValue(published.value, facts.latestValue)) {
@@ -96,27 +96,30 @@ export async function fetchPublicFredSeries(spec: PublicFredSpec, retrieved: str
 }
 
 function methodNotes(spec: PublicFredSpec, facts: FredPageFacts, retrieved: string): string {
+  const gap =
+    facts.frequency === "monthly" || facts.frequency === "quarterly" || facts.frequency === "annual"
+      ? `A ${facts.frequency} period the CSV skips is stored as null.`
+      : "A period the CSV omits is omitted here. It is not filled from a neighboring period.";
   return [
     `${facts.seasonalAdjustment} ${facts.frequencyLabel.toLowerCase()} series ${spec.seriesId}, copied on ${retrieved} from the FRED public CSV.`,
     "No API key was used.",
     `The FRED series page names the source as ${facts.sourceOrg} and the units as ${facts.units}.`,
     "A blank cell is stored as null.",
-    `A ${facts.frequency} period the CSV skips is stored as null.`,
+    gap,
     "No value is interpolated, carried forward, or estimated.",
     `The latest observation printed on the series page, ${facts.latestDate}, matched the CSV.`,
   ].join(" ");
 }
 
-function withSkippedPeriods(rows: DatedValue[], frequency: FredPageFacts["frequency"]): DatedValue[] {
+export function insertSkippedPeriods(rows: DatedValue[], frequency: FredPageFacts["frequency"]): DatedValue[] {
   const step = frequency === "monthly" ? 1 : frequency === "quarterly" ? 3 : frequency === "annual" ? 12 : 0;
   const sorted = [...rows].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  if (step === 0) return sorted;
   const out: DatedValue[] = [];
   for (let index = 0; index < sorted.length; index += 1) {
     const row = sorted[index];
-    if (!row.date.endsWith("-01")) throw new Error(`${frequency} observation ${row.date} is not dated on the first`);
+    if (step !== 0 && !row.date.endsWith("-01")) throw new Error(`${frequency} observation ${row.date} is not dated on the first`);
     if (index > 0 && row.date === sorted[index - 1].date) throw new Error(`duplicate observation date ${row.date}`);
-    if (index > 0) {
+    if (step !== 0 && index > 0) {
       let expected = addMonths(sorted[index - 1].date, step);
       while (expected < row.date) {
         out.push({ date: expected, value: null });

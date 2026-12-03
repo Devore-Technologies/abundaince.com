@@ -9,5 +9,8 @@ export {
   readFredUpdatedDate,
 } from "./parse.ts";
 export { fetchCpi } from "./cpi.ts";
-export { buildPublicFredSeries, fetchPublicFredSeries, unavailableFredSeries } from "./fred.ts";
+export { buildPublicFredSeries, fetchPublicFredSeries, insertSkippedPeriods, unavailableFredSeries } from "./fred.ts";
 export { CPI_ITEM_SPECS, fetchCpiItems } from "./cpi-items.ts";
+export { fetchBlsItems } from "./bls.ts";
+export { fetchBasket } from "./basket.ts";
+export { parseCuSeriesCatalog } from "./parse.ts";

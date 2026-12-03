@@ -93,15 +93,17 @@ export function seriesToSvg(input: Series | readonly Series[], options: ChartOpt
 
 function project(seriesList: Series[], transform: ChartOptions["transform"], from: string | undefined): Projected[] {
   const mode = transform ?? "level";
-  const projected = seriesList.map((series) => {
+  const aligned = alignWeeklyWithMonthly(seriesList);
+  const projected = aligned.map(({ series, collapsedWeekly }) => {
     const points = mode === "yoy"
-      ? yearOverYear(series.observations)
+      ? yearOverYear(series)
       : mode === "mom"
         ? monthOverMonth(series.observations)
         : series.observations.map((observation) => ({ date: observation.date, value: observation.value }));
     return {
       label: series.title,
       frequency: series.frequency,
+      collapsedWeekly,
       points: from ? points.filter((point) => point.date >= from) : points,
     };
   });
@@ -112,15 +114,61 @@ function project(seriesList: Series[], transform: ChartOptions["transform"], fro
 interface Projected {
   label: string;
   frequency: string;
+  collapsedWeekly: boolean;
   points: Point[];
 }
 
-function yearOverYear(observations: Series["observations"]): Point[] {
-  return changeOver(observations, -12);
+function alignWeeklyWithMonthly(seriesList: Series[]): { series: Series; collapsedWeekly: boolean }[] {
+  const mixed = seriesList.some((series) => series.frequency === "weekly") && seriesList.some((series) => series.frequency === "monthly");
+  return seriesList.map((series) => {
+    if (!mixed || series.frequency !== "weekly") return { series, collapsedWeekly: false };
+    return {
+      collapsedWeekly: true,
+      series: { ...series, frequency: "monthly", observations: lastPublishedWeekByMonth(series.observations) },
+    };
+  });
+}
+
+function lastPublishedWeekByMonth(observations: Series["observations"]): Series["observations"] {
+  const grouped = new Map<string, Series["observations"]>();
+  for (const observation of observations) {
+    const date = `${observation.date.slice(0, 7)}-01`;
+    const rows = grouped.get(date) ?? [];
+    rows.push(observation);
+    grouped.set(date, rows);
+  }
+  return [...grouped.entries()]
+    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+    .map(([date, rows]) => {
+      const published = rows.filter((row) => row.value !== null).sort((left, right) => (left.date < right.date ? -1 : 1));
+      const chosen = published[published.length - 1];
+      return { date, value: chosen ? chosen.value : null, provenance: "source" };
+    });
+}
+
+function yearOverYear(series: Series): Point[] {
+  if (series.frequency === "weekly") return changeOverDays(series.observations, -364);
+  return changeOver(series.observations, -12);
 }
 
 function monthOverMonth(observations: Series["observations"]): Point[] {
   return changeOver(observations, -1);
+}
+
+function changeOverDays(observations: Series["observations"], days: number): Point[] {
+  const values = new Map(observations.map((observation) => [observation.date, observation.value]));
+  return observations.map((observation) => {
+    const base = values.get(addDays(observation.date, days));
+    if (base === undefined || base === null || base === 0 || observation.value === null) {
+      return { date: observation.date, value: null };
+    }
+    return { date: observation.date, value: (observation.value / base - 1) * 100 };
+  });
+}
+
+function addDays(date: string, days: number): string {
+  const utc = Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10)));
+  return new Date(utc + days * 86_400_000).toISOString().slice(0, 10);
 }
 
 function changeOver(observations: Series["observations"], months: number): Point[] {
@@ -181,19 +229,31 @@ function contiguous(points: Point[], maxGap: number): { date: string; value: num
 
 function describe(projected: Projected[], transform: ChartOptions["transform"]): string {
   const sentences: string[] = [];
+  if (projected.some((series) => series.collapsedWeekly)) {
+    sentences.push("A weekly series drawn with a monthly series uses the last published weekly value in each month. Weeks are not averaged.");
+  }
   if (transform === "index100") sentences.push("Indexed to 100 at the first published value in the window.");
-  if (transform === "yoy") sentences.push("12-month percent change from published values. A missing month is omitted, not estimated.");
+  if (transform === "yoy" && projected.some((series) => series.frequency === "weekly")) {
+    sentences.push("52-week percent change from the published value 364 days earlier. A missing week is omitted, not estimated.");
+  } else if (transform === "yoy") {
+    sentences.push("12-month percent change from published values. A missing month is omitted, not estimated.");
+  }
   if (transform === "mom") sentences.push("1-month percent change from adjacent published values. A missing month is omitted, not estimated.");
   for (const series of projected) {
     const latest = [...series.points].reverse().find((point) => point.value !== null);
-    const blanks = series.points.filter((point) => point.value === null).map((point) => formatMonth(point.date));
+    const blanks = series.points.filter((point) => point.value === null).map((point) => formatPointDate(point.date, series.frequency));
     const latestText = latest?.value !== undefined && latest.value !== null
-      ? `latest plotted value ${formatPlotted(latest.value)} (${formatMonth(latest.date)})`
+      ? `latest plotted value ${formatPlotted(latest.value)} (${formatPointDate(latest.date, series.frequency)})`
       : "latest plotted value none";
     const blankText = blanks.length > 0 ? `Blank: ${blanks.join(", ")}` : "Blank: none";
     sentences.push(`${series.label}: ${latestText}. ${blankText}.`);
   }
   return sentences.join(" ");
+}
+
+function formatPointDate(date: string, frequency: string): string {
+  if (frequency === "weekly" || frequency === "daily") return date;
+  return formatMonth(date);
 }
 
 function maxGapMonths(frequency: string): number {

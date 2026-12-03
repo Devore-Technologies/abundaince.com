@@ -62,7 +62,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "realflation",
     title: "Realflation",
-    lede: "Single prices and bills a household can point at: food, fuel, power, insurance, childcare, tuition, and cars. Each one will be charted against headline CPI once its source file is loaded.",
+    lede: "Household prices from public BLS average prices and CPI item indexes, and the EIA weekly regular gasoline price. Each one is charted against headline CPI. Item indexes that FRED does not publish come from the BLS public API, which returns ten years without a registration key. Earlier history is not estimated.",
     seriesIds: [
       "groceries",
       "eggs",
@@ -75,6 +75,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
       "childcare",
       "college",
       "new-cars",
+      "used-cars",
     ],
   },
   {

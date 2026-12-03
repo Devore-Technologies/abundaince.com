@@ -62,14 +62,14 @@ describe("published series", () => {
 
     const pages = renderSite(series);
     const home = pages.find((page) => page.path === "index.html");
-    const eggs = pages.find((page) => page.path === "series/eggs/index.html");
+    const stockImages = pages.find((page) => page.path === "series/stock-images/index.html");
     const headlinePage = pages.find((page) => page.path === "series/cpi-u-headline/index.html");
-    assert.ok(home && eggs && headlinePage);
+    assert.ok(home && stockImages && headlinePage);
     const missing = series.filter((item) => item.status === "missing").length;
     assert.equal((home.html.match(/Series not available yet/g) ?? []).length, missing);
     assert.match(home.html, /<svg/);
-    assert.match(eggs.html, /Series not available yet/);
-    assert.equal(eggs.html.includes("<svg"), false);
+    assert.match(stockImages.html, /Series not available yet/);
+    assert.equal(stockImages.html.includes("<svg"), false);
     assert.match(headlinePage.html, /Source: <a href="https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCNS">U\.S\. Bureau of Labor Statistics<\/a>/);
     assert.match(headlinePage.html, /Frequency: monthly/);
     assert.match(headlinePage.html, /Units: Index, 1982–84 = 100/);
@@ -122,5 +122,44 @@ describe("published series", () => {
       assert.equal(item.source_org, "U.S. Bureau of Labor Statistics");
       assert.equal(valueOn(item, "2025-10-01"), null);
     }
+
+    const basket = [
+      ["groceries", "CUSR0000SAF11", "2026-10-01", 322.535],
+      ["eggs", "APU0000708111", "2026-10-01", 2.32],
+      ["beef", "APU0000703112", "2026-10-01", 6.755],
+      ["gasoline", "GASREGW", "2026-11-30", 3.505],
+      ["electricity", "APU000072610", "2026-10-01", 0.19],
+      ["home-insurance", "CUUR0000SEHD", "2026-10-01", 175.294],
+      ["new-cars", "CUSR0000SETA01", "2026-10-01", 179.924],
+      ["used-cars", "CUSR0000SETA02", "2026-10-01", 179.946],
+      ["car-insurance", "CUUR0000SETE", "2026-10-01", 854.597],
+      ["health-insurance", "CUUR0000SEME", "2026-10-01", 133.634],
+      ["childcare", "CUUR0000SEEB03", "2026-10-01", 407.844],
+      ["college", "CUUR0000SEEB01", "2026-10-01", 1004.597],
+    ] as const;
+    for (const [id, seriesId, date, value] of basket) {
+      const item = series.find((entry) => entry.id === id);
+      assert.ok(item, id);
+      assert.equal(item.status, "available");
+      assert.equal(item.series_id, seriesId);
+      assert.equal(item.section, "realflation");
+      assert.equal(valueOn(item, date), value);
+      assert.equal(item.observations.every((observation) => observation.provenance === "source"), true);
+    }
+    const gasoline = series.find((item) => item.id === "gasoline");
+    assert.ok(gasoline);
+    assert.equal(gasoline.frequency, "weekly");
+    assert.equal(gasoline.source_org, "U.S. Energy Information Administration");
+    assert.match(gasoline.method_notes, /EMM_EPMR_PTE_NUS_DPG/);
+    const gasolinePage = pages.find((page) => page.path === "series/gasoline/index.html");
+    assert.ok(gasolinePage);
+    assert.match(gasolinePage.html, /last published weekly value in each month/);
+    assert.match(gasolinePage.html, /CPIAUCNS/);
+    const carInsurance = series.find((item) => item.id === "car-insurance");
+    assert.ok(carInsurance);
+    assert.equal(carInsurance.observations[0]?.date, "2017-01-01");
+    assert.match(carInsurance.method_notes, /10-year window/);
+    assert.equal(valueOn(carInsurance, "2025-10-01"), null);
+    assert.equal(valueOn(carInsurance, "2025-11-01"), null);
   });
 });
