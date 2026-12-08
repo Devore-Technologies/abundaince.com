@@ -136,11 +136,14 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     })
     .join("");
 
+  const noteY = (frame.height - (compact ? 8 : 10)).toFixed(1);
   const axisDisclosure = scale === "linear" && y.min > 0
-    ? `<text x="${frame.left}" y="${frame.height - 12}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Vertical axis does not start at zero.</text>`
+    ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Vertical axis does not start at zero.</text>`
     : scale === "log"
-      ? `<text x="${frame.left}" y="${frame.height - 12}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Log scale.</text>`
+      ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Log scale.</text>`
       : "";
+  const sortedDates = [...dates].sort();
+  const axis = xAxisMarkup(sortedDates[0] ?? "", sortedDates.at(-1) ?? "", xOf, frame, compact);
   const legend = compact
     ? ""
     : projected
@@ -154,12 +157,13 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const titleY = compact ? 0 : 24;
   const titleText = compact ? "" : `<text x="${frame.left}" y="${titleY}" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
+  const axisSentence = axis.summary ? ` Horizontal axis: ${axis.summary}.` : "";
   return {
     svg: svgShell(
       frame,
       title,
-      `${description}${axisNote}`,
-      `${titleText}${legend}<line x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${drawings}${axisDisclosure}`,
+      `${description}${axisNote}${axisSentence}`,
+      `${titleText}${legend}<line x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${drawings}${axis.markup}${axisDisclosure}`,
     ),
     points,
   };
@@ -231,9 +235,9 @@ export function publishedBase(series: Series, from: string): { date: string; val
 }
 
 function layout(compact: boolean, legendRows = 1): { width: number; height: number; left: number; right: number; top: number; bottom: number } {
-  if (compact) return { width: 360, height: 210, left: 54, right: 12, top: 16, bottom: 32 };
+  if (compact) return { width: 360, height: 236, left: 54, right: 12, top: 16, bottom: 58 };
   const top = 42 + legendRows * 26;
-  return { width: 480, height: top + 300, left: 64, right: 16, top, bottom: 42 };
+  return { width: 480, height: top + 328, left: 64, right: 16, top, bottom: 70 };
 }
 
 function project(seriesList: Series[], options: ChartOptions): Projected[] {
@@ -523,6 +527,157 @@ function dayNumber(date: string): number {
 
 function shortLabel(value: string, max = 32): string {
   return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** Upper bound on glyph width for this font stack, so ticks stay apart on a phone. */
+const LABEL_EM = 0.64;
+const LABEL_GAP = 6;
+
+interface AxisTick {
+  date: string;
+  label: string;
+  slot: number;
+}
+
+interface PlacedTick {
+  x: number;
+  label: string;
+  anchor: "start" | "middle" | "end";
+}
+
+function xAxisMarkup(
+  minDate: string,
+  maxDate: string,
+  xOf: (date: string) => number,
+  frame: { width: number; height: number; left: number; right: number; bottom: number },
+  compact: boolean,
+): { markup: string; summary: string } {
+  if (!minDate || !maxDate) return { markup: "", summary: "" };
+  const fontSize = compact ? 14 : 18;
+  const placed = chooseXLabels(minDate, maxDate, xOf, frame.width, fontSize);
+  const axisY = frame.height - frame.bottom;
+  const labelY = axisY + fontSize + 4;
+  const markup = placed
+    .map((tick) => `<line class="x-tick" x1="${tick.x.toFixed(1)}" y1="${axisY.toFixed(1)}" x2="${tick.x.toFixed(1)}" y2="${(axisY + 5).toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="x-label" x="${tick.x.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${tick.anchor}" fill="${MUTED}" font-size="${fontSize}" font-family="${FONT}">${escapeXml(tick.label)}</text>`)
+    .join("");
+  return { markup, summary: placed.map((tick) => tick.label).join(", ") };
+}
+
+function chooseXLabels(
+  minDate: string,
+  maxDate: string,
+  xOf: (date: string) => number,
+  svgWidth: number,
+  fontSize: number,
+): PlacedTick[] {
+  const spanMonths = monthIndex(maxDate) - monthIndex(minDate);
+  const candidates = spanMonths < 18 ? monthTicks(minDate, maxDate) : yearTicks(minDate, maxDate);
+  const first = candidates[0];
+  if (!first) return [];
+  const yearly = /^\d{4}$/.test(first.label);
+  const pool = ticksOnStep(candidates, labelStep(candidates, xOf, fontSize, yearly), yearly);
+  const placed = layoutTicks(packTicks(pool, xOf, svgWidth, fontSize), xOf, svgWidth, fontSize);
+  if (placed && placed.length > 0) return placed;
+  return [{ x: Math.max(xOf(first.date), 1), label: first.label, anchor: "start" }];
+}
+
+function labelStep(candidates: AxisTick[], xOf: (date: string) => number, fontSize: number, yearly: boolean): number {
+  const first = candidates[0];
+  const last = candidates[candidates.length - 1];
+  if (!first || !last || first.date === last.date) return 1;
+  const spanPx = Math.max(Math.abs(xOf(last.date) - xOf(first.date)), 1);
+  const pitch = first.label.length * fontSize * LABEL_EM + LABEL_GAP;
+  const maxLabels = Math.max(2, Math.floor(spanPx / pitch) + 1);
+  const raw = (last.slot - first.slot) / Math.max(maxLabels - 1, 1);
+  const steps = yearly ? [1, 2, 5, 10, 20, 25, 50, 100] : [1, 2, 3, 4, 6, 12];
+  return steps.find((step) => step >= raw - 0.01) ?? steps[steps.length - 1] ?? 1;
+}
+
+function ticksOnStep(candidates: AxisTick[], step: number, yearly: boolean): AxisTick[] {
+  const grid = yearly
+    ? candidates.filter((tick) => tick.slot % step === 0)
+    : candidates.filter((_, index) => index % step === 0);
+  const first = candidates[0];
+  const last = candidates[candidates.length - 1];
+  const pool = [...grid];
+  if (first && !pool.some((tick) => tick.date === first.date)) pool.push(first);
+  if (last && !pool.some((tick) => tick.date === last.date)) pool.push(last);
+  const seen = new Set<string>();
+  return pool.filter((tick) => {
+    if (seen.has(tick.date)) return false;
+    seen.add(tick.date);
+    return true;
+  });
+}
+
+function packTicks(pool: AxisTick[], xOf: (date: string) => number, svgWidth: number, fontSize: number): AxisTick[] {
+  const last = pool[pool.length - 1];
+  const chosen: AxisTick[] = [];
+  if (last && layoutTicks([last], xOf, svgWidth, fontSize)) chosen.push(last);
+  for (const tick of pool) {
+    if (tick.date === last?.date) continue;
+    if (layoutTicks([...chosen, tick], xOf, svgWidth, fontSize)) chosen.push(tick);
+  }
+  return chosen;
+}
+
+function yearTicks(minDate: string, maxDate: string): AxisTick[] {
+  const startYear = Number(minDate.slice(0, 4));
+  const endYear = Number(maxDate.slice(0, 4));
+  const ticks: AxisTick[] = [];
+  for (let year = startYear; year <= endYear; year += 1) {
+    const january = `${year}-01-01`;
+    if (january >= minDate && january <= maxDate) ticks.push({ date: january, label: String(year), slot: year });
+    else if (year === startYear && monthIndex(`${year + 1}-01-01`) - monthIndex(minDate) > 3) {
+      ticks.push({ date: minDate, label: String(year), slot: year });
+    }
+    else if (year === endYear && ticks.at(-1)?.slot !== year) ticks.push({ date: maxDate, label: String(year), slot: year });
+  }
+  return ticks;
+}
+
+function monthTicks(minDate: string, maxDate: string): AxisTick[] {
+  const ticks: AxisTick[] = [];
+  let monthStart = `${minDate.slice(0, 7)}-01`;
+  while (monthStart.slice(0, 7) <= maxDate.slice(0, 7) && ticks.length < 40) {
+    const date = monthStart < minDate ? minDate : monthStart > maxDate ? maxDate : monthStart;
+    ticks.push({ date, label: `${MONTH_ABBREVIATIONS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`, slot: monthIndex(date) });
+    monthStart = addMonths(monthStart, 1);
+  }
+  return ticks;
+}
+
+function layoutTicks(
+  ticks: AxisTick[],
+  xOf: (date: string) => number,
+  svgWidth: number,
+  fontSize: number,
+): PlacedTick[] | null {
+  const sorted = [...ticks].sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0));
+  const boxes: { left: number; right: number; placed: PlacedTick }[] = [];
+  for (const tick of sorted) {
+    const width = tick.label.length * fontSize * LABEL_EM;
+    const x = xOf(tick.date);
+    let anchor: PlacedTick["anchor"] = "middle";
+    let left = x - width / 2;
+    let right = x + width / 2;
+    if (left < 1) {
+      anchor = "start";
+      left = x;
+      right = x + width;
+    } else if (right > svgWidth - 1) {
+      anchor = "end";
+      right = x;
+      left = x - width;
+    }
+    if (left < 1 || right > svgWidth - 1) return null;
+    boxes.push({ left, right, placed: { x, label: tick.label, anchor } });
+  }
+  for (let index = 1; index < boxes.length; index += 1) {
+    if (boxes[index].left < boxes[index - 1].right + LABEL_GAP) return null;
+  }
+  return boxes.map((box) => box.placed);
 }
 
 function svgShell(
