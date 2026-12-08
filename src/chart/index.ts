@@ -22,6 +22,8 @@ export interface ChartOptions {
   overlay?: boolean;
   /** Exact vertical domain, with no extra padding. Shared by small multiples. */
   yDomain?: { min: number; max: number };
+  /** Series drawn as dots only. A line would connect different sets of pages. */
+  unconnectedIds?: readonly string[];
 }
 
 export interface ChartPoint {
@@ -70,7 +72,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const legendRows = compact ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows);
   const title = options.title ?? seriesList[0]?.title ?? "Series";
-  const description = describe(projected, transform, scale, options.overlay === true);
+  const description = `${describe(projected, transform, scale, options.overlay === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
   const values = projected.flatMap((series) => series.points.flatMap((point) => (point.value === null || (scale === "log" && point.value <= 0) ? [] : [point.value])));
   if (values.length === 0) {
     return {
@@ -120,17 +122,19 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
         });
       }
       const showDots = plotted.filter((point) => point.value !== null).length <= 24 || series.frequency === "irregular";
+      const dotsOnly = (options.unconnectedIds ?? []).includes(series.id);
       return contiguous(plotted, maxGap)
         .map((segment) => {
           const commands = segment
             .map((point, pointIndex) => `${pointIndex === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
             .join(" ");
-          const dots = showDots
+          const dots = showDots || dotsOnly
             ? segment
                 .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
                 .join("")
             : "";
-          return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${compact ? 2.4 : 3}" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
+          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${compact ? 2.4 : 3}" stroke-linejoin="round" stroke-linecap="round"/>`;
+          return `${path}${dots}`;
         })
         .join("");
     })
@@ -245,6 +249,7 @@ function project(seriesList: Series[], options: ChartOptions): Projected[] {
   const from = options.from;
   if (options.overlay && mode === "index100") {
     return seriesList.map((series) => ({
+      id: series.id,
       label: series.title,
       frequency: series.frequency,
       collapsedFrom: "",
@@ -265,6 +270,7 @@ function project(seriesList: Series[], options: ChartOptions): Projected[] {
         : series.observations.map((observation) => ({ date: observation.date, value: observation.value, note: observation.note }));
     const windowed = from ? points.filter((point) => point.date >= from) : points;
     return {
+      id: series.id,
       label: series.title,
       frequency: series.frequency,
       collapsedFrom,
@@ -276,6 +282,7 @@ function project(seriesList: Series[], options: ChartOptions): Projected[] {
 }
 
 interface Projected {
+  id: string;
   label: string;
   frequency: string;
   collapsedFrom: "" | "weekly" | "irregular";

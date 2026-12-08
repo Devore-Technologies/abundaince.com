@@ -14,6 +14,8 @@
     "fetch:basket": "node --experimental-strip-types scripts/fetch-basket.ts",
     "fetch:housing": "node --experimental-strip-types scripts/fetch-housing.ts",
     "fetch:ai": "node --experimental-strip-types scripts/fetch-ai.ts",
+    "derive:llm": "node --experimental-strip-types scripts/derive-llm.ts",
+    "fetch:llm": "node --experimental-strip-types scripts/refresh-llm.ts",
     "build": "node --experimental-strip-types scripts/build.ts",
     "typecheck": "wrangler types && tsc --noEmit",
     "types": "wrangler types",

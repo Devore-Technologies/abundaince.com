@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "llm-token-arena-gpt4-blend",
+  "title": "Cheapest blended token price, GPT-4",
+  "section": "ai-deflation",
+  "description": "Lowest blended price on each date among models with a published Arena text overall score at or above GPT-4. The blend is (3 × input + output) / 4.",
+  "status": "available",
+  "source_org": "Vendor pricing pages",
+  "source_url": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset",
+  "series_id": "GPT-4 / blend",
+  "units": "USD per 1M tokens",
+  "frequency": "irregular",
+  "last_updated": "2026-12-08",
+  "method_notes": "Derived from data/llm/prices.json and data/llm/benchmarks.json. The blend is (3 × input + output) / 4, in USD per 1M tokens. The threshold is Arena text overall at or above 1165.0876683292934, the published score of gpt-4-0613 on 2024-05-27. A model is included on a date only when a price for that model was read from a vendor page or a Wayback snapshot on that date, and a score for that model was published on or before that date. Prices are not carried to later dates and are not interpolated. Arena rows are the text overall rating in the LMArena leaderboard dataset. Rows before 2024-01-09 are not used. Arena names that are only an effort setting are not used. Each date is the cheapest qualifying model among the pages read that day. The dots are not connected, because the next date can be a different set of pages. OpenRouter is recorded as a cross-check in the price file and is not the source of the value. DeepSeek values are the cache-miss peak rate. A page that lists a short-context price and a long-context price uses the short-context price.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "derived": true,
+  "observations": [
+    {
+      "date": "2024-05-02",
+      "value": 15,
+      "provenance": "derived",
+      "note": "Model gpt-4-turbo-2024-04-09. Provider OpenAI. Input $10.00 per 1M tokens. Output $30.00 per 1M tokens. Blend (3 × input + output) / 4 = $15.00. Arena text overall 1258.82 for gpt-4-turbo-2024-04-09, published 2024-05-01, at or above 1165.09 (gpt-4-0613 on 2024-05-27). This blended price is the lowest among models with a price and a qualifying score on this date. Price: https://web.archive.org/web/20240502185457/https://openai.com/api/pricing/ Score: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
+    },
+    {
+      "date": "2024-11-07",
+      "value": 0.175,
+      "provenance": "derived",
+      "note": "Model deepseek-v2.5 (deepseek-chat). Provider DeepSeek. Input $0.14 per 1M tokens. Output $0.28 per 1M tokens. Blend (3 × input + output) / 4 = $0.175. Arena text overall 1257.48 for deepseek-v2.5, published 2024-11-04, at or above 1165.09 (gpt-4-0613 on 2024-05-27). This blended price is the lowest among models with a price and a qualifying score on this date. Price: https://web.archive.org/web/20241107075055/http://api-docs.deepseek.com/quick_start/pricing/ Score: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
+    },
+    {
+      "date": "2025-05-12",
+      "value": 0.5,
+      "provenance": "derived",
+      "note": "Model claude-3-haiku (Claude 3 Haiku). Provider Anthropic. Input $0.25 per 1M tokens. Output $1.25 per 1M tokens. Blend (3 × input + output) / 4 = $0.50. Arena text overall 1179.24 for claude-3-haiku-20240307, published 2025-05-11, at or above 1165.09 (gpt-4-0613 on 2024-05-27). This blended price is the lowest among models with a price and a qualifying score on this date. Price: https://web.archive.org/web/20250512021553/https://docs.anthropic.com/en/docs/about-claude/pricing Score: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
+    },
+    {
+      "date": "2026-01-01",
+      "value": 0.315,
+      "provenance": "derived",
+      "note": "Model deepseek-v3.2 (deepseek-chat). Provider DeepSeek. Input $0.28 per 1M tokens. Output $0.42 per 1M tokens. Blend (3 × input + output) / 4 = $0.315. Arena text overall 1420.70 for deepseek-v3.2, published 2025-12-30, at or above 1165.09 (gpt-4-0613 on 2024-05-27). This blended price is the lowest among models with a price and a qualifying score on this date. Tied with deepseek-v3.2-thinking. Price: https://web.archive.org/web/20260101121941/http://api-docs.deepseek.com/quick_start/pricing/ Score: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
+    },
+    {
+      "date": "2026-01-02",
+      "value": 4.8125,
+      "provenance": "derived",
+      "note": "Model gpt-5.2 (GPT-5.2). Provider OpenAI. Input $1.75 per 1M tokens. Output $14.00 per 1M tokens. Blend (3 × input + output) / 4 = $4.8125. Arena text overall 1423.09 for gpt-5.2, published 2025-12-30, at or above 1165.09 (gpt-4-0613 on 2024-05-27). This blended price is the lowest among models with a price and a qualifying score on this date. Price: https://web.archive.org/web/20260102012016/https://openai.com/api/pricing/ Score: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
+    },
+    {
+      "date": "2026-12-08",
+      "value": 1.98,
+      "provenance": "derived",
+      "note": "Model deepseek-v4-pro. Provider DeepSeek. Input $1.32 per 1M tokens. Output $3.96 per 1M tokens. Blend (3 × input + output) / 4 = $1.98. Arena text overall 1451.35 for DeepSeek-V4-Pro, published 2026-11-22, at or above 1165.09 (gpt-4-0613 on 2024-05-27). This blended price is the lowest among models with a price and a qualifying score on this date. Price: https://api-docs.deepseek.com/quick_start/pricing Score: https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset"
+    }
+  ]
+}

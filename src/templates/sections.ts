@@ -11,8 +11,17 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "ai-deflation",
     title: "AI deflation",
-    lede: "Lowest published price to match a fixed benchmark, on a log scale.",
+    lede: "Cheapest published token price at a fixed score, on a log scale. Epoch’s series stays as a comparison and is marked stale.",
     seriesIds: [
+      "llm-token-arena-gpt35-blend",
+      "llm-token-arena-gpt35-input",
+      "llm-token-arena-gpt35-output",
+      "llm-token-arena-gpt4-blend",
+      "llm-token-arena-gpt4-input",
+      "llm-token-arena-gpt4-output",
+      "llm-token-frontierswe-blend",
+      "llm-token-frontierswe-input",
+      "llm-token-frontierswe-output",
       "tax-preparation",
       "llm-price-mmlu-gpt-3",
       "llm-price-mmlu-gpt-3-5",
