@@ -59,6 +59,13 @@
       .replaceAll('"', "&quot;");
   }
 
+  function withLinks(value) {
+    return escapeHtml(value).replace(/https?:\/\/[^\s<]+/g, (url) => {
+      const clean = url.replace(/[),.;]+$/u, "");
+      return `<a href="${clean}">${clean}</a>${url.slice(clean.length)}`;
+    });
+  }
+
   function hide() {
     tip.hidden = true;
     openChart = null;
@@ -81,7 +88,11 @@
       ? `<a href="${escapeHtml(series.url)}">${escapeHtml(series.source || "Source")}</a>`
       : escapeHtml(series.source || "");
     const stale = series.stale ? `<p class="tip-stale">Stale</p>` : "";
-    tip.innerHTML = `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>${stale}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${notes.map((note) => `<p class="tip-note">${escapeHtml(note)}</p>`).join("")}`;
+    const pointLinks = (point.links || [])
+      .filter((item) => item && /^https?:\/\//.test(item.href || ""))
+      .map((item) => `<p><a href="${escapeHtml(item.href)}">${escapeHtml(item.label || item.href)}</a></p>`)
+      .join("");
+    tip.innerHTML = `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>${stale}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${notes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}${pointLinks}`;
     tip.hidden = false;
     const rect = svg.getBoundingClientRect();
     const box = svg.viewBox.baseVal;

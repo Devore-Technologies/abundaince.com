@@ -272,7 +272,7 @@ figcaption p,
   position: fixed;
   z-index: 30;
   box-sizing: border-box;
-  max-height: min(50vh, 22rem);
+  max-height: min(70vh, 36rem);
   overflow: auto;
   background: var(--ink);
   color: #fff;
@@ -306,6 +306,7 @@ figcaption p,
 .tip-date,
 .tip-note {
   color: #d5e2ef;
+  overflow-wrap: anywhere;
 }
 
 .tip-stale {

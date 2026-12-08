@@ -1,0 +1,36 @@
+{
+  "blend": {
+    "input_weight": 3,
+    "output_weight": 1,
+    "formula": "(3 * input + output) / 4"
+  },
+  "thresholds": [
+    {
+      "id": "arena-gpt-3-5",
+      "benchmark": "arena-text-overall",
+      "minimum": 1073.3398852194014,
+      "anchor_model_id": "gpt-3.5-turbo-1106",
+      "anchor_date": "2024-05-27",
+      "label": "GPT-3.5",
+      "series_id": "llm-token-arena-gpt35"
+    },
+    {
+      "id": "arena-gpt-4",
+      "benchmark": "arena-text-overall",
+      "minimum": 1165.0876683292934,
+      "anchor_model_id": "gpt-4-0613",
+      "anchor_date": "2024-05-27",
+      "label": "GPT-4",
+      "series_id": "llm-token-arena-gpt4"
+    },
+    {
+      "id": "frontierswe-v2",
+      "benchmark": "frontierswe-v2",
+      "minimum": 56.3,
+      "anchor_model_id": "claude-fable-5.1",
+      "anchor_date": "2026-11-09",
+      "label": "Fable 5.1",
+      "series_id": "llm-token-frontierswe"
+    }
+  ]
+}

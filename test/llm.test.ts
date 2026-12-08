@@ -1,0 +1,186 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import { seriesToSvg } from "../src/chart/index.ts";
+import { deriveTokenSeries } from "../src/llm/derive.ts";
+import { parseAnthropicPrices, parseDeepSeekPrices, parseGooglePrices, parseGrokPrice, parseOpenAiStandard } from "../src/llm/parse.ts";
+import type { BenchmarkScore, ThresholdFile, TokenPrice } from "../src/llm/types.ts";
+import type { Series } from "../src/schema/index.ts";
+import { SECTION_PAGES, renderSite } from "../src/templates/index.ts";
+
+async function readJson<T>(relative: string): Promise<T> {
+  return JSON.parse(await readFile(path.join(process.cwd(), relative), "utf8")) as T;
+}
+
+describe("token prices", () => {
+  it("derives the committed series from the price and benchmark files", async () => {
+    const prices = await readJson<TokenPrice[]>("data/llm/prices.json");
+    const scores = await readJson<BenchmarkScore[]>("data/llm/benchmarks.json");
+    const thresholds = await readJson<ThresholdFile>("data/llm/thresholds.json");
+    const derived = deriveTokenSeries(prices, scores, thresholds);
+    const priceDates = new Set(prices.map((price) => price.date));
+    assert.equal(prices.length, 63);
+    assert.equal(new Set(prices.map((price) => `${price.provider}:${price.model_id}`)).size, 63);
+    assert.deepEqual([...priceDates].sort(), ["2024-05-02", "2024-11-07", "2025-05-12", "2026-01-01", "2026-01-02", "2026-12-08"]);
+    for (const price of prices) {
+      assert.ok(price.quote.length > 10);
+      assert.ok(price.source_url.startsWith("http"));
+      assert.match(price.captured, /^\d{4}-\d{2}-\d{2}$/);
+      if (price.snapshot_url) assert.ok(price.snapshot_url.includes("web.archive.org"));
+    }
+    const anchors = Object.fromEntries(scores.filter((score) => score.quote.includes("threshold anchor")).map((score) => [score.model_id, score.score]));
+    for (const spec of thresholds.thresholds) {
+      if (spec.benchmark === "arena-text-overall") assert.equal(spec.minimum, anchors[spec.anchor_model_id]);
+    }
+    assert.equal(derived.length, 9);
+    for (const series of derived) {
+      const committed = await readJson<Series>(`data/series/${series.id}.json`);
+      assert.deepEqual(committed.observations, series.observations);
+      assert.equal(committed.derived, true);
+      for (const observation of series.observations) {
+        assert.ok(priceDates.has(observation.date));
+        assert.equal(observation.provenance, "derived");
+        assert.match(observation.note ?? "", /Provider /);
+        assert.match(observation.note ?? "", /Input \$/);
+        assert.match(observation.note ?? "", /Output \$/);
+        assert.match(observation.note ?? "", /https:\/\/|http:\/\//);
+      }
+    }
+    const blend = derived.find((series) => series.id === "llm-token-arena-gpt35-blend");
+    assert.ok(blend);
+    assert.equal(blend.observations.find((observation) => observation.date === "2024-11-07")?.value, 0.175);
+    assert.match(blend.observations.find((observation) => observation.date === "2024-11-07")?.note ?? "", /deepseek-v2\.5/);
+    const frontier = derived.find((series) => series.id === "llm-token-frontierswe-blend");
+    assert.equal(frontier?.observations[0]?.value, 8);
+    assert.match(frontier?.observations[0]?.note ?? "", /Tied with gemini-4-carbon/);
+    assert.match(frontier?.observations[0]?.note ?? "", /FrontierSWE v2 62\.30/);
+  });
+
+  it("draws token prices as dots and keeps the year labels", async () => {
+    const series = await readJson<Series>("data/series/llm-token-arena-gpt35-blend.json");
+    const svg = seriesToSvg(series, { scale: "log", title: "Token prices", unconnectedIds: [series.id] });
+    assert.equal(svg.includes("<path "), false);
+    assert.ok(svg.includes("<circle "));
+    assert.match(svg, /2024/);
+    assert.match(svg, /2026/);
+    assert.match(svg, /Dots with no line/);
+  });
+
+  it("puts the model, both prices, and the snapshot link on the AI chart", async () => {
+    const directory = path.join(process.cwd(), "data", "series");
+    const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+    const series: Series[] = [];
+    for (const file of files) series.push(JSON.parse(await readFile(path.join(directory, file), "utf8")) as Series);
+    const ai = renderSite(series).find((page) => page.path === "ai-deflation/index.html");
+    assert.ok(ai);
+    assert.match(ai.html, /web\.archive\.org\/web\/20240502185457/);
+    assert.match(ai.html, /gpt-3\.5-turbo-0125/);
+    assert.match(ai.html, /Input \$0\.50/);
+    assert.match(ai.html, /Output \$1\.50/);
+    assert.match(ai.html, /Epoch GPT-3/);
+    assert.match(ai.html, /Stale/);
+    const listed = SECTION_PAGES.find((section) => section.id === "ai-deflation")?.seriesIds ?? [];
+    assert.ok(listed.includes("llm-token-arena-gpt35-blend"));
+    const script = await readFile(path.join(process.cwd(), "src/templates/chart.js"), "utf8");
+    assert.match(script, /function withLinks/);
+  });
+});
+
+describe("vendor price parsers", () => {
+  it("reads standard OpenAI, Anthropic, DeepSeek, and Grok prices", () => {
+    const openai = parseOpenAiStandard(`Standard
+Prompt caching
+Model
+Input
+Output
+gpt-6.2-astra
+$8.00
+$40.00
+$0.40
+All models
+Standard
+Prompt caching
+Model
+Input
+Output
+gpt-6-cyber
+$20.00
+$100.00
+All models
+Flex
+gpt-6-luna
+$0.05
+$0.25
+All models`);
+    assert.deepEqual(openai.map((row) => [row.model_id, row.input_per_million, row.output_per_million]), [
+      ["gpt-6.2-astra", 8, 40],
+      ["gpt-6-cyber", 20, 100],
+    ]);
+
+    const anthropic = parseAnthropicPrices(`The following table shows pricing
+Claude Fable 5.2
+$8 / MTok
+$40 / MTok
+$10 / MTok
+Claude Haiku 5.5
+$0.10 / MTok
+for prompts up to 100,000 tokens
+$0.50 / MTok
+$0.50 / MTok
+for prompts over 100,000 tokens
+$2.50 / MTok
+Batch API discount`);
+    assert.deepEqual(anthropic.map((row) => [row.model_id, row.input_per_million, row.output_per_million]), [
+      ["claude-fable-5.2", 8, 40],
+      ["claude-haiku-5.5", 0.1, 0.5],
+    ]);
+    assert.match(anthropic[1]?.note ?? "", /100,000/);
+
+    const deepseek = parseDeepSeekPrices(`MODEL
+deepseek-flash
+deepseek-v4-pro
+1M INPUT TOKENS
+(CACHE MISS)
+OFF-PEAK
+$0.15
+$0.66
+PEAK
+$0.3
+$1.32
+1M OUTPUT TOKENS
+OFF-PEAK
+$0.6
+$1.98
+PEAK
+$1.2
+$3.96`);
+    assert.deepEqual(deepseek.map((row) => [row.model_id, row.input_per_million, row.output_per_million]), [
+      ["deepseek-flash", 0.3, 1.2],
+      ["deepseek-v4-pro", 1.32, 3.96],
+    ]);
+
+    const grok = parseGrokPrice(`| Input | $2.00 | $4.00 |
+| Output | $6.00 | $12.00 |`);
+    assert.equal(grok?.input_per_million, 2);
+    assert.equal(grok?.output_per_million, 6);
+
+    const google = parseGooglePrices(`## Gemini 4 Carbon
+\`gemini-4-carbon\`
+Input price
+$4.00
+Output price
+$20.00
+per 1M tokens
+## Gemini image
+\`gemini-image\`
+Input price
+$9.00
+Output price
+$9.00
+per 1M tokens`);
+    assert.deepEqual(google.map((row) => row.model_id), ["gemini-4-carbon"]);
+    assert.equal(google[0]?.output_per_million, 20);
+  });
+});
