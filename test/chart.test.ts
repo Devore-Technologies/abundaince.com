@@ -3,6 +3,50 @@ import { describe, it } from "node:test";
 import { barsToChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
 import { availableSeries } from "./support.ts";
 
+function span(start: string, end: string, frequency = "monthly") {
+  return availableSeries({
+    frequency,
+    observations: [
+      { date: start, value: 10, provenance: "source" },
+      { date: end, value: 12, provenance: "source" },
+    ],
+  });
+}
+
+function axisLabels(svg: string): { x: number; y: number; anchor: string; text: string; size: number }[] {
+  return [...svg.matchAll(/<text class="x-label" x="([\d.]+)" y="([\d.]+)" text-anchor="(start|middle|end)" fill="[^"]*" font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)].map((match) => ({
+    x: Number(match[1]),
+    y: Number(match[2]),
+    anchor: match[3] ?? "middle",
+    size: Number(match[4]),
+    text: match[5] ?? "",
+  }));
+}
+
+function axisY(svg: string): number {
+  const axis = svg.match(/<line class="x-axis" x1="[\d.]+" y1="([\d.]+)"/);
+  assert.ok(axis);
+  return Number(axis[1]);
+}
+
+function assertNoOverlap(svg: string): void {
+  const width = Number(svg.match(/viewBox="0 0 (\d+)/)?.[1]);
+  const labels = axisLabels(svg);
+  assert.ok(labels.length > 0);
+  const boxes = labels.map((label) => {
+    const boxWidth = label.text.length * label.size * 0.64;
+    const left = label.anchor === "start" ? label.x : label.anchor === "end" ? label.x - boxWidth : label.x - boxWidth / 2;
+    return { left, right: left + boxWidth, text: label.text };
+  });
+  for (const box of boxes) {
+    assert.ok(box.left >= 1, box.text);
+    assert.ok(box.right <= width - 1, box.text);
+  }
+  for (let index = 1; index < boxes.length; index += 1) {
+    assert.ok(boxes[index].left >= boxes[index - 1].right + 6, `${boxes[index - 1].text} overlaps ${boxes[index].text}`);
+  }
+}
+
 function moveCount(svg: string): number {
   let count = 0;
   for (const path of svg.matchAll(/<path d="([^"]*)"/g)) {
@@ -210,6 +254,49 @@ describe("seriesToSvg", () => {
     assert.match(chart.svg, /−22\.4%/);
     assert.equal(chart.points.length, 2);
     assert.ok(chart.points[1].x < chart.points[0].x);
+  });
+
+  it("labels a multi-year axis with years and keeps the labels apart", () => {
+    const chart = seriesToChart(span("2020-01-01", "2026-10-01"), { title: "Household" });
+    const labels = axisLabels(chart.svg);
+    assert.deepEqual(labels.map((label) => label.text), ["2020", "2021", "2022", "2023", "2024", "2025", "2026"]);
+    assertNoOverlap(chart.svg);
+    assert.ok(labels.every((label) => label.y > axisY(chart.svg)));
+    assert.match(chart.svg, /Horizontal axis: 2020, 2021, 2022, 2023, 2024, 2025, 2026/);
+  });
+
+  it("uses month-and-year ticks on a short range", () => {
+    const chart = seriesToChart(span("2024-01-01", "2024-06-01"), { compact: true });
+    const labels = axisLabels(chart.svg);
+    assert.ok(labels.some((label) => label.text === "Jan 2024"));
+    assert.ok(labels.every((label) => /^[A-Z][a-z]{2} \d{4}$/.test(label.text)));
+    assertNoOverlap(chart.svg);
+  });
+
+  it("keeps year ticks inside a small multiple and a long history", () => {
+    const compact = seriesToChart(span("2020-01-01", "2026-10-01"), { compact: true });
+    const history = seriesToChart(span("1913-01-01", "2026-10-01"));
+    for (const chart of [compact, history]) {
+      const labels = axisLabels(chart.svg);
+      assert.ok(labels.length >= 2);
+      assert.ok(labels.every((label) => /^\d{4}$/.test(label.text)));
+      assert.equal(labels[0]?.text.startsWith("19") || labels[0]?.text.startsWith("20"), true);
+      assertNoOverlap(chart.svg);
+      const note = chart.svg.match(/<text class="axis-note"[^>]* y="([\d.]+)"/);
+      assert.ok(note);
+      assert.ok(labels.every((label) => label.y <= Number(note[1]) - 12));
+    }
+    assert.ok(axisLabels(compact.svg).some((label) => label.text === "2020"));
+    assert.ok(axisLabels(compact.svg).some((label) => label.text === "2026"));
+  });
+
+  it("labels an irregular token-price range with the years it covers", () => {
+    const chart = seriesToChart(
+      span("2021-11-20", "2024-10-03", "irregular"),
+      { scale: "log", title: "Token price" },
+    );
+    assert.deepEqual(axisLabels(chart.svg).map((label) => label.text), ["2022", "2023", "2024"]);
+    assertNoOverlap(chart.svg);
   });
 
   it("refuses a later month when the requested base month is missing", () => {
