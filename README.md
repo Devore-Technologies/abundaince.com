@@ -1,6 +1,6 @@
 # abundAInce
 
-abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The pages lead with charts. Source, units, and notes sit on the chart tip and under Notes. The rules are on `/methodology/`. If a number is not in a source file, the page says so.
+abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The home page leads with one comparison computed from the files: the lowest GPT-3-level MMLU token price against headline CPI over the same months. Household prices are a cheaper-versus-pricier bar chart since January 2020. Source, units, and notes sit on the chart tip and under Notes. The rules are on `/methodology/`. If a number is not in a source file, the page says so.
 
 This repository is a scaffold. It has no Cloudflare account id, no API token, and no DNS or route configuration. Do not deploy it from here, and do not commit secrets.
 

@@ -110,8 +110,10 @@
   document.querySelectorAll("figure.chart").forEach((chart) => {
     const svg = chart.querySelector("svg");
     if (!svg) return;
+    let hovering = false;
     chart.addEventListener("pointermove", (event) => {
       if (event.pointerType === "touch") return;
+      hovering = true;
       const data = read(chart);
       if (!data) return;
       const at = svgPoint(svg, event.clientX, event.clientY);
@@ -127,6 +129,10 @@
     chart.addEventListener("click", (event) => {
       const target = event.target;
       if (target instanceof Element && target.closest("a, button, summary")) return;
+      if (hovering) {
+        hovering = false;
+        return;
+      }
       const data = read(chart);
       if (!data) return;
       const at = svgPoint(svg, event.clientX, event.clientY);

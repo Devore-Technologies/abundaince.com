@@ -11,7 +11,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "ai-deflation",
     title: "AI deflation",
-    lede: "Epoch AI’s lowest published inference price at each fixed performance level, and the BLS index for tax return preparation. Translation, transcription, stock images, freelance coding, and customer support have no public time series yet. A number that attributes a change to AI has to be marked as an estimate.",
+    lede: "Lowest published price to match a fixed benchmark, on a log scale.",
     seriesIds: [
       "tax-preparation",
       "llm-price-mmlu-gpt-3",
@@ -45,7 +45,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "cpi",
     title: "CPI",
-    lede: "Headline and core CPI-U, not seasonally adjusted, stay the reference lines. Seasonally adjusted headline and core are the month-to-month series. Each group is shown twice: the seasonally adjusted index, then the not seasonally adjusted index.",
+    lede: "Headline CPI, and every group against it, since January 2020.",
     seriesIds: [
       "cpi-u-headline",
       "cpi-u-core",
@@ -84,7 +84,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "realflation",
     title: "Realflation",
-    lede: "Household prices from public BLS average prices and CPI item indexes, and the EIA weekly regular gasoline price. Each one is charted against headline CPI. Item indexes that FRED does not publish come from the BLS public API, which returns ten years without a registration key. Earlier history is not estimated.",
+    lede: "What a household pays, compared with January 2020.",
     seriesIds: [
       "groceries",
       "eggs",
@@ -103,7 +103,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "housing",
     title: "Housing",
-    lede: "Public home prices, rents, the mortgage rate, and two derived lines. The FHFA purchase-only index is the home-price line. The mortgage payment and the price-to-income ratio are calculated from Census new-home prices and are labeled derived. A period with a missing input is left blank.",
+    lede: "Home prices, rents, and the mortgage payment since January 2020.",
     seriesIds: [
       "fhfa-purchase-only",
       "rents",
