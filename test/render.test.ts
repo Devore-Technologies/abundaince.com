@@ -49,6 +49,9 @@ describe("renderSeriesCard", () => {
     );
     assert.match(html, /Estimate/);
     assert.match(html, /Median posted API price across three vendors\./);
+    assert.match(html, /type="application\/json" class="chart-data"/);
+    assert.match(html, /<details class="notes">/);
+    assert.match(html, /<details class="data">/);
   });
 
   it("escapes titles instead of interpreting them as markup", () => {

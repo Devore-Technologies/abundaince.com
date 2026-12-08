@@ -1,7 +1,7 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Series } from "../src/schema/index.ts";
-import { renderSite, stylesheet } from "../src/templates/index.ts";
+import { chartScript, renderSite, stylesheet } from "../src/templates/index.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
 const root = process.cwd();
@@ -28,6 +28,7 @@ const pages = renderSite(series);
 await rm(dist, { recursive: true, force: true });
 await mkdir(path.join(dist, "data"), { recursive: true });
 await writeFile(path.join(dist, "styles.css"), stylesheet);
+await writeFile(path.join(dist, "chart.js"), chartScript);
 for (const page of pages) {
   const target = path.join(dist, page.path);
   await mkdir(path.dirname(target), { recursive: true });

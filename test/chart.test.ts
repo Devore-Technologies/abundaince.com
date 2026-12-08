@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { seriesToSvg } from "../src/chart/index.ts";
+import { barsToChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
 import { availableSeries } from "./support.ts";
 
 function moveCount(svg: string): number {
@@ -151,5 +151,83 @@ describe("seriesToSvg", () => {
     assert.match(svg, /latest plotted value 120 \(November 2025\)/);
     assert.match(svg, /Blank: October 2025/);
     assert.equal(moveCount(svg), 2);
+  });
+
+  it("spaces powers of ten evenly on a log scale", () => {
+    const chart = seriesToChart(
+      availableSeries({
+        frequency: "irregular",
+        observations: [
+          { date: "2022-01-01", value: 1, provenance: "source" },
+          { date: "2023-01-01", value: 10, provenance: "source" },
+          { date: "2024-01-01", value: 100, provenance: "source" },
+        ],
+      }),
+      { scale: "log", title: "Token price" },
+    );
+    assert.match(chart.svg, /Log scale/);
+    assert.equal(chart.points.length, 3);
+    const gap = chart.points[0].y - chart.points[1].y;
+    assert.ok(Math.abs(gap - (chart.points[1].y - chart.points[2].y)) < 0.2);
+  });
+
+  it("indexes each series to its own base when overlaying CPI", () => {
+    const prices = availableSeries({
+      id: "eggs",
+      title: "Eggs",
+      units: "U.S. Dollars",
+      observations: [
+        { date: "2020-01-01", value: 2, provenance: "source" },
+        { date: "2020-02-01", value: 3, provenance: "source" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI-U",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2020-02-01", value: 110, provenance: "source" },
+      ],
+    });
+    const chart = seriesToChart([prices, cpi], { transform: "index100", from: "2020-01-01", overlay: true });
+    assert.match(chart.svg, /own published base/);
+    const eggs = chart.points.filter((point) => point.seriesIndex === 0).map((point) => point.value);
+    const indexedCpi = chart.points.filter((point) => point.seriesIndex === 1).map((point) => point.value);
+    assert.deepEqual(eggs.map((value) => Math.round(value * 10) / 10), [100, 150]);
+    assert.deepEqual(indexedCpi.map((value) => Math.round(value * 10) / 10), [100, 110]);
+  });
+
+  it("draws lower values to the left and higher values to the right", () => {
+    const chart = barsToChart(
+      [
+        { label: "Eggs", value: 58.8 },
+        { label: "Health insurance", value: -22.4 },
+      ],
+      { title: "Since January 2020" },
+    );
+    assert.match(chart.svg, /Eggs/);
+    assert.match(chart.svg, /\+58\.8%/);
+    assert.match(chart.svg, /−22\.4%/);
+    assert.equal(chart.points.length, 2);
+    assert.ok(chart.points[1].x < chart.points[0].x);
+  });
+
+  it("refuses a later month when the requested base month is missing", () => {
+    const series = availableSeries({
+      observations: [
+        { date: "2020-01-01", value: null, provenance: "source" },
+        { date: "2020-02-01", value: 10, provenance: "source" },
+      ],
+    });
+    assert.equal(publishedBase(series, "2020-01-01"), null);
+    const weekly = availableSeries({
+      frequency: "weekly",
+      observations: [
+        { date: "2020-01-06", value: 2, provenance: "source" },
+        { date: "2020-01-27", value: 4, provenance: "source" },
+        { date: "2020-02-03", value: 5, provenance: "source" },
+      ],
+    });
+    assert.deepEqual(publishedBase(weekly, "2020-01-01"), { date: "2020-01-27", value: 4 });
   });
 });

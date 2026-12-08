@@ -1,6 +1,6 @@
 # abundAInce
 
-abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The tone is a public statistical record: if a number is not in a source file, the page says so.
+abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The pages lead with charts. Source, units, and notes sit on the chart tip and under Notes. The rules are on `/methodology/`. If a number is not in a source file, the page says so.
 
 This repository is a scaffold. It has no Cloudflare account id, no API token, and no DNS or route configuration. Do not deploy it from here, and do not commit secrets.
 
@@ -22,8 +22,8 @@ The site is split so the pages can move to another host later. These pieces do n
 
 1. **Data and schema** (`data/series/*.json`, `src/schema`) is the series contract: id, source, units, observations.
 2. **Validator** (`src/validate`) checks that contract. It does not render or fetch.
-3. **Charts** (`src/chart`) is a pure function, `seriesToSvg`, from series values to an SVG string.
-4. **Templates** (`src/templates`) are the HTML layout. They call `seriesToSvg`. They do not fetch.
+3. **Charts** (`src/chart`) is a pure function, `seriesToSvg`, from series values to an SVG string. `seriesToChart` returns that SVG plus the point coordinates a tooltip uses.
+4. **Templates** (`src/templates`) are the HTML layout. They call the chart functions. A small `chart.js` file handles hover, tap, and arrow keys. They do not fetch.
 5. **Fetchers** (`src/fetch`, `scripts/fetch-cpi.ts`) download public sources and return series files. They do not import charts or templates.
 
 `scripts/build.ts` is the only composition step: read the files, validate, render, write `dist/`. `src/index.ts` is a thin Worker that serves those static files.
