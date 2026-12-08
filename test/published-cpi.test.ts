@@ -6,6 +6,7 @@ import { seriesToSvg } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { monthIndex } from "../src/schema/index.ts";
 import { SECTION_PAGES, renderSite } from "../src/templates/index.ts";
+import { changeSince, formatMagnitude, heroComparison } from "../src/templates/stats.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
 async function loadSeries(): Promise<Series[]> {
@@ -65,9 +66,30 @@ describe("published series", () => {
     const stockImages = pages.find((page) => page.path === "series/stock-images/index.html");
     const headlinePage = pages.find((page) => page.path === "series/cpi-u-headline/index.html");
     assert.ok(home && stockImages && headlinePage);
-    const missing = series.filter((item) => item.status === "missing").length;
-    assert.equal((home.html.match(/Series not available yet/g) ?? []).length, missing);
+    assert.equal((home.html.match(/Series not available yet/g) ?? []).length, 0);
     assert.match(home.html, /<svg/);
+    assert.match(home.html, /AI prices fell/);
+    const hero = heroComparison(series.find((item) => item.id === "llm-price-mmlu-gpt-3")!, headline);
+    assert.ok(hero);
+    assert.equal(hero.llmStart, 60);
+    assert.equal(hero.llmEnd, 0.07);
+    assert.equal(hero.cpiStart, 277.948);
+    assert.equal(hero.cpiEnd, 315.664);
+    assert.match(home.html, new RegExp(formatMagnitude(hero.llmPercent).replace(".", "\\.")));
+    assert.match(home.html, new RegExp(formatMagnitude(hero.cpiPercent).replace(".", "\\.")));
+    const beef = series.find((item) => item.id === "beef");
+    assert.ok(beef);
+    const beefChange = changeSince(beef);
+    assert.ok(beefChange);
+    assert.match(home.html, new RegExp(beef.title));
+    assert.match(home.html, new RegExp(formatMagnitude(beefChange.percent).replace(".", "\\.")));
+    const aiPage = pages.find((page) => page.path === "ai-deflation/index.html");
+    assert.ok(aiPage);
+    assert.match(aiPage.html, /Log scale/);
+    assert.equal((aiPage.html.match(/No public data yet/g) ?? []).length, 1);
+    for (const name of ["Machine translation", "Speech transcription", "Stock images", "Freelance coding rates", "Customer support"]) {
+      assert.match(aiPage.html, new RegExp(name));
+    }
     assert.match(stockImages.html, /Series not available yet/);
     assert.equal(stockImages.html.includes("<svg"), false);
     assert.match(headlinePage.html, /Source: <a href="https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCNS">U\.S\. Bureau of Labor Statistics<\/a>/);

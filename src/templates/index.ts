@@ -3,10 +3,11 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { seriesToChart, type ChartResult } from "../chart/index.ts";
+import { barsToChart, publishedBase, seriesToChart, type ChartResult } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
-import { formatMonth, isIsoDate } from "../schema/index.ts";
+import { formatMonth } from "../schema/index.ts";
 import { SECTION_PAGES } from "./sections.ts";
+import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID, isStale, positiveDomain, type SinceBase } from "./stats.ts";
 
 export { SECTION_PAGES } from "./sections.ts";
 
@@ -29,8 +30,6 @@ const NAV = [
   { href: "/methodology/", id: "methodology", label: "Methodology" },
 ];
 
-const STALE_MS = 180 * 24 * 60 * 60 * 1000;
-
 export function renderSeriesCard(series: Series, options?: { compareWith?: Series; heading?: "h1" | "h3"; reference?: Series }): string {
   const heading = options?.heading ?? "h3";
   if (series.status !== "available") {
@@ -38,20 +37,24 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
   }
 
   const partner = options?.compareWith?.status === "available" ? options.compareWith : undefined;
-  const level = seriesToChart(series, { transform: "level", title: series.title });
-  const charts = [figure(level, [series], "level", options?.reference)];
+  const charts: string[] = [];
   if (partner) {
-    const from = laterStart(series, partner);
-    const sameIndex = indexBase(series.units) !== null && indexBase(series.units) === indexBase(partner.units);
-    if (partner.units !== series.units && !sameIndex) {
-      charts.push(figure(seriesToChart([series, partner], { transform: "index100", from, title: `${series.title} and ${partner.title}` }), [series, partner], "index100", options?.reference));
+    const sameUnits = partner.units === series.units || (indexBase(series.units) !== null && indexBase(series.units) === indexBase(partner.units));
+    if (sameUnits) {
+      const from = series.observations[0]?.date < "2000-01-01" ? "2000-01-01" : undefined;
+      charts.push(figure(seriesToChart([series, partner], { transform: "level", from, title: series.title }), [series, partner], "level", options?.reference, from ? "Since 2000. Earlier values are in the data file." : undefined));
+    } else {
+      const from = comparisonStart(series, partner);
+      charts.push(figure(seriesToChart([series, partner], { transform: "index100", from, overlay: true, title: `${series.title} vs ${partner.title}` }), [series, partner], "index100", options?.reference, indexCaption(from)));
     }
+    const from = comparisonStart(series, partner);
     const changeName = series.frequency === "weekly" && partner.frequency === "weekly" ? "52-week change" : "Change from a year earlier";
     charts.push(figure(seriesToChart([series, partner], { transform: "yoy", from, title: changeName }), [series, partner], "yoy", options?.reference));
     if (series.series_id === "CPIAUCSL" || series.series_id === "CPILFESL") {
       charts.push(figure(seriesToChart([series, partner], { transform: "mom", from, title: "Change from the previous month" }), [series, partner], "mom", options?.reference));
     }
   } else {
+    charts.push(figure(seriesToChart(series, { transform: "level", title: series.title }), [series], "level", options?.reference));
     const ownChange = seriesToChart(series, { transform: "yoy", title: "Change from a year earlier" });
     if (!ownChange.svg.includes("latest plotted value none")) charts.push(figure(ownChange, [series], "yoy", options?.reference));
   }
@@ -76,17 +79,12 @@ export function renderSite(series: Series[]): SitePage[] {
   ];
 
   for (const section of SECTION_PAGES) {
-    const cards = section.seriesIds.map((id) => {
-      const item = byId.get(id);
-      if (!item) return "";
-      return renderSeriesCard(item, { compareWith: partnerFor(item, byId), reference });
-    });
     pages.push({
       path: `${section.id}/index.html`,
       html: document({
         title: section.title,
         current: section.id,
-        body: `<section class="section section-${section.id}"><h1>${escapeHtml(section.title)}</h1><p class="lede">${escapeHtml(section.lede)}</p>${cards.join("")}</section>`,
+        body: renderSection(section.id, byId, reference),
       }),
     });
   }
@@ -105,48 +103,184 @@ export function renderSite(series: Series[]): SitePage[] {
 }
 
 function renderHome(byId: Map<string, Series>): string {
-  const sections = SECTION_PAGES.map((section) => {
-    const cards = section.seriesIds
-      .map((id) => byId.get(id))
-      .filter((item): item is Series => item !== undefined)
-      .map((item) => renderCompactCard(item))
-      .join("");
-    return `<section class="section section-${section.id}" id="${section.id}"><h2>${escapeHtml(section.title)}</h2><p class="lede">${escapeHtml(section.lede)}</p><div class="cards">${cards}</div><p><a href="/${section.id}/">Open ${escapeHtml(section.title)}</a></p></section>`;
-  }).join("");
-  return `${renderBenchmark(byId)}${sections}`;
+  return `${renderHero(byId)}${renderChangeSection(byId, "realflation", "Since January 2020", "Household prices versus all consumer prices.")}${renderJumps()}`;
 }
 
-function renderBenchmark(byId: Map<string, Series>): string {
+function renderHero(byId: Map<string, Series>): string {
+  const llm = byId.get(HERO_LLM_ID);
+  const cpi = byId.get("cpi-u-headline");
+  if (!llm || llm.status !== "available" || !cpi || cpi.status !== "available") {
+    return `<section class="hero"><h2>Prices</h2><p class="unavailable">Series not available yet</p></section>`;
+  }
+  const hero = heroComparison(llm, cpi);
+  if (!hero) return `<section class="hero"><h2>Prices</h2><p class="unavailable">Series not available yet</p></section>`;
+  const from = `${hero.llmStartDate.slice(0, 7)}-01`;
+  const chart = seriesToChart(
+    [clipSeries({ ...llm, title: "GPT-3 level" }, hero.llmEndDate), clipSeries({ ...cpi, title: "Headline CPI" }, hero.llmEndDate)],
+    { transform: "index100", overlay: true, from, title: "Indexed to 100" },
+  );
+  const fell = formatMagnitude(hero.llmPercent);
+  const rose = formatMagnitude(hero.cpiPercent);
+  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="hero-number">−${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(formatFull(hero.llmStart))} ${escapeHtml(llm.units)} on ${escapeHtml(formatDay(hero.llmStartDate))}, then ${escapeHtml(formatFull(hero.llmEnd))} on ${escapeHtml(formatDay(hero.llmEndDate))}.</p></article><article class="hero-stat up"><p class="hero-number">+${rose}</p><p class="caption">Headline CPI: ${escapeHtml(formatFull(hero.cpiStart))} in ${escapeHtml(formatMonth(hero.cpiStartDate))}, then ${escapeHtml(formatFull(hero.cpiEnd))} in ${escapeHtml(formatMonth(hero.cpiEndDate))}.</p></article></div>${figure(chart, [llm, cpi], "index100", cpi, "Indexed to 100 at the start. The lines stop on the last AI price. Linear scale, so the drop sits on the bottom.")}</section>`;
+}
+
+function renderJumps(): string {
+  const links = [
+    ["ai-deflation", "AI prices"],
+    ["realflation", "Household"],
+    ["cpi", "CPI groups"],
+    ["housing", "Housing"],
+  ];
+  return `<nav class="jumps" aria-label="Chart sections">${links.map(([id, label]) => `<a href="/${id}/">${label}</a>`).join("")}</nav>`;
+}
+
+function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined): string {
+  const section = SECTION_PAGES.find((item) => item.id === id);
+  if (!section) return "";
+  if (id === "ai-deflation") return renderAi(section.lede, byId, reference);
+  if (id === "cpi") return renderCpi(section.lede, byId, reference);
+  if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "realflation", "Cheaper vs pricier", "Percent change since January 2020.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
+  if (id === "housing") return `<section class="section section-housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Cheaper vs pricier", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
+  return "";
+}
+
+function renderAi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
+  const llm = [...byId.values()].filter((series) => series.id.startsWith("llm-price-") && series.status === "available");
+  const domain = positiveDomain(llm);
+  const featured = llm.filter((series) => series.series_id.startsWith("MMLU /"));
+  const featuredChart = featured.length > 0
+    ? figure(
+        seriesToChart(featured.map((series) => ({ ...series, title: series.series_id.split(" / ")[1] || series.title })), { scale: "log", title: "MMLU token prices", yDomain: domain }),
+        featured,
+        "level",
+        reference,
+        "Log scale. Lowest published price at each MMLU threshold.",
+        true,
+      )
+    : "";
+  const groups = new Map<string, Series[]>();
+  for (const series of llm) {
+    const name = series.series_id.split(" / ")[0] || series.title;
+    const rows = groups.get(name) ?? [];
+    rows.push(series);
+    groups.set(name, rows);
+  }
+  const grids = [...groups].map(([name, rows]) => `<h2>${escapeHtml(name)}</h2><div class="multiples">${rows.map((series) => logMultiple(series, reference, domain)).join("")}</div>`).join("");
+  const tax = byId.get("tax-preparation");
+  const cpi = byId.get("cpi-u-headline");
+  const taxChart = tax && tax.status === "available" && cpi && cpi.status === "available"
+    ? `<h2>Tax preparation</h2><p class="lede">The BLS index for tax return preparation, next to headline CPI.</p>${figure(seriesToChart([tax, cpi], { transform: "index100", overlay: true, from: comparisonStart(tax, cpi), title: "Tax preparation vs CPI" }), [tax, cpi], "index100", reference, indexCaption(comparisonStart(tax, cpi)))}`
+    : "";
+  const missing = [...byId.values()].filter((series) => series.section === "ai-deflation" && series.status !== "available");
+  const soon = missing.length === 0
+    ? ""
+    : `<p class="soon"><strong>No public data yet.</strong> ${missing.map((series) => `<a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a>`).join(", ")}.</p>`;
+  return `<section class="section section-ai-deflation"><h1>AI prices</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${grids}${taxChart}${soon}</section>`;
+}
+
+function renderCpi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
   const headline = byId.get("cpi-u-headline");
   const core = byId.get("cpi-u-core");
-  if (!headline || headline.status !== "available" || !core || core.status !== "available") {
-    return `<section class="benchmark"><h2>Prices</h2><p class="unavailable">Series not available yet</p></section>`;
+  const headlineSa = byId.get("cpi-u-headline-sa");
+  const big = headline && core && headline.status === "available" && core.status === "available"
+    ? figure(seriesToChart([headline, core], { transform: "level", from: "2000-01-01", title: "Headline and core CPI" }), [headline, core], "level", reference, "Since 2000. Earlier values are in the data file.")
+    : "";
+  const catalog = SECTION_PAGES.find((section) => section.id === "cpi")?.seriesIds ?? [];
+  const nsa = catalog.filter((id) => id.endsWith("-nsa"));
+  const sa = catalog.filter((id) => !id.endsWith("-nsa") && !id.startsWith("cpi-u-"));
+  return `<section class="section section-cpi"><h1>CPI</h1><p class="lede">${escapeHtml(lede)}</p>${big}<h2>Not seasonally adjusted</h2>${renderMultipleGrid(nsa, byId, reference, headline)}<h2>Seasonally adjusted</h2>${renderMultipleGrid(sa, byId, reference, headlineSa)}</section>`;
+}
+
+function renderChangeSection(byId: Map<string, Series>, sectionId: string, title: string, lede: string): string {
+  const catalog = SECTION_PAGES.find((section) => section.id === sectionId);
+  const cpi = byId.get("cpi-u-headline");
+  const ids = (catalog?.seriesIds ?? []).filter((id) => id !== "new-home-price-quarterly");
+  const changes = ids
+    .map((id) => byId.get(id))
+    .filter((series): series is Series => series !== undefined && series.status === "available")
+    .map((series) => changeSince(series))
+    .filter((change): change is SinceBase => change !== null);
+  if (cpi && cpi.status === "available" && sectionId === "realflation" && !changes.some((change) => change.id === cpi.id)) {
+    const overall = changeSince(cpi);
+    if (overall) changes.push({ ...overall, label: "All consumer prices" });
   }
-  const level = seriesToChart([headline, core], {
-    transform: "level",
-    from: "2000-01-01",
-    title: "Headline and core CPI",
+  changes.sort((left, right) => right.percent - left.percent);
+  if (changes.length === 0) return "";
+  const chart = barsToChart(changes.map((change) => ({ label: barName(byId.get(change.id), change.label), value: change.percent })), { title, showTitle: false });
+  const payload = {
+    series: changes.map((change) => {
+      const series = byId.get(change.id);
+      return {
+        name: series?.title ?? change.label,
+        units: `Percent change since January 2020, from ${series?.units ?? ""}`,
+        id: series?.series_id ?? "",
+        source: series?.source_org ?? "",
+        url: series?.source_url ?? "",
+        frequency: series?.frequency ?? "",
+        updated: series?.last_updated ?? "",
+        stale: series ? isStale(series, cpi) : false,
+        notes: [
+          `${formatFull(change.start)} on ${change.startDate} to ${formatFull(change.end)} on ${change.endDate}.`,
+          ...(series?.derived ? ["Derived."] : []),
+          ...(series?.method_notes.trim() ? [series.method_notes.trim()] : []),
+        ],
+      };
+    }),
+    points: chart.points.map((point) => ({
+      s: point.seriesIndex,
+      date: point.date,
+      value: point.value,
+      x: Math.round(point.x * 10) / 10,
+      y: Math.round(point.y * 10) / 10,
+      note: point.note ?? "",
+    })),
+  };
+  const sources = changes
+    .map((change) => byId.get(change.id))
+    .filter((series): series is Series => series !== undefined)
+    .map((series) => sourceLine(series))
+    .join("");
+  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} Blue is lower. Orange is higher.</p><figure class="chart bars" tabindex="0" aria-label="${escapeHtml(`${title}. Arrow keys read each bar.`)}">${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">Tap a bar for the raw values and the source.</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details></section>`;
+}
+
+function renderMultipleGrid(ids: readonly string[], byId: Map<string, Series>, reference: Series | undefined, partner: Series | undefined): string {
+  const cells = ids.map((id) => {
+    const series = byId.get(id);
+    if (!series || series.status !== "available" || !partner || partner.status !== "available" || series.id === partner.id) return "";
+    const from = comparisonStart(series, partner);
+    const chart = seriesToChart([series, partner], { transform: "index100", overlay: true, from, compact: true, title: series.title });
+    const change = changeSince(series);
+    const stat = change ? `${change.percent < 0 ? "−" : "+"}${formatMagnitude(change.percent)}` : "";
+    const tone = change && change.percent < 0 ? "down" : "up";
+    return `<article class="multiple"><a href="/series/${escapeHtml(series.id)}/"><h3>${escapeHtml(series.title)}</h3>${stat ? `<p class="multiple-stat ${tone}">${stat}</p>` : ""}</a>${figure(chart, [series, partner], "index100", reference, indexCaption(from), true)}</article>`;
   });
-  const change = seriesToChart([headline, core], {
-    transform: "yoy",
-    from: "2000-01-01",
-    title: "Change from a year earlier",
-  });
-  return `<section class="benchmark" id="benchmark"><h2>Prices</h2><p class="lede">Headline and core CPI since 2000. A missing month stays blank.</p>${latestLine(headline)}${figure(level, [headline, core], "level", headline)}${figure(change, [headline, core], "yoy", headline)}</section>`;
+  return `<div class="multiples">${cells.join("")}</div>`;
+}
+
+function logMultiple(series: Series, reference: Series | undefined, domain: { min: number; max: number } | undefined): string {
+  const chart = seriesToChart(series, { scale: "log", compact: true, title: series.series_id, yDomain: domain });
+  const start = series.observations.find((observation) => observation.value !== null);
+  const end = [...series.observations].reverse().find((observation) => observation.value !== null);
+  const change = start && end && start.value !== null && end.value !== null && start.date !== end.date
+    ? (end.value / start.value - 1) * 100
+    : null;
+  const stat = change === null ? "" : `${change < 0 ? "−" : "+"}${formatMagnitude(change)}`;
+  const tone = change !== null && change < 0 ? "down" : "up";
+  return `<article class="multiple"><a href="/series/${escapeHtml(series.id)}/"><h3>${escapeHtml(series.series_id)}</h3>${stat ? `<p class="multiple-stat ${tone}">${stat}</p>` : ""}</a>${figure(chart, [series], "level", reference, "Log scale.", true)}</article>`;
 }
 
 function renderMethod(): string {
-  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>A blue line and an orange line are the two series in the legend. Color is not the only label.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>A weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li></ul><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0.</p><p><a href="/">Back to the tracker</a></p></article>`;
+  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>The headline</h2><p>The home page compares the lowest published price to match GPT-3 on MMLU with headline CPI. The AI percent is the last published token price divided by the first, minus one. CPI uses the published index for the calendar month of that first price and the calendar month of that last price. If either CPI month is missing, the headline is not shown. Percents on the page are rounded to one decimal. The raw values are printed beside them.</p><h2>Since January 2020</h2><p>Bar charts and the small charts use January 2020 as 100. A monthly or quarterly series needs a published value on January 1, 2020. A weekly series uses the last published week in January 2020. A series without that value is left off. The percent is the latest published value divided by that base, minus one.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>Blue is the first series, or a lower price. Orange is the comparison series, or a higher price. The words and the legend name them too.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>On a year-over-year chart, a weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li><li>Token-price charts use a log scale. The Epoch regression column is not copied and is not drawn.</li></ul><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0. Machine translation, speech transcription, stock images, freelance coding, and customer support have no public time series yet.</p><p><a href="/">Back to the tracker</a></p></article>`;
 }
 
-function renderCompactCard(series: Series): string {
-  if (series.status !== "available") {
-    return `<article class="card missing"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a></h3><p class="unavailable">Series not available yet</p><p class="caption">${escapeHtml(series.description)}</p></article>`;
-  }
-  return `<article class="card"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a></h3>${latestLine(series)}${sourceLine(series)}</article>`;
-}
-
-function figure(result: ChartResult, seriesList: Series[], transform: "level" | "yoy" | "mom" | "index100", reference: Series | undefined): string {
+function figure(
+  result: ChartResult,
+  seriesList: Series[],
+  transform: "level" | "yoy" | "mom" | "index100",
+  reference: Series | undefined,
+  captionText?: string,
+  dense = false,
+): string {
   const payload = {
     series: seriesList.map((series) => ({
       name: series.title,
@@ -157,7 +291,7 @@ function figure(result: ChartResult, seriesList: Series[], transform: "level" | 
       frequency: series.frequency,
       updated: series.last_updated,
       stale: isStale(series, reference),
-      notes: citationNotes(series, reference, seriesList),
+      notes: citationNotes(series, reference, seriesList, true, transform),
     })),
     points: result.points.map((point) => ({
       s: point.seriesIndex,
@@ -168,8 +302,8 @@ function figure(result: ChartResult, seriesList: Series[], transform: "level" | 
       note: point.note ?? "",
     })),
   };
-  const caption = chartCaption(seriesList[0], transform);
-  return `<figure class="chart" tabindex="0" aria-label="${escapeHtml(`${caption} Arrow keys read each point. Escape closes the tip.`)}">${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform, seriesList))).join("")}</figcaption></figure>`;
+  const caption = captionText ?? chartCaption(seriesList[0], transform);
+  return `<figure class="chart" tabindex="0" aria-label="${escapeHtml(`${caption} Arrow keys read each point. Escape closes the tip.`)}">${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform, seriesList), reference, dense)).join("")}</figcaption></figure>`;
 }
 
 function chartCaption(series: Series | undefined, transform: "level" | "yoy" | "mom" | "index100"): string {
@@ -179,7 +313,13 @@ function chartCaption(series: Series | undefined, transform: "level" | "yoy" | "
   return series?.description ?? "Published values.";
 }
 
-function citationNotes(series: Series, reference: Series | undefined, seriesList: Series[]): string[] {
+function citationNotes(
+  series: Series,
+  reference: Series | undefined,
+  seriesList: Series[],
+  dense = false,
+  transform: "level" | "yoy" | "mom" | "index100" = "level",
+): string[] {
   const notes: string[] = [];
   if (series.estimate) notes.push("Estimate.");
   if (series.derived) notes.push("Derived.");
@@ -188,15 +328,18 @@ function citationNotes(series: Series, reference: Series | undefined, seriesList
     const asOf = latest ? ` (${formatMonth(latest.date)})` : "";
     notes.push(`Stale. ${series.source_org} last updated this file on ${series.last_updated}, more than six months before the latest headline CPI month${asOf}.`);
   }
-  if (series.method_notes.trim()) notes.push(series.method_notes.trim());
+  if (series.method_notes.trim()) {
+    notes.push(dense && !series.derived ? "See Notes or the methodology page for the full method." : series.method_notes.trim());
+  }
   const partner = seriesList.find((item) => item.id !== series.id);
-  if (partner && series.frequency === "weekly" && partner.frequency === "monthly") {
+  const aligned = transform === "yoy" || transform === "mom";
+  if (aligned && partner && series.frequency === "weekly" && partner.frequency === "monthly") {
     notes.push("The weekly series is plotted with the monthly series using the last published weekly value in each month. Weeks are not averaged. A month with no published week is left blank.");
   }
-  if (partner && series.frequency === "irregular" && partner.frequency === "monthly") {
+  if (aligned && partner && series.frequency === "irregular" && partner.frequency === "monthly") {
     notes.push("The irregular series is plotted with the monthly series using the last published value in each month. Values are not averaged. A month with no published observation is left blank.");
   }
-  if (seriesList.length > 1) notes.push("A percent change is the ratio of two published values. If either value is missing, that change is omitted.");
+  if (aligned && seriesList.length > 1) notes.push("A percent change is the ratio of two published values. If either value is missing, that change is omitted.");
   const blanks = series.observations.filter((observation) => observation.value === null);
   if (blanks.length === 1) notes.push(`${formatMonth(blanks[0].date)} has no published value. It is left blank, not estimated.`);
   else if (blanks.length > 1) {
@@ -217,31 +360,61 @@ function dataBlock(series: Series): string {
   return `<details class="data"><summary>Data table</summary>${renderTable(series)}</details>`;
 }
 
-function isStale(series: Series, reference: Series | undefined): boolean {
-  if (series.source_org !== "Epoch AI" || !reference || !isIsoDate(series.last_updated)) return false;
-  const latest = [...reference.observations].reverse().find((observation) => observation.value !== null);
-  if (!latest) return false;
-  const updated = Date.parse(`${series.last_updated}T00:00:00Z`);
-  const asOf = Date.parse(`${latest.date}T00:00:00Z`);
-  return asOf - updated > STALE_MS;
-}
-
 function unitsFor(series: Series, transform: "level" | "yoy" | "mom" | "index100", seriesList: Series[]): string {
   const mixedWeekly = seriesList.some((item) => item.frequency === "weekly") && seriesList.some((item) => item.frequency === "monthly");
   if (transform === "yoy" && series.frequency === "weekly" && !mixedWeekly) return `52-week percent change, computed from ${series.units}`;
   if (transform === "yoy") return `12-month percent change, computed from ${series.units}`;
   if (transform === "mom") return `1-month percent change, computed from ${series.units}`;
-  if (transform === "index100") return `Index, 100 at the first shared published month. Original units: ${series.units}`;
+  if (transform === "index100") return `Index, 100 at the published base. Original units: ${series.units}`;
   return series.units;
 }
 
-function sourceLine(series: Series, units = series.units): string {
+function sourceLine(series: Series, units = series.units, reference?: Series, dense = false): string {
   const org = series.source_url
     ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
     : escapeHtml(series.source_org);
+  const stale = reference && isStale(series, reference) ? " Stale." : "";
+  if (dense) return `<p class="source">${org}. ${escapeHtml(series.series_id)}. Updated ${escapeHtml(series.last_updated)}.${stale}</p>`;
   const id = series.series_id ? ` Series ID: ${escapeHtml(series.series_id)}.` : "";
   const frequency = series.frequency ? ` Frequency: ${escapeHtml(series.frequency)}.` : "";
-  return `<p class="source">Source: ${org}.${id} Units: ${escapeHtml(units)}.${frequency} Last updated: ${escapeHtml(series.last_updated)}.</p>`;
+  return `<p class="source">Source: ${org}.${id} Units: ${escapeHtml(units)}.${frequency} Last updated: ${escapeHtml(series.last_updated)}.${stale}</p>`;
+}
+
+function clipSeries(series: Series, end: string): Series {
+  return { ...series, observations: series.observations.filter((observation) => observation.date <= end) };
+}
+
+function barName(series: Series | undefined, fallback: string): string {
+  const names: Record<string, string> = {
+    "cpi-u-headline": "All consumer prices",
+    "fhfa-purchase-only": "House prices",
+    "owners-equivalent-rent": "Owner rent",
+    "mortgage-payment-median-home": "Mortgage payment",
+    "new-home-price": "New-home price",
+    "household-income": "Household income",
+    "mortgage-rate": "Mortgage rate",
+    rents: "Rent",
+    "price-to-income": "Price to income",
+    "car-insurance": "Car insurance",
+    "home-insurance": "Home insurance",
+    "health-insurance": "Health insurance",
+  };
+  return (series && names[series.id]) || fallback;
+}
+
+function comparisonStart(series: Series, partner: Series): string | undefined {
+  if (publishedBase(series, "2020-01-01") && publishedBase(partner, "2020-01-01")) return "2020-01-01";
+  return laterStart(series, partner);
+}
+
+function indexCaption(from: string | undefined): string {
+  if (from === "2020-01-01") return "Indexed to 100 in January 2020. Each line uses its own published value that month.";
+  return "Indexed to 100 at each series' own published base.";
+}
+
+function formatDay(date: string): string {
+  const month = formatMonth(date).split(" ")[0] ?? date;
+  return `${month} ${Number(date.slice(8, 10))}, ${date.slice(0, 4)}`;
 }
 
 function laterStart(left: Series, right: Series): string | undefined {

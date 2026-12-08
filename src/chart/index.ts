@@ -67,7 +67,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const scale = options.scale ?? "linear";
   const compact = options.compact === true;
   const projected = project(seriesList, options);
-  const legendRows = compact ? 0 : Math.max(1, Math.ceil(projected.length / 3));
+  const legendRows = compact ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows);
   const title = options.title ?? seriesList[0]?.title ?? "Series";
   const description = describe(projected, transform, scale, options.overlay === true);
@@ -98,7 +98,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const grid = (scale === "log" ? logTicks(y.min, y.max) : niceTicks(y.min, y.max, 4))
     .map((tick) => {
       const yPosition = yOf(tick);
-      return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text x="${frame.left - 8}" y="${(yPosition + 5).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${compact ? 13 : 16}" font-family="${FONT}">${escapeXml(formatTick(tick, scale))}</text>`;
+      return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text x="${frame.left - 8}" y="${(yPosition + 5).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${compact ? 14 : 18}" font-family="${FONT}">${escapeXml(formatTick(tick, scale))}</text>`;
     })
     .join("");
 
@@ -137,22 +137,22 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     .join("");
 
   const axisDisclosure = scale === "linear" && y.min > 0
-    ? `<text x="${frame.left}" y="${frame.height - 10}" fill="${MUTED}" font-size="${compact ? 12 : 14}" font-family="${FONT}">Vertical axis does not start at zero.</text>`
+    ? `<text x="${frame.left}" y="${frame.height - 12}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Vertical axis does not start at zero.</text>`
     : scale === "log"
-      ? `<text x="${frame.left}" y="${frame.height - 10}" fill="${MUTED}" font-size="${compact ? 12 : 14}" font-family="${FONT}">Log scale.</text>`
+      ? `<text x="${frame.left}" y="${frame.height - 12}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Log scale.</text>`
       : "";
   const legend = compact
     ? ""
     : projected
         .map((series, index) => {
-          const x = frame.left + (index % 3) * 250;
-          const y = 44 + Math.floor(index / 3) * 22;
+          const x = frame.left + (index % 2) * 210;
+          const y = 46 + Math.floor(index / 2) * 24;
           const color = PALETTE[index % PALETTE.length];
-          return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${color}" stroke-width="4"/><text x="${x + 28}" y="${y + 5}" fill="${INK}" font-size="15" font-family="${FONT}">${escapeXml(shortLabel(series.label))}</text>`;
+          return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${color}" stroke-width="5"/><text x="${x + 28}" y="${y + 6}" fill="${INK}" font-size="16" font-family="${FONT}">${escapeXml(shortLabel(series.label, 16))}</text>`;
         })
         .join("");
-  const titleY = compact ? 0 : 22;
-  const titleText = compact ? "" : `<text x="${frame.left}" y="${titleY}" fill="${INK}" font-size="20" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 48))}</text>`;
+  const titleY = compact ? 0 : 24;
+  const titleText = compact ? "" : `<text x="${frame.left}" y="${titleY}" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
   return {
     svg: svgShell(
@@ -165,12 +165,13 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   };
 }
 
-export function barsToChart(bars: readonly BarSpec[], options: { title?: string } = {}): ChartResult {
+export function barsToChart(bars: readonly BarSpec[], options: { title?: string; showTitle?: boolean } = {}): ChartResult {
   const drawn = bars.filter((bar): bar is { label: string; value: number } => bar.value !== null && Number.isFinite(bar.value));
   const title = options.title ?? "Percent change";
+  const showTitle = options.showTitle !== false && title !== "";
   const width = 360;
   const row = 58;
-  const top = 36;
+  const top = showTitle ? 36 : 8;
   const height = top + Math.max(drawn.length, 1) * row + 8;
   if (drawn.length === 0) {
     return {
@@ -203,12 +204,13 @@ export function barsToChart(bars: readonly BarSpec[], options: { title?: string 
     })
     .join("");
   const description = `${title}. Blue bars are lower. Orange bars are higher. ${drawn.map((bar) => `${bar.label}: ${bar.value.toFixed(1)} percent`).join(". ")}.`;
+  const titleText = showTitle ? `<text x="${left}" y="22" fill="${INK}" font-size="18" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 36))}</text>` : "";
   return {
     svg: svgShell(
       { width, height },
-      title,
+      title || "Percent change",
       description,
-      `<text x="${left}" y="22" fill="${INK}" font-size="18" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 36))}</text>${rows}`,
+      `${titleText}${rows}`,
     ),
     points,
   };
@@ -229,9 +231,9 @@ export function publishedBase(series: Series, from: string): { date: string; val
 }
 
 function layout(compact: boolean, legendRows = 1): { width: number; height: number; left: number; right: number; top: number; bottom: number } {
-  if (compact) return { width: 360, height: 210, left: 52, right: 12, top: 16, bottom: 32 };
-  const top = 36 + legendRows * 22;
-  return { width: 840, height: top + 380, left: 72, right: 24, top, bottom: 46 };
+  if (compact) return { width: 360, height: 210, left: 54, right: 12, top: 16, bottom: 32 };
+  const top = 42 + legendRows * 26;
+  return { width: 480, height: top + 300, left: 64, right: 16, top, bottom: 42 };
 }
 
 function project(seriesList: Series[], options: ChartOptions): Projected[] {
