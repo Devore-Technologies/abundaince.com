@@ -11,88 +11,240 @@ export interface ChartOptions {
   /** Inclusive ISO date. Changes are calculated on the full series, then trimmed. */
   from?: string;
   title?: string;
+  /** Log scale is for positive prices, such as token prices. */
+  scale?: "linear" | "log";
+  /** Shorter chart for a small-multiple cell. */
+  compact?: boolean;
+  /**
+   * Index each series to its own published base and keep every later point.
+   * Used for line charts against CPI. Ignored for percent-change charts.
+   */
+  overlay?: boolean;
+  /** Exact vertical domain, with no extra padding. Shared by small multiples. */
+  yDomain?: { min: number; max: number };
+}
+
+export interface ChartPoint {
+  seriesIndex: number;
+  date: string;
+  value: number;
+  x: number;
+  y: number;
+  note?: string;
+}
+
+export interface ChartResult {
+  svg: string;
+  points: ChartPoint[];
+}
+
+export interface BarSpec {
+  label: string;
+  value: number | null;
 }
 
 interface Point {
   date: string;
   value: number | null;
+  note?: string;
 }
 
-const PALETTE = ["#9a3412", "#1d4e89", "#0f5f5c", "#8a5a12"];
-const WIDTH = 800;
-const HEIGHT = 430;
-const LEFT = 58;
-const RIGHT = 18;
-const TOP = 58;
-const BOTTOM = 36;
+const PALETTE = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#332288", "#66CCEE", "#882255", "#44AA99"];
+const INK = "#102033";
+const MUTED = "#3d4d61";
+const GRID = "#d5dde6";
+const FONT = "ui-sans-serif, system-ui, sans-serif";
+const CHEAPER = "#0072B2";
+const PRICIER = "#D55E00";
 
 export function seriesToSvg(input: Series | readonly Series[], options: ChartOptions = {}): string {
+  return seriesToChart(input, options).svg;
+}
+
+export function seriesToChart(input: Series | readonly Series[], options: ChartOptions = {}): ChartResult {
   const seriesList = Array.isArray(input) ? [...input] : [input];
   const transform = options.transform ?? "level";
-  const projected = project(seriesList, transform, options.from);
+  const scale = options.scale ?? "linear";
+  const compact = options.compact === true;
+  const projected = project(seriesList, options);
+  const legendRows = compact ? 0 : Math.max(1, Math.ceil(projected.length / 3));
+  const frame = layout(compact, legendRows);
   const title = options.title ?? seriesList[0]?.title ?? "Series";
-  const description = describe(projected, transform);
-  const values = projected.flatMap((series) => series.points.flatMap((point) => (point.value === null ? [] : [point.value])));
+  const description = describe(projected, transform, scale, options.overlay === true);
+  const values = projected.flatMap((series) => series.points.flatMap((point) => (point.value === null || (scale === "log" && point.value <= 0) ? [] : [point.value])));
   if (values.length === 0) {
-    return svgShell(title, description, `<text x="40" y="120" fill="#5c564c" font-size="16" font-family="Georgia, Palatino, serif">No published values</text>`);
+    return {
+      svg: svgShell(frame, title, description, `<text x="16" y="48" fill="${MUTED}" font-size="16" font-family="${FONT}">No published values</text>`),
+      points: [],
+    };
   }
 
   const dates = projected.flatMap((series) => series.points.map((point) => point.date));
   const xMin = Math.min(...dates.map(dayNumber));
   const xMax = Math.max(...dates.map(dayNumber));
-  const y = domain(values);
-  const plotWidth = WIDTH - LEFT - RIGHT;
-  const plotHeight = HEIGHT - TOP - BOTTOM;
-  const xOf = (date: string) => (xMax === xMin ? LEFT + plotWidth / 2 : LEFT + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
-  const yOf = (value: number) => TOP + ((y.max - value) / (y.max - y.min)) * plotHeight;
+  const y = options.yDomain ?? domain(values, scale);
+  const plotWidth = frame.width - frame.left - frame.right;
+  const plotHeight = frame.height - frame.top - frame.bottom;
+  const xOf = (date: string) => (xMax === xMin ? frame.left + plotWidth / 2 : frame.left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
+  const yOf = (value: number) => {
+    if (scale === "log") {
+      const logMin = Math.log10(y.min);
+      const logMax = Math.log10(y.max);
+      return frame.top + ((logMax - Math.log10(value)) / (logMax - logMin)) * plotHeight;
+    }
+    return frame.top + ((y.max - value) / (y.max - y.min)) * plotHeight;
+  };
 
-  const grid = ticks(y.min, y.max, 4)
+  const grid = (scale === "log" ? logTicks(y.min, y.max) : niceTicks(y.min, y.max, 4))
     .map((tick) => {
       const yPosition = yOf(tick);
-      return `<line x1="${LEFT}" y1="${yPosition.toFixed(1)}" x2="${WIDTH - RIGHT}" y2="${yPosition.toFixed(1)}" stroke="#e4dccf" stroke-width="1"/><text x="${LEFT - 8}" y="${(yPosition + 4).toFixed(1)}" text-anchor="end" fill="#5c564c" font-size="12" font-family="Georgia, Palatino, serif">${escapeXml(formatTick(tick))}</text>`;
+      return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text x="${frame.left - 8}" y="${(yPosition + 5).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${compact ? 13 : 16}" font-family="${FONT}">${escapeXml(formatTick(tick, scale))}</text>`;
     })
     .join("");
 
+  const points: ChartPoint[] = [];
   const drawings = projected
     .map((series, index) => {
       const color = PALETTE[index % PALETTE.length];
       const maxGap = maxGapMonths(series.frequency);
-      return contiguous(series.points, maxGap)
+      const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
+      for (const point of plotted) {
+        if (point.value === null) continue;
+        points.push({
+          seriesIndex: index,
+          date: point.date,
+          value: point.value,
+          x: xOf(point.date),
+          y: yOf(point.value),
+          note: point.note,
+        });
+      }
+      const showDots = plotted.filter((point) => point.value !== null).length <= 24 || series.frequency === "irregular";
+      return contiguous(plotted, maxGap)
         .map((segment) => {
           const commands = segment
             .map((point, pointIndex) => `${pointIndex === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
             .join(" ");
-          const dot =
-            segment.length === 1
-              ? `<circle cx="${xOf(segment[0].date).toFixed(1)}" cy="${yOf(segment[0].value).toFixed(1)}" r="2.6" fill="${color}"/>`
-              : "";
-          return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>${dot}`;
+          const dots = showDots
+            ? segment
+                .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
+                .join("")
+            : "";
+          return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${compact ? 2.4 : 3}" stroke-linejoin="round" stroke-linecap="round"/>${dots}`;
         })
         .join("");
     })
     .join("");
 
-  const axisDisclosure = y.min > 0
-    ? `<text x="${LEFT}" y="${HEIGHT - 12}" fill="#5c564c" font-size="12" font-family="Georgia, Palatino, serif">Vertical axis does not start at zero.</text>`
-    : "";
-  const legend = projected
-    .map((series, index) => {
-      const x = LEFT + index * 180;
-      const color = PALETTE[index % PALETTE.length];
-      return `<line x1="${x}" y1="40" x2="${x + 18}" y2="40" stroke="${color}" stroke-width="2.5"/><text x="${x + 24}" y="44" fill="#1c1915" font-size="13" font-family="Georgia, Palatino, serif">${escapeXml(series.label)}</text>`;
-    })
-    .join("");
-
-  const axisNote = y.min > 0 ? " Vertical axis does not start at zero." : "";
-  return svgShell(
-    title,
-    `${description}${axisNote}`,
-    `<text x="${LEFT}" y="22" fill="#1c1915" font-size="16" font-family="Georgia, Palatino, serif">${escapeXml(title)}</text>${legend}<line x1="${LEFT}" y1="${TOP}" x2="${LEFT}" y2="${HEIGHT - BOTTOM}" stroke="#cfc6b8"/><line x1="${LEFT}" y1="${HEIGHT - BOTTOM}" x2="${WIDTH - RIGHT}" y2="${HEIGHT - BOTTOM}" stroke="#cfc6b8"/>${grid}${drawings}${axisDisclosure}`,
-  );
+  const axisDisclosure = scale === "linear" && y.min > 0
+    ? `<text x="${frame.left}" y="${frame.height - 10}" fill="${MUTED}" font-size="${compact ? 12 : 14}" font-family="${FONT}">Vertical axis does not start at zero.</text>`
+    : scale === "log"
+      ? `<text x="${frame.left}" y="${frame.height - 10}" fill="${MUTED}" font-size="${compact ? 12 : 14}" font-family="${FONT}">Log scale.</text>`
+      : "";
+  const legend = compact
+    ? ""
+    : projected
+        .map((series, index) => {
+          const x = frame.left + (index % 3) * 250;
+          const y = 44 + Math.floor(index / 3) * 22;
+          const color = PALETTE[index % PALETTE.length];
+          return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${color}" stroke-width="4"/><text x="${x + 28}" y="${y + 5}" fill="${INK}" font-size="15" font-family="${FONT}">${escapeXml(shortLabel(series.label))}</text>`;
+        })
+        .join("");
+  const titleY = compact ? 0 : 22;
+  const titleText = compact ? "" : `<text x="${frame.left}" y="${titleY}" fill="${INK}" font-size="20" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 48))}</text>`;
+  const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
+  return {
+    svg: svgShell(
+      frame,
+      title,
+      `${description}${axisNote}`,
+      `${titleText}${legend}<line x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${drawings}${axisDisclosure}`,
+    ),
+    points,
+  };
 }
 
-function project(seriesList: Series[], transform: ChartOptions["transform"], from: string | undefined): Projected[] {
-  const mode = transform ?? "level";
+export function barsToChart(bars: readonly BarSpec[], options: { title?: string } = {}): ChartResult {
+  const drawn = bars.filter((bar): bar is { label: string; value: number } => bar.value !== null && Number.isFinite(bar.value));
+  const title = options.title ?? "Percent change";
+  const width = 360;
+  const row = 58;
+  const top = 36;
+  const height = top + Math.max(drawn.length, 1) * row + 8;
+  if (drawn.length === 0) {
+    return {
+      svg: svgShell({ width, height: 120 }, title, "No published values", `<text x="16" y="48" fill="${MUTED}" font-size="16" font-family="${FONT}">No published values</text>`),
+      points: [],
+    };
+  }
+  const max = Math.max(...drawn.map((bar) => Math.abs(bar.value)), 1);
+  const left = 16;
+  const right = 16;
+  const mid = width / 2;
+  const span = width / 2 - 20;
+  const points: ChartPoint[] = [];
+  const rows = drawn
+    .map((bar, index) => {
+      const y = top + index * row;
+      const magnitude = (Math.abs(bar.value) / max) * span;
+      const barX = bar.value < 0 ? mid - magnitude : mid;
+      const color = bar.value < 0 ? CHEAPER : PRICIER;
+      const valueLabel = `${bar.value > 0 ? "+" : "−"}${Math.abs(bar.value).toFixed(1)}%`;
+      points.push({
+        seriesIndex: index,
+        date: title,
+        value: bar.value,
+        x: barX + magnitude / 2,
+        y: y + 28,
+        note: bar.value < 0 ? "Lower since the base." : "Higher since the base.",
+      });
+      return `<text x="${left}" y="${y + 14}" fill="${INK}" font-size="16" font-weight="700" font-family="${FONT}">${escapeXml(bar.label)}</text><text x="${width - right}" y="${y + 14}" text-anchor="end" fill="${color}" font-size="16" font-weight="700" font-family="${FONT}">${valueLabel}</text><line x1="${mid}" y1="${y + 20}" x2="${mid}" y2="${y + 46}" stroke="${INK}" stroke-width="1.5"/><rect x="${barX.toFixed(1)}" y="${y + 24}" width="${Math.max(magnitude, 1).toFixed(1)}" height="18" rx="4" fill="${color}"/>`;
+    })
+    .join("");
+  const description = `${title}. Blue bars are lower. Orange bars are higher. ${drawn.map((bar) => `${bar.label}: ${bar.value.toFixed(1)} percent`).join(". ")}.`;
+  return {
+    svg: svgShell(
+      { width, height },
+      title,
+      description,
+      `<text x="${left}" y="22" fill="${INK}" font-size="18" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 36))}</text>${rows}`,
+    ),
+    points,
+  };
+}
+
+/** Published value used as 100, or as the start of a percent change. A missing base month stays missing. */
+export function publishedBase(series: Series, from: string): { date: string; value: number } | null {
+  const month = from.slice(0, 7);
+  if (series.frequency === "weekly" || series.frequency === "daily" || series.frequency === "irregular") {
+    const inMonth = series.observations.filter((observation) => observation.date.startsWith(month) && observation.value !== null);
+    const chosen = inMonth[inMonth.length - 1];
+    if (!chosen || chosen.value === null) return null;
+    return { date: chosen.date, value: chosen.value };
+  }
+  const exact = series.observations.find((observation) => observation.date === from);
+  if (!exact || exact.value === null) return null;
+  return { date: exact.date, value: exact.value };
+}
+
+function layout(compact: boolean, legendRows = 1): { width: number; height: number; left: number; right: number; top: number; bottom: number } {
+  if (compact) return { width: 360, height: 210, left: 52, right: 12, top: 16, bottom: 32 };
+  const top = 36 + legendRows * 22;
+  return { width: 840, height: top + 380, left: 72, right: 24, top, bottom: 46 };
+}
+
+function project(seriesList: Series[], options: ChartOptions): Projected[] {
+  const mode = options.transform ?? "level";
+  const from = options.from;
+  if (options.overlay && mode === "index100") {
+    return seriesList.map((series) => ({
+      label: series.title,
+      frequency: series.frequency,
+      collapsedFrom: "",
+      points: ownIndex(series, from),
+    }));
+  }
   const aligned = alignSparseWithMonthly(seriesList);
   const anchorDates = new Set(
     aligned
@@ -104,7 +256,7 @@ function project(seriesList: Series[], transform: ChartOptions["transform"], fro
       ? yearOverYear(series)
       : mode === "mom"
         ? monthOverMonth(series.observations)
-        : series.observations.map((observation) => ({ date: observation.date, value: observation.value }));
+        : series.observations.map((observation) => ({ date: observation.date, value: observation.value, note: observation.note }));
     const windowed = from ? points.filter((point) => point.date >= from) : points;
     return {
       label: series.title,
@@ -124,6 +276,20 @@ interface Projected {
   points: Point[];
 }
 
+function ownIndex(series: Series, from: string | undefined): Point[] {
+  const anchor = from ?? series.observations.find((observation) => observation.value !== null)?.date;
+  if (!anchor) return [];
+  const base = publishedBase(series, anchor);
+  if (!base) return [];
+  return series.observations
+    .filter((observation) => observation.date >= base.date)
+    .map((observation) => ({
+      date: observation.date,
+      value: observation.value === null ? null : (observation.value / base.value) * 100,
+      note: observation.note,
+    }));
+}
+
 function alignSparseWithMonthly(seriesList: Series[]): { series: Series; collapsedFrom: "" | "weekly" | "irregular" }[] {
   const hasMonthly = seriesList.some((series) => series.frequency === "monthly");
   return seriesList.map((series) => {
@@ -132,12 +298,12 @@ function alignSparseWithMonthly(seriesList: Series[]): { series: Series; collaps
     }
     return {
       collapsedFrom: series.frequency,
-      series: { ...series, frequency: "monthly", observations: lastPublishedWeekByMonth(series.observations) },
+      series: { ...series, frequency: "monthly", observations: lastPublishedWeekByMonth(series.observations, series.frequency) },
     };
   });
 }
 
-function lastPublishedWeekByMonth(observations: Series["observations"]): Series["observations"] {
+function lastPublishedWeekByMonth(observations: Series["observations"], frequency: string): Series["observations"] {
   const grouped = new Map<string, Series["observations"]>();
   for (const observation of observations) {
     const date = `${observation.date.slice(0, 7)}-01`;
@@ -150,7 +316,10 @@ function lastPublishedWeekByMonth(observations: Series["observations"]): Series[
     .map(([date, rows]) => {
       const published = rows.filter((row) => row.value !== null).sort((left, right) => (left.date < right.date ? -1 : 1));
       const chosen = published[published.length - 1];
-      return { date, value: chosen ? chosen.value : null, provenance: "source" };
+      const note = chosen
+        ? [chosen.note, `Last published ${frequency} observation: ${chosen.date}`].filter(Boolean).join(". ")
+        : undefined;
+      return { date, value: chosen ? chosen.value : null, provenance: chosen?.provenance ?? "source", note };
     });
 }
 
@@ -168,9 +337,9 @@ function changeOverDays(observations: Series["observations"], days: number): Poi
   return observations.map((observation) => {
     const base = values.get(addDays(observation.date, days));
     if (base === undefined || base === null || base === 0 || observation.value === null) {
-      return { date: observation.date, value: null };
+      return { date: observation.date, value: null, note: observation.note };
     }
-    return { date: observation.date, value: (observation.value / base - 1) * 100 };
+    return { date: observation.date, value: (observation.value / base - 1) * 100, note: observation.note };
   });
 }
 
@@ -184,33 +353,34 @@ function changeOver(observations: Series["observations"], months: number): Point
   return observations.map((observation) => {
     const base = values.get(addMonths(observation.date, months));
     if (base === undefined || base === null || base === 0 || observation.value === null) {
-      return { date: observation.date, value: null };
+      return { date: observation.date, value: null, note: observation.note };
     }
-    return { date: observation.date, value: (observation.value / base - 1) * 100 };
+    return { date: observation.date, value: (observation.value / base - 1) * 100, note: observation.note };
   });
 }
 
 function rebaseTogether(seriesList: Projected[]): Projected[] {
   const dates = [...new Set(seriesList.flatMap((series) => series.points.map((point) => point.date)))].sort();
-  const maps = seriesList.map((series) => new Map(series.points.map((point) => [point.date, point.value])));
+  const maps = seriesList.map((series) => new Map(series.points.map((point) => [point.date, point])));
   const baseDate = dates.find((date) => maps.every((values) => {
-    const value = values.get(date);
-    return value !== undefined && value !== null && value !== 0;
+    const point = values.get(date);
+    return point !== undefined && point.value !== null && point.value !== 0;
   }));
   if (!baseDate) {
-    return seriesList.map((series) => ({ ...series, points: series.points.map((point) => ({ date: point.date, value: null })) }));
+    return seriesList.map((series) => ({ ...series, points: series.points.map((point) => ({ date: point.date, value: null, note: point.note })) }));
   }
   return seriesList.map((series, index) => {
     const values = maps[index];
-    const base = values.get(baseDate);
+    const base = values.get(baseDate)?.value;
     return {
       ...series,
       points: dates.map((date) => {
-        const value = values.get(date);
+        const point = values.get(date);
+        const value = point?.value;
         if (date < baseDate || value === undefined || value === null || base === undefined || base === null || base === 0) {
-          return { date, value: null };
+          return { date, value: null, note: point?.note };
         }
-        return { date, value: (value / base) * 100 };
+        return { date, value: (value / base) * 100, note: point?.note };
       }),
     };
   });
@@ -235,15 +405,17 @@ function contiguous(points: Point[], maxGap: number): { date: string; value: num
   return runs;
 }
 
-function describe(projected: Projected[], transform: ChartOptions["transform"]): string {
+function describe(projected: Projected[], transform: ChartOptions["transform"], scale: "linear" | "log", overlay: boolean): string {
   const sentences: string[] = [];
+  if (scale === "log") sentences.push("Log scale. Non-positive values are omitted.");
+  if (overlay && transform === "index100") sentences.push("Indexed to 100 at each series' own published base.");
   if (projected.some((series) => series.collapsedFrom === "weekly")) {
     sentences.push("A weekly series drawn with a monthly series uses the last published weekly value in each month. Weeks are not averaged.");
   }
   if (projected.some((series) => series.collapsedFrom === "irregular")) {
     sentences.push("An irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.");
   }
-  if (transform === "index100") sentences.push("Indexed to 100 at the first published value in the window.");
+  if (transform === "index100" && !overlay) sentences.push("Indexed to 100 at the first published value in the window.");
   if (transform === "yoy" && projected.some((series) => series.frequency === "weekly")) {
     sentences.push("52-week percent change from the published value 364 days earlier. A missing week is omitted, not estimated.");
   } else if (transform === "yoy") {
@@ -274,7 +446,19 @@ function maxGapMonths(frequency: string): number {
   return Number.POSITIVE_INFINITY;
 }
 
-function domain(values: number[]): { min: number; max: number } {
+function domain(values: number[], scale: "linear" | "log"): { min: number; max: number } {
+  if (scale === "log") {
+    const positive = values.filter((value) => value > 0);
+    const min = Math.min(...positive);
+    const max = Math.max(...positive);
+    if (min === max) {
+      return { min: min / 2, max: max * 2 };
+    }
+    const logMin = Math.log10(min);
+    const logMax = Math.log10(max);
+    const pad = (logMax - logMin) * 0.08;
+    return { min: 10 ** (logMin - pad), max: 10 ** (logMax + pad) };
+  }
   let min = Math.min(...values);
   let max = Math.max(...values);
   if (min === max) {
@@ -285,11 +469,42 @@ function domain(values: number[]): { min: number; max: number } {
   return { min: min - pad, max: max + pad };
 }
 
-function ticks(min: number, max: number, count: number): number[] {
-  return Array.from({ length: count }, (_, index) => min + ((max - min) * index) / (count - 1));
+function niceTicks(min: number, max: number, count: number): number[] {
+  const span = max - min;
+  if (!(span > 0)) return [min];
+  const step = niceStep(span / Math.max(count - 1, 1));
+  const start = Math.ceil((min - step * 1e-6) / step) * step;
+  const ticks: number[] = [];
+  for (let value = start; value <= max + step * 1e-6; value += step) {
+    const rounded = Math.round(value / step) * step;
+    if (rounded >= min - step * 0.01 && rounded <= max + step * 0.01) ticks.push(rounded);
+  }
+  return ticks.length >= 2 ? ticks : [min, max];
 }
 
-function formatTick(value: number): string {
+function niceStep(raw: number): number {
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const fraction = raw / power;
+  const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+  return nice * power;
+}
+
+function logTicks(min: number, max: number): number[] {
+  const start = Math.ceil(Math.log10(min) - 1e-9);
+  const end = Math.floor(Math.log10(max) + 1e-9);
+  const ticks: number[] = [];
+  for (let power = start; power <= end; power += 1) ticks.push(10 ** power);
+  if (ticks.length >= 2) return ticks;
+  return [min, max];
+}
+
+function formatTick(value: number, scale: "linear" | "log"): string {
+  if (scale === "log") {
+    const abs = Math.abs(value);
+    if (abs >= 100) return value.toFixed(0);
+    if (abs >= 1) return String(Math.round(value * 10) / 10);
+    return value.toPrecision(2).replace(/\.?0+$/, "");
+  }
   if (Math.abs(value) >= 100) return value.toFixed(0);
   const text = value.toFixed(1);
   return text === "-0.0" ? "0.0" : text;
@@ -304,8 +519,17 @@ function dayNumber(date: string): number {
   return Math.floor(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000);
 }
 
-function svgShell(title: string, description: string, body: string): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${escapeXml(`${title}. ${description}`)}"><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>${body}</svg>`;
+function shortLabel(value: string, max = 32): string {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
+}
+
+function svgShell(
+  frame: { width: number; height: number },
+  title: string,
+  description: string,
+  body: string,
+): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${escapeXml(`${title}. ${description}`)}"><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>${body}</svg>`;
 }
 
 function escapeXml(value: string): string {

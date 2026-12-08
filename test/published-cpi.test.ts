@@ -209,6 +209,13 @@ describe("published series", () => {
     assert.equal(valueOn(llm, "2024-10-03"), 0.07);
     assert.equal(llm.last_updated, "2025-11-20");
     assert.match(llm.method_notes, /Creative Commons Attribution 4\.0/);
+    const llmPage = pages.find((page) => page.path === "series/llm-price-mmlu-gpt-3/index.html");
+    const methodology = pages.find((page) => page.path === "methodology/index.html");
+    assert.ok(llmPage && methodology);
+    assert.match(llmPage.html, /Stale\. Epoch AI last updated this file on 2025-11-20/);
+    assert.match(llmPage.html, /chart-data/);
+    assert.match(methodology.html, /<h1>Methodology<\/h1>/);
+    assert.match(home.html, /src="\/chart\.js"/);
     assert.equal(JSON.stringify(llm).includes("Predicted"), false);
     const tax = series.find((item) => item.id === "tax-preparation");
     assert.ok(tax);
