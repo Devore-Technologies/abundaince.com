@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "llm-token-gpqa-input",
+  "title": "Cheapest input token price, GPQA Diamond",
+  "section": "ai-deflation",
+  "description": "Lowest input price on each date among models with a published GPQA Diamond score at or above GPQA Diamond. The blend is (3 × input + output) / 4.",
+  "status": "available",
+  "source_org": "Vendor pricing pages",
+  "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set",
+  "series_id": "GPQA Diamond / input",
+  "units": "USD per 1M tokens",
+  "frequency": "irregular",
+  "last_updated": "2026-12-15",
+  "method_notes": "Derived from data/llm/prices.json and data/llm/benchmarks.json. The blend is (3 × input + output) / 4, in USD per 1M tokens. The threshold is GPQA Diamond at or above 84.85, the published score of claude-haiku-5.5 on 2026-10-24. A model is included on a date only when a price for that model was read from a vendor page or a Wayback snapshot on that date, and a score for that model was published on or before that date. Prices are not carried to later dates and are not interpolated. A score is not copied from one model id onto another. Each date is the cheapest qualifying model among the pages read that day. The dots are not connected, because the next date can be a different set of pages. OpenRouter is recorded as a cross-check in the price file and is not the source of the value. DeepSeek values are the cache-miss peak rate. A page that lists a short-context price and a long-context price uses the short-context price. GPQA Diamond uses Kaggle's few-shot diamond leaderboard only. Zero-shot rows are not mixed in.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "derived": true,
+  "observations": [
+    {
+      "date": "2026-11-01",
+      "value": 2,
+      "provenance": "derived",
+      "note": "Model gpt-6.1-sol. Provider OpenAI. Input $2.00 per 1M tokens. Output $10.00 per 1M tokens. Blend (3 × input + output) / 4 = $4.00. GPQA Diamond 93.94 for Kaggle GPQA Diamond few-shot, published 2026-10-24, at or above 84.85 (claude-haiku-5.5 on 2026-10-24). This input price is the lowest among models with a price and a qualifying score on this date. Price: https://web.archive.org/web/20261101133115/https://developers.openai.com/api/docs/pricing Score: https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set"
+    },
+    {
+      "date": "2026-12-08",
+      "value": 0.1,
+      "provenance": "derived",
+      "note": "Model claude-haiku-5.5 (Claude Haiku 5.5). Provider Anthropic. Input $0.10 per 1M tokens. Output $0.50 per 1M tokens. Blend (3 × input + output) / 4 = $0.20. GPQA Diamond 84.85 for Kaggle GPQA Diamond few-shot, published 2026-10-24, at or above 84.85 (claude-haiku-5.5 on 2026-10-24). This input price is the lowest among models with a price and a qualifying score on this date. Price: https://platform.claude.com/docs/en/about-claude/pricing Score: https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set"
+    },
+    {
+      "date": "2026-12-15",
+      "value": 8,
+      "provenance": "derived",
+      "note": "Model gpt-6.3-astra. Provider OpenAI. Input $8.00 per 1M tokens. Output $40.00 per 1M tokens. Blend (3 × input + output) / 4 = $16.00. GPQA Diamond 93.94 for Kaggle GPQA Diamond few-shot, published 2026-12-11, at or above 84.85 (claude-haiku-5.5 on 2026-10-24). This input price is the lowest among models with a price and a qualifying score on this date. Price: https://developers.openai.com/api/docs/pricing Score: https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set"
+    }
+  ]
+}

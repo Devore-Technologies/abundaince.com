@@ -28,6 +28,8 @@ export interface ChartOptions {
   keepFrequency?: boolean;
   /** Series at this index and later are drawn as a faint comparison line. */
   faintFrom?: number;
+  /** Series drawn faint even when they sit before faintFrom. CPI stays gray. Others are slate. */
+  faintIds?: readonly string[];
   /** Color the first series teal when its last value is negative, coral when it is not. */
   signColor?: boolean;
   /** Include zero in the vertical domain and draw a zero line. */
@@ -73,6 +75,23 @@ const ABUNDANCE = "var(--abundance)";
 const SCARCITY = "var(--scarcity)";
 const CPI_LINE = "var(--cpi-line)";
 const SLATE = "var(--slate)";
+
+function isFaint(id: string, index: number, options: ChartOptions, faintFrom: number): boolean {
+  return index >= faintFrom || (options.faintIds ?? []).includes(id);
+}
+
+function seriesColor(
+  series: { id: string; points: { value: number | null }[] },
+  index: number,
+  itemEnd: number,
+  options: ChartOptions,
+  transform: string,
+  scale: string,
+  faintFrom: number,
+): string {
+  if (isFaint(series.id, index, options, faintFrom)) return series.id.startsWith("cpi-u") ? CPI_LINE : SLATE;
+  return lineColor(series, index, itemEnd, options, transform, scale);
+}
 
 function lineColor(
   series: { id: string; points: { value: number | null }[] },
@@ -146,10 +165,10 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const points: ChartPoint[] = [];
   const drawings = projected
     .map((series, index) => ({ series, index }))
-    .sort((left, right) => (left.index >= faintFrom ? 0 : 1) - (right.index >= faintFrom ? 0 : 1))
+    .sort((left, right) => Number(isFaint(right.series.id, right.index, options, faintFrom)) - Number(isFaint(left.series.id, left.index, options, faintFrom)))
     .map(({ series, index }) => {
-      const faint = index >= faintFrom;
-      const color = faint ? CPI_LINE : lineColor(series, index, itemEnd, options, transform, scale);
+      const faint = isFaint(series.id, index, options, faintFrom);
+      const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom);
       const stroke = faint ? 1.5 : compact ? 2.4 : 3;
       const maxGap = maxGapMonths(series.frequency);
       const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
@@ -197,7 +216,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
         .map((series, index) => {
           const x = frame.left + (index % 2) * 210;
           const y = 46 + Math.floor(index / 2) * 24;
-          const color = lineColor(series, index, itemEnd, options, transform, scale);
+          const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom);
           return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${color}" stroke-width="5"/><text x="${x + 28}" y="${y + 6}" fill="${INK}" font-size="16" font-family="${FONT}">${escapeXml(shortLabel(series.label, 16))}</text>`;
         })
         .join("");

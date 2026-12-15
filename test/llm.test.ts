@@ -21,9 +21,10 @@ describe("token prices", () => {
     const thresholds = await readJson<ThresholdFile>("data/llm/thresholds.json");
     const derived = deriveTokenSeries(prices, scores, thresholds);
     const priceDates = new Set(prices.map((price) => price.date));
-    assert.equal(prices.length, 67);
-    assert.equal(new Set(prices.map((price) => `${price.provider}:${price.model_id}`)).size, 67);
-    assert.deepEqual([...priceDates].sort(), ["2024-05-02", "2024-11-07", "2025-05-12", "2026-01-01", "2026-01-02", "2026-12-08", "2026-12-15"]);
+    assert.equal(prices.length, 79);
+    const priceKeys = prices.map((price) => `${price.date}:${price.provider}:${price.model_id}`);
+    assert.equal(new Set(priceKeys).size, priceKeys.length);
+    assert.deepEqual([...priceDates].sort(), ["2021-11-20", "2022-09-05", "2023-04-01", "2023-07-05", "2024-05-02", "2024-07-18", "2024-11-07", "2025-01-09", "2025-05-12", "2026-01-01", "2026-01-02", "2026-11-01", "2026-12-08", "2026-12-15"]);
     for (const price of prices) {
       assert.ok(price.quote.length > 10);
       assert.ok(price.source_url.startsWith("http"));
@@ -34,7 +35,7 @@ describe("token prices", () => {
     for (const spec of thresholds.thresholds) {
       if (spec.benchmark === "arena-text-overall") assert.equal(spec.minimum, anchors[spec.anchor_model_id]);
     }
-    assert.equal(derived.length, 9);
+    assert.equal(derived.length, 18);
     for (const series of derived) {
       const committed = await readJson<Series>(`data/series/${series.id}.json`);
       assert.deepEqual(committed.observations, series.observations);
@@ -56,6 +57,31 @@ describe("token prices", () => {
     assert.equal(frontier?.observations[0]?.value, 8);
     assert.match(frontier?.observations[0]?.note ?? "", /Tied with gemini-4-carbon/);
     assert.match(frontier?.observations[0]?.note ?? "", /FrontierSWE v2 62\.30/);
+    const gpt3 = derived.find((series) => series.id === "llm-token-mmlu-gpt3-blend");
+    assert.ok(gpt3);
+    assert.deepEqual(gpt3.observations.map((observation) => [observation.date, observation.value]), [
+      ["2021-11-20", 60],
+      ["2022-09-05", 20],
+      ["2023-04-01", 2],
+      ["2023-07-05", 1.625],
+      ["2024-07-18", 0.2625],
+      ["2025-01-09", 0.2625],
+      ["2026-11-01", 0.2],
+      ["2026-12-08", 0.2],
+      ["2026-12-15", 0.2],
+    ]);
+    assert.match(gpt3.observations[0]?.note ?? "", /davinci/);
+    assert.match(gpt3.observations.at(-1)?.note ?? "", /gpt-6-luna/);
+    assert.match(gpt3.observations.at(-1)?.note ?? "", /MMLU 92\.07/);
+    const gpt4 = derived.find((series) => series.id === "llm-token-mmlu-gpt4-blend");
+    assert.equal(gpt4?.observations[0]?.value, 37.5);
+    assert.equal(gpt4?.observations.at(-1)?.value, 0.2);
+    const gpqa = derived.find((series) => series.id === "llm-token-gpqa-blend");
+    assert.deepEqual(gpqa?.observations.map((observation) => [observation.date, observation.value]), [
+      ["2026-11-01", 4],
+      ["2026-12-08", 0.2],
+      ["2026-12-15", 16],
+    ]);
   });
 
   it("draws token prices as dots and keeps the year labels", async () => {
@@ -79,7 +105,7 @@ describe("token prices", () => {
     assert.match(ai.html, /gpt-3\.5-turbo-0125/);
     assert.match(ai.html, /Input \$0\.50/);
     assert.match(ai.html, /Output \$1\.50/);
-    assert.match(ai.html, /Epoch GPT-3/);
+    assert.match(ai.html, /Epoch 2025-11-20/);
     assert.match(ai.html, /Stale/);
     const listed = SECTION_PAGES.find((section) => section.id === "ai-deflation")?.seriesIds ?? [];
     assert.ok(listed.includes("llm-token-arena-gpt35-blend"));

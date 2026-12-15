@@ -4,7 +4,8 @@ import { publishedBase } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
 import { isIsoDate } from "../schema/index.ts";
 
-export const HERO_LLM_ID = "llm-price-mmlu-gpt-3";
+export const HERO_LLM_ID = "llm-token-mmlu-gpt3-blend";
+export const EPOCH_LLM_ID = "llm-price-mmlu-gpt-3";
 export const COMMON_BASE = "2020-01-01";
 const STALE_MS = 180 * 24 * 60 * 60 * 1000;
 
@@ -41,12 +42,24 @@ export function formatMagnitude(value: number): string {
 }
 
 export function heroComparison(llm: Series, cpi: Series): HeroComparison | null {
-  const start = llm.observations.find((observation) => observation.value !== null);
-  const end = [...llm.observations].reverse().find((observation) => observation.value !== null);
-  if (!start || !end || start.value === null || end.value === null || start.date === end.date) return null;
+  const points = llm.observations.filter((observation) => observation.value !== null);
+  const start = points[0];
+  if (!start || start.value === null) return null;
   const cpiStart = publishedBase(cpi, `${start.date.slice(0, 7)}-01`);
-  const cpiEnd = publishedBase(cpi, `${end.date.slice(0, 7)}-01`);
-  if (!cpiStart || !cpiEnd || cpiStart.date === cpiEnd.date) return null;
+  if (!cpiStart) return null;
+  let end: (typeof points)[number] | undefined;
+  let cpiEnd: { date: string; value: number } | null = null;
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    const point = points[index];
+    if (!point || point.value === null || point.date.slice(0, 7) <= start.date.slice(0, 7)) break;
+    const month = publishedBase(cpi, `${point.date.slice(0, 7)}-01`);
+    if (month && month.date !== cpiStart.date) {
+      end = point;
+      cpiEnd = month;
+      break;
+    }
+  }
+  if (!end || end.value === null || !cpiEnd) return null;
   return {
     llmStartDate: start.date,
     llmEndDate: end.date,

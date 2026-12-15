@@ -296,6 +296,10 @@ h3 {
   color: var(--cpi-line);
 }
 
+.swatch.epoch {
+  color: var(--slate);
+}
+
 .more {
   margin: 0.2rem 0 0.6rem;
   font-weight: 750;
