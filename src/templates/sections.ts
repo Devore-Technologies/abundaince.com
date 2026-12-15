@@ -10,8 +10,8 @@ export interface SectionPage {
 export const SECTION_PAGES: readonly SectionPage[] = [
   {
     id: "ai-deflation",
-    title: "AI deflation",
-    lede: "Cheapest published token price at a fixed score, on a log scale. Epoch’s series stays as a comparison and is marked stale.",
+    title: "Getting cheaper",
+    lede: "The cheapest published token price at a fixed score, on a log scale.",
     seriesIds: [
       "llm-token-arena-gpt35-blend",
       "llm-token-arena-gpt35-input",
@@ -53,8 +53,8 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   },
   {
     id: "cpi",
-    title: "CPI",
-    lede: "Headline CPI, and every group against it, since January 2020.",
+    title: "Official CPI",
+    lede: "Headline CPI, and every group beside it, since January 2020.",
     seriesIds: [
       "cpi-u-headline",
       "cpi-u-core",
@@ -92,8 +92,8 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   },
   {
     id: "realflation",
-    title: "Realflation",
-    lede: "What a household pays, compared with January 2020.",
+    title: "Getting pricier",
+    lede: "What a household pays now, compared with January 2020.",
     seriesIds: [
       "groceries",
       "eggs",

@@ -88,7 +88,10 @@ describe("published series", () => {
     assert.match(home.html, /<meta name="description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta property="og:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta property="og:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
-    assert.match(home.html, /<meta name="twitter:card" content="summary">/);
+    assert.match(home.html, /<meta name="twitter:card" content="summary_large_image">/);
+    assert.match(home.html, /<meta property="og:image" content="\/og.png">/);
+    assert.match(home.html, /id="cheaper"/);
+    assert.match(home.html, /id="pricier"/);
     assert.match(home.html, /<meta name="twitter:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta name="twitter:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /AI is making some things cheaper\. These haven't gotten the memo\./);
@@ -111,7 +114,7 @@ describe("published series", () => {
       assert.match(aiPage.html, new RegExp(name));
     }
     assert.match(stockImages.html, /Series not available yet/);
-    assert.equal(stockImages.html.includes("<svg"), false);
+    assert.equal(stockImages.html.includes('class="chart"'), false);
     assert.match(headlinePage.html, /Source: <a href="https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCNS">U\.S\. Bureau of Labor Statistics<\/a>/);
     assert.match(headlinePage.html, /Frequency: monthly/);
     assert.match(headlinePage.html, /Units: Index, 1982–84 = 100/);

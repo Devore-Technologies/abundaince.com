@@ -25,15 +25,6 @@ export interface SitePage {
   html: string;
 }
 
-const NAV = [
-  { href: "/", id: "home", label: "Home" },
-  { href: "/ai-deflation/", id: "ai-deflation", label: "AI" },
-  { href: "/cpi/", id: "cpi", label: "CPI" },
-  { href: "/realflation/", id: "realflation", label: "Household" },
-  { href: "/housing/", id: "housing", label: "Housing" },
-  { href: "/methodology/", id: "methodology", label: "Methodology" },
-];
-
 export function renderSeriesCard(series: Series, options?: { compareWith?: Series; heading?: "h1" | "h3"; reference?: Series }): string {
   const heading = options?.heading ?? "h3";
   if (series.status !== "available") {
@@ -107,7 +98,8 @@ export function renderSite(series: Series[]): SitePage[] {
 }
 
 function renderHome(byId: Map<string, Series>): string {
-  return `${renderHero(byId)}${renderSinceGrid(byId)}${renderJumps()}`;
+  const reference = byId.get("cpi-u-headline");
+  return `${renderHero(byId)}${renderCheaper(byId, reference)}${renderSinceGrid(byId)}${renderHousingGlance(byId)}${renderCpiGlance(byId)}${renderMeasure()}`;
 }
 
 function renderHero(byId: Map<string, Series>): string {
@@ -125,17 +117,37 @@ function renderHero(byId: Map<string, Series>): string {
   );
   const fell = formatMagnitude(hero.llmPercent);
   const rose = formatMagnitude(hero.cpiPercent);
-  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="hero-number">−${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(formatFull(hero.llmStart))} ${escapeHtml(llm.units)} on ${escapeHtml(formatDay(hero.llmStartDate))}, then ${escapeHtml(formatFull(hero.llmEnd))} on ${escapeHtml(formatDay(hero.llmEndDate))}.</p></article><article class="hero-stat up"><p class="hero-number">+${rose}</p><p class="caption">Headline CPI: ${escapeHtml(formatFull(hero.cpiStart))} in ${escapeHtml(formatMonth(hero.cpiStartDate))}, then ${escapeHtml(formatFull(hero.cpiEnd))} in ${escapeHtml(formatMonth(hero.cpiEndDate))}.</p></article></div>${figure(chart, [llm, cpi], "index100", cpi, "Indexed to 100 at the start. The lines stop on the last AI price. Linear scale, so the drop sits on the bottom.")}</section>`;
+  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="dir">Down</p><p class="hero-number"><span class="arrow" aria-hidden="true">↓</span> −${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(formatFull(hero.llmStart))} ${escapeHtml(llm.units)} on ${escapeHtml(formatDay(hero.llmStartDate))}, then ${escapeHtml(formatFull(hero.llmEnd))} on ${escapeHtml(formatDay(hero.llmEndDate))}.</p></article><article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}</p><p class="caption">Headline CPI: ${escapeHtml(formatFull(hero.cpiStart))} in ${escapeHtml(formatMonth(hero.cpiStartDate))}, then ${escapeHtml(formatFull(hero.cpiEnd))} in ${escapeHtml(formatMonth(hero.cpiEndDate))}.</p></article></div>${figure(chart, [llm, cpi], "index100", cpi, "Indexed to 100 at the start. The lines stop on the last AI price. Linear scale, so the drop sits on the bottom.")}<p class="key"><span class="swatch down">Down</span><span class="swatch up">Up</span><span class="swatch cpi">CPI is the gray line</span></p></section>`;
 }
 
-function renderJumps(): string {
-  const links = [
-    ["ai-deflation", "AI prices"],
-    ["realflation", "Household"],
-    ["cpi", "CPI groups"],
-    ["housing", "Housing"],
-  ];
-  return `<nav class="jumps" aria-label="Chart sections">${links.map(([id, label]) => `<a href="/${id}/">${label}</a>`).join("")}</nav>`;
+function renderCheaper(byId: Map<string, Series>, reference: Series | undefined): string {
+  return `<section class="section home-section" id="cheaper"><h2>Getting cheaper</h2><p class="lede">The cheapest published token price at a fixed score. A dot is a day a price was read.</p>${featuredTokenChart(byId, reference)}<p class="more"><a href="/ai-deflation/">All AI prices</a></p></section>`;
+}
+
+function renderHousingGlance(byId: Map<string, Series>): string {
+  const ids = ["fhfa-purchase-only", "rents", "mortgage-payment-median-home"];
+  const cards = ids.map((id) => {
+    const series = byId.get(id);
+    if (!series || series.status !== "available") return "";
+    const change = changeSince(series);
+    if (!change) return "";
+    const tone = change.percent < 0 ? "down" : "up";
+    const arrow = change.percent < 0 ? "↓" : "↑";
+    const sign = change.percent < 0 ? "−" : "+";
+    return `<article class="${tone}"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(barName(series, series.title))}</a></h3><p class="dir">${tone === "down" ? "Down" : "Up"}</p><p class="glance-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(change.percent)}</p></article>`;
+  }).join("");
+  return `<section class="section home-section" id="housing"><h2>Housing</h2><p class="lede">Home prices, rents, and the mortgage payment since January 2020.</p><div class="glance">${cards}</div><p class="more"><a href="/housing/">Housing charts</a></p></section>`;
+}
+
+function renderCpiGlance(byId: Map<string, Series>): string {
+  const headline = byId.get("cpi-u-headline");
+  const core = byId.get("cpi-u-core");
+  const lines = [headline, core].filter((series): series is Series => series !== undefined && series.status === "available").map((series) => latestLine(series)).join("");
+  return `<section class="section home-section" id="cpi"><h2>Official CPI</h2><p class="lede">The Bureau of Labor Statistics index for city prices, copied as published.</p>${lines}<p class="more"><a href="/cpi/">CPI groups</a></p></section>`;
+}
+
+function renderMeasure(): string {
+  return `<section class="section home-section" id="measure"><h2>How we measure</h2><p class="lede">Every figure is copied from a public source, and a month with no source value is left blank.</p><p class="more"><a href="/methodology/">Methodology and sources</a></p></section>`;
 }
 
 function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined): string {
@@ -143,28 +155,34 @@ function renderSection(id: string, byId: Map<string, Series>, reference: Series 
   if (!section) return "";
   if (id === "ai-deflation") return renderAi(section.lede, byId, reference);
   if (id === "cpi") return renderCpi(section.lede, byId, reference);
-  if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
-  if (id === "housing") return `<section class="section section-housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Cheaper vs pricier", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
+  if (id === "realflation") return `<section class="section section-realflation"><h1>Getting pricier</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
+  if (id === "housing") return `<section class="section section-housing" id="housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Since January 2020", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   return "";
 }
 
-function renderAi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
+function featuredTokenChart(byId: Map<string, Series>, reference: Series | undefined): string {
   const llm = [...byId.values()].filter((series) => series.id.startsWith("llm-price-") && series.status === "available");
   const token = [...byId.values()].filter((series) => series.id.startsWith("llm-token-") && series.id.endsWith("-blend") && series.status === "available");
   const epoch = byId.get("llm-price-mmlu-gpt-3");
   const featured = epoch && epoch.status === "available" ? [...token, { ...epoch, title: "Epoch GPT-3" }] : token;
   const domain = positiveDomain(featured.length > 0 ? featured : llm);
   const tokenIds = token.map((series) => series.id);
-  const featuredChart = featured.length > 0
-    ? figure(
-        seriesToChart(featured.map((series) => ({ ...series, title: series.id.startsWith("llm-token-") ? series.series_id.replace(" / blend", "") : "Epoch GPT-3" })), { scale: "log", title: "Token prices", yDomain: domain, unconnectedIds: tokenIds }),
-        featured,
-        "level",
-        reference,
-        "Log scale. Dots are dates a price was read. They are not connected. The Epoch line is the old series and is stale.",
-        true,
-      )
-    : "";
+  if (featured.length === 0) return "";
+  return figure(
+    seriesToChart(featured.map((series) => ({ ...series, title: series.id.startsWith("llm-token-") ? series.series_id.replace(" / blend", "") : "Epoch GPT-3" })), { scale: "log", title: "Token prices", yDomain: domain, unconnectedIds: tokenIds }),
+    featured,
+    "level",
+    reference,
+    "Log scale. Dots are dates a price was read. They are not connected. The Epoch line is the old series and is stale.",
+    true,
+  );
+}
+
+function renderAi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
+  const llm = [...byId.values()].filter((series) => series.id.startsWith("llm-price-") && series.status === "available");
+  const token = [...byId.values()].filter((series) => series.id.startsWith("llm-token-") && series.id.endsWith("-blend") && series.status === "available");
+  const domain = positiveDomain(token.length > 0 ? token : llm);
+  const featuredChart = featuredTokenChart(byId, reference);
   const groups = new Map<string, Series[]>();
   for (const series of llm) {
     const name = series.series_id.split(" / ")[0] || series.title;
@@ -186,7 +204,7 @@ function renderAi(lede: string, byId: Map<string, Series>, reference: Series | u
   const soon = missing.length === 0
     ? ""
     : `<p class="soon"><strong>No public data yet.</strong> ${missing.map((series) => `<a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a>`).join(", ")}.</p>`;
-  return `<section class="section section-ai-deflation"><h1>AI prices</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${tokenGrid}<h2>Epoch</h2>${grids}${taxChart}${soon}</section>`;
+  return `<section class="section section-ai-deflation" id="cheaper"><h1>Getting cheaper</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${tokenGrid}<h2>Epoch</h2>${grids}${taxChart}${soon}</section>`;
 }
 
 function renderCpi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
@@ -199,7 +217,7 @@ function renderCpi(lede: string, byId: Map<string, Series>, reference: Series | 
   const catalog = SECTION_PAGES.find((section) => section.id === "cpi")?.seriesIds ?? [];
   const nsa = catalog.filter((id) => id.endsWith("-nsa"));
   const sa = catalog.filter((id) => !id.endsWith("-nsa") && !id.startsWith("cpi-u-"));
-  return `<section class="section section-cpi"><h1>CPI</h1><p class="lede">${escapeHtml(lede)}</p>${big}<h2>Not seasonally adjusted</h2>${renderMultipleGrid(nsa, byId, reference, headline)}<h2>Seasonally adjusted</h2>${renderMultipleGrid(sa, byId, reference, headlineSa)}</section>`;
+  return `<section class="section section-cpi" id="cpi"><h1>Official CPI</h1><p class="lede">${escapeHtml(lede)}</p>${big}<h2>Not seasonally adjusted</h2>${renderMultipleGrid(nsa, byId, reference, headline)}<h2>Seasonally adjusted</h2>${renderMultipleGrid(sa, byId, reference, headlineSa)}</section>`;
 }
 
 function renderChangeSection(byId: Map<string, Series>, sectionId: string, title: string, lede: string): string {
@@ -251,7 +269,7 @@ function renderChangeSection(byId: Map<string, Series>, sectionId: string, title
     .filter((series): series is Series => series !== undefined)
     .map((series) => sourceLine(series))
     .join("");
-  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} Blue is lower. Orange is higher.</p><figure class="chart bars" tabindex="0" aria-label="${escapeHtml(`${title}. Arrow keys read each bar.`)}">${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">Tap a bar for the raw values and the source.</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details></section>`;
+  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.</p><figure class="chart bars" tabindex="0" aria-label="${escapeHtml(`${title}. Arrow keys read each bar.`)}">${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">Tap a bar for the raw values and the source.</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details></section>`;
 }
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -278,9 +296,10 @@ function renderSinceGrid(byId: Map<string, Series>): string {
       ? "Weekly prices, not a monthly average. Percent change versus January 2020. The faint line is headline CPI."
       : "Percent change versus January 2020. The faint line is headline CPI. A month with no published value is a gap.";
     const name = barName(series, series.title);
-    return `<article class="spark"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(name)}</a></h3><p class="spark-stat ${tone}">${sign}${formatMagnitude(change.percent)}</p>${sparkFigure(chart, series, caption, name)}</article>`;
+    const arrow = change.percent < 0 ? "↓" : "↑";
+    return `<article class="spark"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(name)}</a></h3><p class="spark-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(change.percent)}</p>${sparkFigure(chart, series, caption, name)}</article>`;
   });
-  return `<section class="split sparks" id="since-2020"><h2>AI is making some things cheaper. These haven't gotten the memo.</h2><p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${cards.join("")}</div></section>`;
+  return `<section class="split sparks" id="pricier"><h2>Getting pricier</h2><p class="lede">AI is making some things cheaper. These haven't gotten the memo.</p><p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${cards.join("")}</div></section>`;
 }
 
 function sparkFigure(result: ChartResult, series: Series, caption: string, name: string): string {
@@ -338,7 +357,8 @@ function renderMultipleGrid(ids: readonly string[], byId: Map<string, Series>, r
     const change = changeSince(series);
     const stat = change ? `${change.percent < 0 ? "−" : "+"}${formatMagnitude(change.percent)}` : "";
     const tone = change && change.percent < 0 ? "down" : "up";
-    return `<article class="multiple"><a href="/series/${escapeHtml(series.id)}/"><h3>${escapeHtml(series.title)}</h3>${stat ? `<p class="multiple-stat ${tone}">${stat}</p>` : ""}</a>${figure(chart, [series, partner], "index100", reference, indexCaption(from), true)}</article>`;
+    const arrow = !change ? "" : change.percent < 0 ? "↓ " : "↑ ";
+    return `<article class="multiple"><a href="/series/${escapeHtml(series.id)}/"><h3>${escapeHtml(series.title)}</h3>${stat ? `<p class="multiple-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span>${stat}</p>` : ""}</a>${figure(chart, [series, partner], "index100", reference, indexCaption(from), true)}</article>`;
   });
   return `<div class="multiples">${cells.join("")}</div>`;
 }
@@ -353,11 +373,12 @@ function logMultiple(series: Series, reference: Series | undefined, domain: { mi
     : null;
   const stat = change === null ? "" : `${change < 0 ? "−" : "+"}${formatMagnitude(change)}`;
   const tone = change !== null && change < 0 ? "down" : "up";
-  return `<article class="multiple"><a href="/series/${escapeHtml(series.id)}/"><h3>${escapeHtml(series.series_id)}</h3>${stat ? `<p class="multiple-stat ${tone}">${stat}</p>` : ""}</a>${figure(chart, [series], "level", reference, "Log scale.", true)}</article>`;
+  const arrow = change === null ? "" : change < 0 ? "↓ " : "↑ ";
+  return `<article class="multiple"><a href="/series/${escapeHtml(series.id)}/"><h3>${escapeHtml(series.series_id)}</h3>${stat ? `<p class="multiple-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span>${stat}</p>` : ""}</a>${figure(chart, [series], "level", reference, "Log scale.", true)}</article>`;
 }
 
 function renderMethod(): string {
-  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>The headline</h2><p>The home page compares the lowest published price to match GPT-3 on MMLU with headline CPI. The AI percent is the last published token price divided by the first, minus one. CPI uses the published index for the calendar month of that first price and the calendar month of that last price. If either CPI month is missing, the headline is not shown. Percents on the page are rounded to one decimal. The raw values are printed beside them.</p><p>The home page still uses that Epoch series. The token prices on the AI page reach December 8, 2026, and headline CPI is published through November 2026, so December has no CPI month to pair with. The earlier token-price dots are single-vendor snapshots. A percent from the first dot to the last month that CPI has published would compare different sets of pages, so it is not the headline.</p><h2>Since January 2020</h2><p>The household cards are the percent change since January 2020. Each card is one price. The faint line is headline CPI. A monthly series needs a published value on January 1, 2020. A weekly series uses the last published week in January 2020 and is drawn as weekly points, not a monthly average. A series without that base is left off. The percent is the latest published value divided by that base, minus one. A month the source did not publish is a gap. The housing page still uses a bar chart for its own comparison. The smaller index charts use January 2020 as 100.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes. A note can link to the price snapshot and the score source.</li><li>On a household card, hover or tap anywhere on the chart. The tip names the month, the published price and its units, the percent since January 2020, and headline CPI for that month.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>Blue is the first series, or a lower price. Orange is the comparison series, or a higher price. The words and the legend name them too.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>On a year-over-year chart, a weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li><li>Token-price charts use a log scale. The Epoch regression column is not copied and is not drawn. The new token series are dots. A line is not drawn between them.</li></ul><h2>Token prices</h2><p>The AI page’s main chart is calculated from prices read on vendor pages and from dated Wayback snapshots, plus scores read from public tables. Nothing is filled in between those dates. The blend is three parts input plus one part output, divided by four. Two bars use the LMArena text overall rating: at or above gpt-3.5-turbo-1106 on the 2024-05-27 leaderboard, and at or above gpt-4-0613 on that same date. A third bar uses FrontierSWE v2 from Anthropic’s November 9, 2026 table, at or above Claude Fable 5.1’s score on that table. A model counts on a date only when that date has its price and a score published on or before that date. Arena names that are only an effort setting are not used. OpenRouter is a cross-check in the price file, not the source of the number. DeepSeek uses the cache-miss peak rate. A page with a short-context price and a long-context price uses the short-context price.</p><p>Each dot is the cheapest qualifying model among the pages read that day. Most days are one vendor. Groq, Mistral, Together, and other Meta hosts did not publish a token table in the pages that could be read. Classic MMLU is not on the current vendor pages that were read, so it is not the bar.</p><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0. Machine translation, speech transcription, stock images, freelance coding, and customer support have no public time series yet.</p><p><a href="/">Back to the tracker</a></p></article>`;
+  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>The headline</h2><p>The home page compares the lowest published price to match GPT-3 on MMLU with headline CPI. The AI percent is the last published token price divided by the first, minus one. CPI uses the published index for the calendar month of that first price and the calendar month of that last price. If either CPI month is missing, the headline is not shown. Percents on the page are rounded to one decimal. The raw values are printed beside them.</p><p>The home page still uses that Epoch series. The token prices on the AI page reach December 8, 2026, and headline CPI is published through November 2026, so December has no CPI month to pair with. The earlier token-price dots are single-vendor snapshots. A percent from the first dot to the last month that CPI has published would compare different sets of pages, so it is not the headline.</p><h2>Since January 2020</h2><p>The household cards are the percent change since January 2020. Each card is one price. The faint line is headline CPI. A monthly series needs a published value on January 1, 2020. A weekly series uses the last published week in January 2020 and is drawn as weekly points, not a monthly average. A series without that base is left off. The percent is the latest published value divided by that base, minus one. A month the source did not publish is a gap. The housing page still uses a bar chart for its own comparison. The smaller index charts use January 2020 as 100.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes. A note can link to the price snapshot and the score source.</li><li>On a household card, hover or tap anywhere on the chart. The tip names the month, the published price and its units, the percent since January 2020, and headline CPI for that month.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>Teal, with a down arrow, is a lower price. Coral, with an up arrow, is a higher price. The gray line is headline CPI when it is the comparison. The words name them too.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>On a year-over-year chart, a weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li><li>Token-price charts use a log scale. The Epoch regression column is not copied and is not drawn. The new token series are dots. A line is not drawn between them.</li></ul><h2>Token prices</h2><p>The AI page’s main chart is calculated from prices read on vendor pages and from dated Wayback snapshots, plus scores read from public tables. Nothing is filled in between those dates. The blend is three parts input plus one part output, divided by four. Two bars use the LMArena text overall rating: at or above gpt-3.5-turbo-1106 on the 2024-05-27 leaderboard, and at or above gpt-4-0613 on that same date. A third bar uses FrontierSWE v2 from Anthropic’s November 9, 2026 table, at or above Claude Fable 5.1’s score on that table. A model counts on a date only when that date has its price and a score published on or before that date. Arena names that are only an effort setting are not used. OpenRouter is a cross-check in the price file, not the source of the number. DeepSeek uses the cache-miss peak rate. A page with a short-context price and a long-context price uses the short-context price.</p><p>Each dot is the cheapest qualifying model among the pages read that day. Most days are one vendor. Groq, Mistral, Together, and other Meta hosts did not publish a token table in the pages that could be read. Classic MMLU is not on the current vendor pages that were read, so it is not the bar.</p><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0. Machine translation, speech transcription, stock images, freelance coding, and customer support have no public time series yet.</p><p><a href="/">Back to the tracker</a></p></article>`;
 }
 
 function figure(
@@ -578,20 +599,29 @@ function assertCatalog(series: Series[]): void {
 
 const TAGLINE = "Tracking the Cost of Goods and Services in the Age of Abundance";
 const SITE_TITLE = `abundAInce: ${TAGLINE}`;
+const MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="24" cy="7" r="3" fill="var(--scarcity)"/><path d="M4 8h8l4 6 4-2.5 7 10.5" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 22v-5M27 22l-4.2-2.2" fill="none" stroke="var(--abundance)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const WORD = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
+
+const SECTION_NAV = [
+  ["hero", "Overview"],
+  ["cheaper", "Cheaper"],
+  ["pricier", "Pricier"],
+  ["housing", "Housing"],
+  ["cpi", "CPI"],
+  ["measure", "Measure"],
+] as const;
 
 function document(options: { title: string; current: string; body: string }): string {
   const home = options.current === "home";
-  const wordmark = home
-    ? `<h1 class="wordmark">abundAInce</h1>`
-    : `<p class="wordmark"><a href="/">abundAInce</a></p>`;
-  const nav = NAV.map((item) => {
-    const current = item.id === options.current ? ` aria-current="page"` : "";
-    return `<li><a href="${item.href}"${current}>${item.label}</a></li>`;
-  }).join("");
+  const name = home
+    ? `<h1 class="wordmark">${MARK}${WORD}</h1>`
+    : `<p class="wordmark"><a href="/">${MARK}${WORD}</a></p>`;
+  const prefix = home ? "" : "/";
+  const nav = SECTION_NAV.map(([id, label]) => `<a href="${prefix}#${id}">${label}</a>`).join("");
   const pageTitle = home ? SITE_TITLE : `${options.title} — abundAInce`;
   const description = escapeHtml(TAGLINE);
   const socialTitle = escapeHtml(SITE_TITLE);
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><p class="kicker">Price tracker</p>${wordmark}<p class="dek">${escapeHtml(TAGLINE)}</p><nav aria-label="Sections"><ul>${nav}</ul></nav></header><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:image" content="/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${socialTitle}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="/og.png"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><div class="brand">${name}<p class="dek">${escapeHtml(TAGLINE)}</p></div></header><nav class="section-nav" aria-label="Sections">${nav}</nav><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
 }
 
 function jsonForScript(value: unknown): string {
