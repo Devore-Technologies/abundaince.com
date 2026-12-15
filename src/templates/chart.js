@@ -99,9 +99,7 @@
     if (!point || !series || !svg) return;
     openChart = chart;
     openIndex = index;
-    const notes = [];
-    if (point.note) notes.push(point.note);
-    for (const note of series.notes || []) notes.push(note);
+    const seriesNotes = series.notes || [];
     const link = series.url
       ? `<a href="${escapeHtml(series.url)}">${escapeHtml(series.source || "Source")}</a>`
       : escapeHtml(series.source || "");
@@ -113,7 +111,8 @@
     const head = point.when
       ? `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-date">${escapeHtml(point.when)}</p><p class="tip-value">${escapeHtml(point.price || "")}</p><p>${escapeHtml(point.since || "")}</p><p>${escapeHtml(point.cpi || "")}</p>`
       : `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>`;
-    tip.innerHTML = `${head}${stale}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${notes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}${pointLinks}`;
+    const pointNote = point.note ? `<p class="tip-note">${withLinks(point.note)}</p>` : "";
+    tip.innerHTML = `${head}${stale}${pointNote}${pointLinks}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${seriesNotes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}`;
     tip.hidden = false;
     const rect = svg.getBoundingClientRect();
     const box = svg.viewBox.baseVal;
