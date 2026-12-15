@@ -111,6 +111,35 @@ describe("token prices", () => {
     assert.ok(listed.includes("llm-token-arena-gpt35-blend"));
     const script = await readFile(path.join(process.cwd(), "src/templates/chart.js"), "utf8");
     assert.match(script, /function withLinks/);
+    assert.match(script, /function leadHead/);
+  });
+
+  it("leads an indexed token tip with the dollar price and keeps CPI on its own index", async () => {
+    const directory = path.join(process.cwd(), "data", "series");
+    const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+    const series: Series[] = [];
+    for (const file of files) series.push(JSON.parse(await readFile(path.join(directory, file), "utf8")) as Series);
+    const home = renderSite(series).find((page) => page.path === "index.html");
+    assert.ok(home);
+    const payload = home.html.match(/<script type="application\/json" class="chart-data">([\s\S]*?)<\/script>/);
+    assert.ok(payload?.[1]);
+    const chart = JSON.parse(payload[1]) as {
+      points: { date: string; lead: { kind: string; value: string; month: string; model: string; vendor: string; input: string; output: string; score: string; index: string } | null }[];
+    };
+    const luna = chart.points.find((point) => point.date === "2026-12-15" && point.lead?.kind === "token");
+    assert.ok(luna?.lead);
+    assert.equal(luna.lead.value, "$0.20 per 1M tokens");
+    assert.equal(luna.lead.model, "gpt-6-luna");
+    assert.equal(luna.lead.vendor, "OpenAI");
+    assert.equal(luna.lead.input, "$0.10");
+    assert.equal(luna.lead.output, "$0.50");
+    assert.equal(luna.lead.score, "MMLU 92.07");
+    assert.equal(luna.lead.index, "0.33 vs 100 at start");
+    const cpi = chart.points.find((point) => point.date === "2026-11-01" && point.lead?.kind === "cpi");
+    assert.ok(cpi?.lead);
+    assert.equal(cpi.lead.value, "336.04");
+    assert.equal(cpi.lead.month, "November 2026");
+    assert.match(cpi.lead.index, / vs 100 at start$/);
   });
 });
 
