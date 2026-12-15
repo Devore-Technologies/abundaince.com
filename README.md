@@ -1,6 +1,8 @@
 # abundAInce
 
-abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The home page leads with one comparison computed from the files: the lowest GPT-3-level MMLU token price against headline CPI over the same months. Household prices are a cheaper-versus-pricier bar chart since January 2020. Source, units, and notes sit on the chart tip and under Notes. The rules are on `/methodology/`. If a number is not in a source file, the page says so.
+Tracking the Cost of Goods and Services in the Age of Abundance.
+
+abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The home page leads with one comparison computed from the files: the lowest GPT-3-level MMLU token price against headline CPI over the same months. Household prices are line charts of the percent change since January 2020. Source, units, and notes sit on the chart tip and under Notes. The rules are on `/methodology/`. If a number is not in a source file, the page says so.
 
 The Worker `abundaince-test` is the default deploy target (`npx wrangler deploy`). Production (`abundaince`, custom domains abundaince.com and www.abundaince.com) is deployed only by manual GitHub Actions dispatch of the deploy workflow. Do not deploy production until the domain nameservers point at Cloudflare. Do not commit secrets.
 

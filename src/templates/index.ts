@@ -576,16 +576,22 @@ function assertCatalog(series: Series[]): void {
   }
 }
 
+const TAGLINE = "Tracking the Cost of Goods and Services in the Age of Abundance";
+const SITE_TITLE = `abundAInce: ${TAGLINE}`;
+
 function document(options: { title: string; current: string; body: string }): string {
   const home = options.current === "home";
   const wordmark = home
-    ? `<h1 class="wordmark">abundAInce</h1><p class="dek">What got cheaper, and what got more expensive.</p>`
+    ? `<h1 class="wordmark">abundAInce</h1>`
     : `<p class="wordmark"><a href="/">abundAInce</a></p>`;
   const nav = NAV.map((item) => {
     const current = item.id === options.current ? ` aria-current="page"` : "";
     return `<li><a href="${item.href}"${current}>${item.label}</a></li>`;
   }).join("");
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(options.current === "home" ? "abundAInce" : `${options.title} — abundAInce`)}</title><meta name="description" content="Prices people pay, charted against headline CPI. AI prices included."><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><p class="kicker">Price tracker</p>${wordmark}<nav aria-label="Sections"><ul>${nav}</ul></nav></header><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
+  const pageTitle = home ? SITE_TITLE : `${options.title} — abundAInce`;
+  const description = escapeHtml(TAGLINE);
+  const socialTitle = escapeHtml(SITE_TITLE);
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><p class="kicker">Price tracker</p>${wordmark}<p class="dek">${escapeHtml(TAGLINE)}</p><nav aria-label="Sections"><ul>${nav}</ul></nav></header><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
 }
 
 function jsonForScript(value: unknown): string {

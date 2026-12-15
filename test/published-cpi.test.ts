@@ -83,6 +83,14 @@ describe("published series", () => {
     assert.ok(beefChange);
     assert.match(home.html, new RegExp(beef.title));
     assert.match(home.html, new RegExp(formatMagnitude(beefChange.percent).replace(".", "\\.")));
+    assert.match(home.html, /<title>abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance<\/title>/);
+    assert.match(home.html, /<p class="dek">Tracking the Cost of Goods and Services in the Age of Abundance<\/p>/);
+    assert.match(home.html, /<meta name="description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
+    assert.match(home.html, /<meta property="og:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
+    assert.match(home.html, /<meta property="og:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
+    assert.match(home.html, /<meta name="twitter:card" content="summary">/);
+    assert.match(home.html, /<meta name="twitter:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
+    assert.match(home.html, /<meta name="twitter:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /AI is making some things cheaper\. These haven't gotten the memo\./);
     assert.match(home.html, /<a href="\/ai-deflation\/">AI token-price chart<\/a>/);
     assert.match(home.html, /class="spark-grid"/);
