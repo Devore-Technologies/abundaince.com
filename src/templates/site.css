@@ -488,6 +488,11 @@ figcaption p,
   letter-spacing: -0.03em;
 }
 
+.tip-index {
+  color: #d5ddd8;
+  font-size: 0.82rem;
+}
+
 .tip-note {
   overflow-wrap: anywhere;
 }

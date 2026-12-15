@@ -63,6 +63,20 @@
     return nearest(data, x, y, limit);
   }
 
+  function leadHead(point) {
+    const lead = point.lead;
+    if (lead.kind === "cpi") {
+      return `<p class="tip-value">${escapeHtml(lead.value)}</p><p class="tip-date">${escapeHtml(lead.month)}</p><p class="tip-index">${escapeHtml(lead.index)}</p>`;
+    }
+    const who = [lead.model, lead.vendor].filter(Boolean).join(", ");
+    const prices = [lead.input ? `Input ${lead.input}` : "", lead.output ? `Output ${lead.output}` : ""].filter(Boolean).join(". ");
+    const links = (point.links || [])
+      .filter((item) => item && /^https?:\/\//.test(item.href || ""))
+      .map((item) => `<p><a href="${escapeHtml(item.href)}">${escapeHtml(item.label || item.href)}</a></p>`)
+      .join("");
+    return `<p class="tip-value">${escapeHtml(lead.value)}</p>${who ? `<p>${escapeHtml(who)}</p>` : ""}<p class="tip-date">${escapeHtml(lead.month || point.date)}</p>${prices ? `<p>${escapeHtml(`${prices}.`)}</p>` : ""}${lead.score ? `<p>${escapeHtml(lead.score)}</p>` : ""}${links}<p class="tip-index">${escapeHtml(lead.index)}</p>`;
+  }
+
   function formatValue(value) {
     if (!Number.isFinite(value)) return "";
     const text = value.toFixed(6).replace(/\.?0+$/, "");
@@ -108,11 +122,14 @@
       .filter((item) => item && /^https?:\/\//.test(item.href || ""))
       .map((item) => `<p><a href="${escapeHtml(item.href)}">${escapeHtml(item.label || item.href)}</a></p>`)
       .join("");
-    const head = point.when
-      ? `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-date">${escapeHtml(point.when)}</p><p class="tip-value">${escapeHtml(point.price || "")}</p><p>${escapeHtml(point.since || "")}</p><p>${escapeHtml(point.cpi || "")}</p>`
-      : `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>`;
-    const pointNote = point.note ? `<p class="tip-note">${withLinks(point.note)}</p>` : "";
-    tip.innerHTML = `${head}${stale}${pointNote}${pointLinks}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${seriesNotes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}`;
+    const head = point.lead
+      ? leadHead(point)
+      : point.when
+        ? `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-date">${escapeHtml(point.when)}</p><p class="tip-value">${escapeHtml(point.price || "")}</p><p>${escapeHtml(point.since || "")}</p><p>${escapeHtml(point.cpi || "")}</p>`
+        : `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>`;
+    const pointNote = point.lead ? "" : point.note ? `<p class="tip-note">${withLinks(point.note)}</p>` : "";
+    const shownLinks = point.lead && point.lead.kind === "token" ? "" : pointLinks;
+    tip.innerHTML = `${head}${stale}${pointNote}${shownLinks}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${seriesNotes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}`;
     tip.hidden = false;
     const rect = svg.getBoundingClientRect();
     const box = svg.viewBox.baseVal;
