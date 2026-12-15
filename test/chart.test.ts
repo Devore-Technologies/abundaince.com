@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { barsToChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
+import { barsToChart, percentSinceChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
+import { addMonths } from "../src/schema/index.ts";
 import { availableSeries } from "./support.ts";
 
 function span(start: string, end: string, frequency = "monthly") {
@@ -316,5 +317,74 @@ describe("seriesToSvg", () => {
       ],
     });
     assert.deepEqual(publishedBase(weekly, "2020-01-01"), { date: "2020-01-27", value: 4 });
+  });
+
+  it("draws percent change since January 2020 and leaves a missing month as a gap", () => {
+    const observations = [];
+    let date = "2020-01-01";
+    while (date <= "2026-11-01") {
+      observations.push({
+        date,
+        value: date === "2025-10-01" ? null : 100 + (Number(date.slice(0, 4)) - 2020),
+        provenance: "source" as const,
+      });
+      date = addMonths(date, 1);
+    }
+    const item = availableSeries({ id: "eggs", title: "Eggs", units: "U.S. Dollars", observations });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI-U",
+      observations: observations.map((observation) => ({ ...observation, value: observation.value === null ? null : 200 })),
+    });
+    const chart = percentSinceChart(item, cpi);
+    assert.deepEqual(axisLabels(chart.svg).map((label) => label.text), ["2020", "2021", "2022", "2023", "2024", "2025", "2026"]);
+    assertNoOverlap(chart.svg);
+    assert.match(chart.svg, /Blank: October 2025/);
+    assert.match(chart.svg, /#9aabbd/);
+    assert.match(chart.svg, /class="zero"/);
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="#D55E00"/g)];
+    assert.equal(itemPaths.length, 2);
+    const october = chart.points.find((point) => point.date === "2025-10-01");
+    assert.equal(october, undefined);
+    const march = chart.points.find((point) => point.date === "2023-03-01");
+    assert.ok(march);
+    assert.equal(march.raw, 103);
+    assert.equal(march.cpiPercent, 0);
+    assert.equal(chart.points[0]?.value, 0);
+  });
+
+  it("plots weekly points instead of a monthly average", () => {
+    const item = availableSeries({
+      id: "gasoline",
+      title: "Gasoline",
+      frequency: "weekly",
+      units: "Dollars per gallon",
+      observations: [
+        { date: "2020-01-06", value: 2, provenance: "source" },
+        { date: "2020-01-13", value: 2.1, provenance: "source" },
+        { date: "2020-01-20", value: 2.2, provenance: "source" },
+        { date: "2020-01-27", value: 2.4, provenance: "source" },
+        { date: "2020-02-03", value: 2.5, provenance: "source" },
+        { date: "2020-02-10", value: null, provenance: "source" },
+        { date: "2020-02-17", value: 2.8, provenance: "source" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI-U",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2020-02-01", value: null, provenance: "source" },
+        { date: "2020-03-01", value: 110, provenance: "source" },
+      ],
+    });
+    const chart = percentSinceChart(item, cpi);
+    assert.match(chart.svg, /not a monthly average/);
+    assert.deepEqual(chart.points.map((point) => point.date), ["2020-01-27", "2020-02-03", "2020-02-17"]);
+    assert.equal(chart.points[0]?.raw, 2.4);
+    assert.equal(chart.points[0]?.cpiPercent, 0);
+    assert.equal(chart.points[1]?.cpiPercent, null);
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="#D55E00"/g)];
+    assert.equal(itemPaths.length, 2);
   });
 });

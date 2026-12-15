@@ -83,6 +83,18 @@ describe("published series", () => {
     assert.ok(beefChange);
     assert.match(home.html, new RegExp(beef.title));
     assert.match(home.html, new RegExp(formatMagnitude(beefChange.percent).replace(".", "\\.")));
+    assert.match(home.html, /AI is making some things cheaper\. These haven't gotten the memo\./);
+    assert.match(home.html, /<a href="\/ai-deflation\/">AI token-price chart<\/a>/);
+    assert.match(home.html, /class="spark-grid"/);
+    assert.match(home.html, /data-snap="x"/);
+    assert.match(home.html, /Weekly prices, not a monthly average/);
+    assert.match(home.html, /Blank: October 2025/);
+    assert.equal(home.html.includes("Tap a bar"), false);
+    const household = pages.find((page) => page.path === "realflation/index.html");
+    const housingPage = pages.find((page) => page.path === "housing/index.html");
+    assert.ok(household && housingPage);
+    assert.match(household.html, /class="spark-grid"/);
+    assert.match(housingPage.html, /Tap a bar/);
     const aiPage = pages.find((page) => page.path === "ai-deflation/index.html");
     assert.ok(aiPage);
     assert.match(aiPage.html, /Log scale/);
@@ -95,7 +107,7 @@ describe("published series", () => {
     assert.match(headlinePage.html, /Source: <a href="https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCNS">U\.S\. Bureau of Labor Statistics<\/a>/);
     assert.match(headlinePage.html, /Frequency: monthly/);
     assert.match(headlinePage.html, /Units: Index, 1982–84 = 100/);
-    assert.match(headlinePage.html, /Last updated: 2026-12-10/);
+    assert.match(headlinePage.html, /Last updated: <span class="nowrap">2026-12-10<\/span>/);
     assert.match(headlinePage.html, /337\.511/);
     assert.match(headlinePage.html, /not published/);
 
