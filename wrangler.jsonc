@@ -1,7 +1,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Placeholder name for local development. No account_id, routes, or tokens.
-  "name": "abundance-placeholder",
+  // Default deploy target. `npx wrangler deploy` publishes abundaince-test unchanged.
+  "name": "abundaince-test",
+  "account_id": "ae4e58e5c55a0425f52e8671ee15f152",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-03",
   "upload_source_maps": true,
@@ -21,5 +22,17 @@
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "run_worker_first": true
+  },
+  "env": {
+    "test": {
+      "name": "abundaince-test"
+    },
+    "production": {
+      "name": "abundaince",
+      "routes": [
+        { "pattern": "abundaince.com", "custom_domain": true },
+        { "pattern": "www.abundaince.com", "custom_domain": true }
+      ]
+    }
   }
 }

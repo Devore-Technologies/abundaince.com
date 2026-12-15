@@ -1,6 +1,10 @@
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (url.hostname === "www.abundaince.com") {
+      url.hostname = "abundaince.com";
+      return Response.redirect(url.toString(), 301);
+    }
     try {
       console.log(JSON.stringify({ message: "incoming request", method: request.method, path: url.pathname }));
       const asset = await env.ASSETS.fetch(request);
@@ -15,7 +19,7 @@ export default {
       headers.set("X-Frame-Options", "DENY");
       headers.set(
         "Content-Security-Policy",
-        "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src https://cloudflareinsights.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       );
       return new Response(asset.body, { status: asset.status, statusText: asset.statusText, headers });
     } catch (error) {

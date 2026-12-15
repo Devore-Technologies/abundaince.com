@@ -11,6 +11,10 @@ import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID, isStale, pos
 
 export { SECTION_PAGES } from "./sections.ts";
 
+/** TODO(web-analytics): POST /accounts/{account_id}/rum/site_info returned 403 Authentication error (Account Settings Write). The site token is public; embed the beacon once a site exists. */
+export const WEB_ANALYTICS_TODO =
+  "TODO(web-analytics): Cloudflare Web Analytics site was not created. POST /accounts/{account_id}/rum/site_info returned 403 Authentication error (needs Account Settings Write). After a site exists, embed the cookieless beacon with that site's public token.";
+
 const templateDir = dirname(fileURLToPath(import.meta.url));
 
 export const stylesheet = readFileSync(join(templateDir, "site.css"), "utf8");
@@ -506,7 +510,7 @@ function document(options: { title: string; current: string; body: string }): st
     const current = item.id === options.current ? ` aria-current="page"` : "";
     return `<li><a href="${item.href}"${current}>${item.label}</a></li>`;
   }).join("");
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(options.current === "home" ? "abundAInce" : `${options.title} — abundAInce`)}</title><meta name="description" content="Prices people pay, charted against headline CPI. AI prices included."><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><p class="kicker">Price tracker</p>${wordmark}<nav aria-label="Sections"><ul>${nav}</ul></nav></header><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(options.current === "home" ? "abundAInce" : `${options.title} — abundAInce`)}</title><meta name="description" content="Prices people pay, charted against headline CPI. AI prices included."><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><p class="kicker">Price tracker</p>${wordmark}<nav aria-label="Sections"><ul>${nav}</ul></nav></header><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
 }
 
 function jsonForScript(value: unknown): string {
