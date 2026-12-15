@@ -24,6 +24,16 @@ export interface ChartOptions {
   yDomain?: { min: number; max: number };
   /** Series drawn as dots only. A line would connect different sets of pages. */
   unconnectedIds?: readonly string[];
+  /** Keep a weekly series as weekly points when a monthly series is also drawn. */
+  keepFrequency?: boolean;
+  /** Series at this index and later are drawn as a faint comparison line. */
+  faintFrom?: number;
+  /** Color the first series blue when its last value is negative, orange when it is not. */
+  signColor?: boolean;
+  /** Include zero in the vertical domain and draw a zero line. */
+  markZero?: boolean;
+  /** Appended to vertical tick labels. "%" uses whole-number ticks. */
+  tickSuffix?: string;
 }
 
 export interface ChartPoint {
@@ -33,6 +43,10 @@ export interface ChartPoint {
   x: number;
   y: number;
   note?: string;
+  /** Stored level before a percent transform. */
+  raw?: number;
+  /** Headline CPI percent for this point's month. Null when that month has no published value. */
+  cpiPercent?: number | null;
 }
 
 export interface ChartResult {
@@ -72,8 +86,9 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const legendRows = compact ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows);
   const title = options.title ?? seriesList[0]?.title ?? "Series";
-  const description = `${describe(projected, transform, scale, options.overlay === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
+  const description = `${describe(projected, transform, scale, options.overlay === true, options.keepFrequency === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
   const values = projected.flatMap((series) => series.points.flatMap((point) => (point.value === null || (scale === "log" && point.value <= 0) ? [] : [point.value])));
+  if (options.markZero && scale === "linear") values.push(0);
   if (values.length === 0) {
     return {
       svg: svgShell(frame, title, description, `<text x="16" y="48" fill="${MUTED}" font-size="16" font-family="${FONT}">No published values</text>`),
@@ -100,14 +115,21 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const grid = (scale === "log" ? logTicks(y.min, y.max) : niceTicks(y.min, y.max, 4))
     .map((tick) => {
       const yPosition = yOf(tick);
-      return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text x="${frame.left - 8}" y="${(yPosition + 5).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${compact ? 14 : 18}" font-family="${FONT}">${escapeXml(formatTick(tick, scale))}</text>`;
+      const label = options.tickSuffix === "%" ? `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%` : formatTick(tick, scale);
+      return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text x="${frame.left - 8}" y="${(yPosition + 5).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${compact ? 14 : 18}" font-family="${FONT}">${escapeXml(label)}</text>`;
     })
     .join("");
 
+  const itemEnd = [...(projected[0]?.points ?? [])].reverse().find((point) => point.value !== null)?.value ?? 0;
+  const faintFrom = options.faintFrom ?? Number.POSITIVE_INFINITY;
   const points: ChartPoint[] = [];
   const drawings = projected
-    .map((series, index) => {
-      const color = PALETTE[index % PALETTE.length];
+    .map((series, index) => ({ series, index }))
+    .sort((left, right) => (left.index >= faintFrom ? 0 : 1) - (right.index >= faintFrom ? 0 : 1))
+    .map(({ series, index }) => {
+      const faint = index >= faintFrom;
+      const color = faint ? "#9aabbd" : options.signColor ? (itemEnd < 0 ? CHEAPER : PRICIER) : PALETTE[index % PALETTE.length];
+      const stroke = faint ? 1.5 : compact ? 2.4 : 3;
       const maxGap = maxGapMonths(series.frequency);
       const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
       for (const point of plotted) {
@@ -133,7 +155,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
                 .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
                 .join("")
             : "";
-          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${compact ? 2.4 : 3}" stroke-linejoin="round" stroke-linecap="round"/>`;
+          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"/>`;
           return `${path}${dots}`;
         })
         .join("");
@@ -162,14 +184,60 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const titleText = compact ? "" : `<text x="${frame.left}" y="${titleY}" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
   const axisSentence = axis.summary ? ` Horizontal axis: ${axis.summary}.` : "";
+  const zeroLine = options.markZero && scale === "linear" && y.min < 0 && y.max > 0
+    ? `<line class="zero" x1="${frame.left}" y1="${yOf(0).toFixed(1)}" x2="${frame.width - frame.right}" y2="${yOf(0).toFixed(1)}" stroke="${GRID}" stroke-width="1.25" stroke-dasharray="3 4"/>`
+    : "";
   return {
     svg: svgShell(
       frame,
       title,
       `${description}${axisNote}${axisSentence}`,
-      `${titleText}${legend}<line x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${drawings}${axis.markup}${axisDisclosure}`,
+      `${titleText}${legend}<line class="y-axis" x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${zeroLine}${drawings}${axis.markup}${axisDisclosure}`,
     ),
     points,
+  };
+}
+
+/** Percent change versus a published base, with headline CPI as a faint line. Null months stay gaps. */
+export function percentSinceChart(item: Series, cpi: Series, from = "2020-01-01"): ChartResult {
+  const itemBase = publishedBase(item, from);
+  const cpiBase = publishedBase(cpi, from);
+  if (!itemBase || !cpiBase) return { svg: "", points: [] };
+  const itemPct = percentSeries(item, itemBase);
+  const cpiPct = percentSeries({ ...cpi, title: "Headline CPI-U" }, cpiBase);
+  const chart = seriesToChart([itemPct, cpiPct], {
+    compact: true,
+    keepFrequency: true,
+    faintFrom: 1,
+    signColor: true,
+    markZero: true,
+    tickSuffix: "%",
+    title: item.title,
+  });
+  const cpiByMonth = new Map(cpiPct.observations.map((observation) => [observation.date.slice(0, 7), observation.value]));
+  const rawByDate = new Map(item.observations.map((observation) => [observation.date, observation.value]));
+  return {
+    svg: chart.svg,
+    points: chart.points
+      .filter((point) => point.seriesIndex === 0)
+      .map((point) => ({
+        ...point,
+        raw: rawByDate.get(point.date) ?? undefined,
+        cpiPercent: cpiByMonth.has(point.date.slice(0, 7)) ? cpiByMonth.get(point.date.slice(0, 7)) ?? null : null,
+      })),
+  };
+}
+
+function percentSeries(series: Series, base: { date: string; value: number }): Series {
+  return {
+    ...series,
+    observations: series.observations
+      .filter((observation) => observation.date >= base.date)
+      .map((observation) => ({
+        ...observation,
+        value: observation.value === null || base.value === 0 ? null : (observation.value / base.value - 1) * 100,
+        provenance: "derived",
+      })),
   };
 }
 
@@ -256,7 +324,9 @@ function project(seriesList: Series[], options: ChartOptions): Projected[] {
       points: ownIndex(series, from),
     }));
   }
-  const aligned = alignSparseWithMonthly(seriesList);
+  const aligned = options.keepFrequency
+    ? seriesList.map((series) => ({ series, collapsedFrom: "" as const }))
+    : alignSparseWithMonthly(seriesList);
   const anchorDates = new Set(
     aligned
       .filter((item) => item.collapsedFrom !== "")
@@ -418,10 +488,13 @@ function contiguous(points: Point[], maxGap: number): { date: string; value: num
   return runs;
 }
 
-function describe(projected: Projected[], transform: ChartOptions["transform"], scale: "linear" | "log", overlay: boolean): string {
+function describe(projected: Projected[], transform: ChartOptions["transform"], scale: "linear" | "log", overlay: boolean, keepFrequency = false): string {
   const sentences: string[] = [];
   if (scale === "log") sentences.push("Log scale. Non-positive values are omitted.");
   if (overlay && transform === "index100") sentences.push("Indexed to 100 at each series' own published base.");
+  if (keepFrequency && projected.some((series) => series.frequency === "weekly") && projected.some((series) => series.frequency === "monthly")) {
+    sentences.push("Weekly points are each published week, not a monthly average.");
+  }
   if (projected.some((series) => series.collapsedFrom === "weekly")) {
     sentences.push("A weekly series drawn with a monthly series uses the last published weekly value in each month. Weeks are not averaged.");
   }

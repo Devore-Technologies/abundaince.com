@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { barsToChart, publishedBase, seriesToChart, type ChartResult } from "../chart/index.ts";
+import { barsToChart, percentSinceChart, publishedBase, seriesToChart, type ChartResult } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
 import { SECTION_PAGES } from "./sections.ts";
@@ -103,7 +103,7 @@ export function renderSite(series: Series[]): SitePage[] {
 }
 
 function renderHome(byId: Map<string, Series>): string {
-  return `${renderHero(byId)}${renderChangeSection(byId, "realflation", "Since January 2020", "Household prices versus all consumer prices.")}${renderJumps()}`;
+  return `${renderHero(byId)}${renderSinceGrid(byId)}${renderJumps()}`;
 }
 
 function renderHero(byId: Map<string, Series>): string {
@@ -139,7 +139,7 @@ function renderSection(id: string, byId: Map<string, Series>, reference: Series 
   if (!section) return "";
   if (id === "ai-deflation") return renderAi(section.lede, byId, reference);
   if (id === "cpi") return renderCpi(section.lede, byId, reference);
-  if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "realflation", "Cheaper vs pricier", "Percent change since January 2020.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
+  if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   if (id === "housing") return `<section class="section section-housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Cheaper vs pricier", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   return "";
 }
@@ -250,6 +250,81 @@ function renderChangeSection(byId: Map<string, Series>, sectionId: string, title
   return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} Blue is lower. Orange is higher.</p><figure class="chart bars" tabindex="0" aria-label="${escapeHtml(`${title}. Arrow keys read each bar.`)}">${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">Tap a bar for the raw values and the source.</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details></section>`;
 }
 
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function renderSinceGrid(byId: Map<string, Series>): string {
+  const catalog = SECTION_PAGES.find((section) => section.id === "realflation");
+  const cpi = byId.get("cpi-u-headline");
+  if (!catalog || !cpi || cpi.status !== "available") return "";
+  const changes = catalog.seriesIds
+    .map((id) => byId.get(id))
+    .filter((series): series is Series => series !== undefined && series.status === "available")
+    .map((series) => changeSince(series))
+    .filter((change): change is SinceBase => change !== null)
+    .sort((left, right) => right.percent - left.percent);
+  if (changes.length === 0) return "";
+  const cards = changes.map((change) => {
+    const series = byId.get(change.id);
+    if (!series) return "";
+    const chart = percentSinceChart(series, cpi);
+    const sign = change.percent < 0 ? "−" : "+";
+    const tone = change.percent < 0 ? "down" : "up";
+    const weekly = series.frequency === "weekly" || series.frequency === "daily" || series.frequency === "irregular";
+    const caption = weekly
+      ? "Weekly prices, not a monthly average. Percent change versus January 2020. The faint line is headline CPI."
+      : "Percent change versus January 2020. The faint line is headline CPI. A month with no published value is a gap.";
+    const name = barName(series, series.title);
+    return `<article class="spark"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(name)}</a></h3><p class="spark-stat ${tone}">${sign}${formatMagnitude(change.percent)}</p>${sparkFigure(chart, series, caption, name)}</article>`;
+  });
+  return `<section class="split sparks" id="since-2020"><h2>AI is making some things cheaper. These haven't gotten the memo.</h2><p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${cards.join("")}</div></section>`;
+}
+
+function sparkFigure(result: ChartResult, series: Series, caption: string, name: string): string {
+  const payload = {
+    series: [
+      {
+        name: series.title,
+        units: series.units,
+        id: series.series_id,
+        source: series.source_org,
+        url: series.source_url,
+        frequency: series.frequency,
+        updated: series.last_updated,
+        stale: false,
+        notes: series.method_notes.trim() ? [series.method_notes.trim()] : [],
+      },
+    ],
+    points: result.points.map((point) => {
+      const raw = point.raw ?? point.value;
+      const since = `${point.value < 0 ? "−" : "+"}${formatMagnitude(point.value)} since January 2020`;
+      const cpi = point.cpiPercent == null
+        ? "Headline CPI has no published value for that month."
+        : `Headline CPI ${point.cpiPercent < 0 ? "−" : "+"}${formatMagnitude(point.cpiPercent)} that month`;
+      return {
+        s: 0,
+        date: point.date,
+        value: raw,
+        x: Math.round(point.x * 10) / 10,
+        y: Math.round(point.y * 10) / 10,
+        when: whenLabel(point.date, series.frequency),
+        price: `${formatFull(raw)} ${series.units}`,
+        since,
+        cpi,
+      };
+    }),
+  };
+  return `<figure class="chart spark" data-snap="x" tabindex="0" aria-label="${escapeHtml(`${name}. ${caption} Arrow keys read each point. Escape closes the tip.`)}">${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${sourceLine(series)}</figcaption></figure>`;
+}
+
+function whenLabel(date: string, frequency: string): string {
+  const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
+  const year = date.slice(0, 4);
+  if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") {
+    return `${month} ${Number(date.slice(8, 10))}, ${year} (weekly)`;
+  }
+  return `${month} ${year}`;
+}
+
 function renderMultipleGrid(ids: readonly string[], byId: Map<string, Series>, reference: Series | undefined, partner: Series | undefined): string {
   const cells = ids.map((id) => {
     const series = byId.get(id);
@@ -278,7 +353,7 @@ function logMultiple(series: Series, reference: Series | undefined, domain: { mi
 }
 
 function renderMethod(): string {
-  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>The headline</h2><p>The home page compares the lowest published price to match GPT-3 on MMLU with headline CPI. The AI percent is the last published token price divided by the first, minus one. CPI uses the published index for the calendar month of that first price and the calendar month of that last price. If either CPI month is missing, the headline is not shown. Percents on the page are rounded to one decimal. The raw values are printed beside them.</p><p>The home page still uses that Epoch series. The token prices on the AI page reach December 8, 2026, and headline CPI is published through November 2026, so December has no CPI month to pair with. The earlier token-price dots are single-vendor snapshots. A percent from the first dot to the last month that CPI has published would compare different sets of pages, so it is not the headline.</p><h2>Since January 2020</h2><p>Bar charts and the small charts use January 2020 as 100. A monthly or quarterly series needs a published value on January 1, 2020. A weekly series uses the last published week in January 2020. A series without that value is left off. The percent is the latest published value divided by that base, minus one.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes. A note can link to the price snapshot and the score source.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>Blue is the first series, or a lower price. Orange is the comparison series, or a higher price. The words and the legend name them too.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>On a year-over-year chart, a weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li><li>Token-price charts use a log scale. The Epoch regression column is not copied and is not drawn. The new token series are dots. A line is not drawn between them.</li></ul><h2>Token prices</h2><p>The AI page’s main chart is calculated from prices read on vendor pages and from dated Wayback snapshots, plus scores read from public tables. Nothing is filled in between those dates. The blend is three parts input plus one part output, divided by four. Two bars use the LMArena text overall rating: at or above gpt-3.5-turbo-1106 on the 2024-05-27 leaderboard, and at or above gpt-4-0613 on that same date. A third bar uses FrontierSWE v2 from Anthropic’s November 9, 2026 table, at or above Claude Fable 5.1’s score on that table. A model counts on a date only when that date has its price and a score published on or before that date. Arena names that are only an effort setting are not used. OpenRouter is a cross-check in the price file, not the source of the number. DeepSeek uses the cache-miss peak rate. A page with a short-context price and a long-context price uses the short-context price.</p><p>Each dot is the cheapest qualifying model among the pages read that day. Most days are one vendor. Groq, Mistral, Together, and other Meta hosts did not publish a token table in the pages that could be read. Classic MMLU is not on the current vendor pages that were read, so it is not the bar.</p><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0. Machine translation, speech transcription, stock images, freelance coding, and customer support have no public time series yet.</p><p><a href="/">Back to the tracker</a></p></article>`;
+  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>The headline</h2><p>The home page compares the lowest published price to match GPT-3 on MMLU with headline CPI. The AI percent is the last published token price divided by the first, minus one. CPI uses the published index for the calendar month of that first price and the calendar month of that last price. If either CPI month is missing, the headline is not shown. Percents on the page are rounded to one decimal. The raw values are printed beside them.</p><p>The home page still uses that Epoch series. The token prices on the AI page reach December 8, 2026, and headline CPI is published through November 2026, so December has no CPI month to pair with. The earlier token-price dots are single-vendor snapshots. A percent from the first dot to the last month that CPI has published would compare different sets of pages, so it is not the headline.</p><h2>Since January 2020</h2><p>The household cards are the percent change since January 2020. Each card is one price. The faint line is headline CPI. A monthly series needs a published value on January 1, 2020. A weekly series uses the last published week in January 2020 and is drawn as weekly points, not a monthly average. A series without that base is left off. The percent is the latest published value divided by that base, minus one. A month the source did not publish is a gap. The housing page still uses a bar chart for its own comparison. The smaller index charts use January 2020 as 100.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes. A note can link to the price snapshot and the score source.</li><li>On a household card, hover or tap anywhere on the chart. The tip names the month, the published price and its units, the percent since January 2020, and headline CPI for that month.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>Blue is the first series, or a lower price. Orange is the comparison series, or a higher price. The words and the legend name them too.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>On a year-over-year chart, a weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li><li>Token-price charts use a log scale. The Epoch regression column is not copied and is not drawn. The new token series are dots. A line is not drawn between them.</li></ul><h2>Token prices</h2><p>The AI page’s main chart is calculated from prices read on vendor pages and from dated Wayback snapshots, plus scores read from public tables. Nothing is filled in between those dates. The blend is three parts input plus one part output, divided by four. Two bars use the LMArena text overall rating: at or above gpt-3.5-turbo-1106 on the 2024-05-27 leaderboard, and at or above gpt-4-0613 on that same date. A third bar uses FrontierSWE v2 from Anthropic’s November 9, 2026 table, at or above Claude Fable 5.1’s score on that table. A model counts on a date only when that date has its price and a score published on or before that date. Arena names that are only an effort setting are not used. OpenRouter is a cross-check in the price file, not the source of the number. DeepSeek uses the cache-miss peak rate. A page with a short-context price and a long-context price uses the short-context price.</p><p>Each dot is the cheapest qualifying model among the pages read that day. Most days are one vendor. Groq, Mistral, Together, and other Meta hosts did not publish a token table in the pages that could be read. Classic MMLU is not on the current vendor pages that were read, so it is not the bar.</p><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0. Machine translation, speech transcription, stock images, freelance coding, and customer support have no public time series yet.</p><p><a href="/">Back to the tracker</a></p></article>`;
 }
 
 function figure(
@@ -396,10 +471,10 @@ function sourceLine(series: Series, units = series.units, reference?: Series, de
     ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
     : escapeHtml(series.source_org);
   const stale = reference && isStale(series, reference) ? " Stale." : "";
-  if (dense) return `<p class="source">${org}. ${escapeHtml(series.series_id)}. Updated ${escapeHtml(series.last_updated)}.${stale}</p>`;
+  if (dense) return `<p class="source">${org}. ${escapeHtml(series.series_id)}. Updated <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${stale}</p>`;
   const id = series.series_id ? ` Series ID: ${escapeHtml(series.series_id)}.` : "";
   const frequency = series.frequency ? ` Frequency: ${escapeHtml(series.frequency)}.` : "";
-  return `<p class="source">Source: ${org}.${id} Units: ${escapeHtml(units)}.${frequency} Last updated: ${escapeHtml(series.last_updated)}.${stale}</p>`;
+  return `<p class="source">Source: ${org}.${id} Units: ${escapeHtml(units)}.${frequency} Last updated: <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${stale}</p>`;
 }
 
 function clipSeries(series: Series, end: string): Series {

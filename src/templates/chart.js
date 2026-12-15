@@ -45,6 +45,24 @@
     return best;
   }
 
+  function nearestX(data, x) {
+    let best = -1;
+    let bestDist = Infinity;
+    for (let index = 0; index < data.points.length; index += 1) {
+      const dist = Math.abs(data.points[index].x - x);
+      if (dist < bestDist) {
+        best = index;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  function pick(chart, data, x, y, limit) {
+    if (chart.dataset.snap === "x") return nearestX(data, x);
+    return nearest(data, x, y, limit);
+  }
+
   function formatValue(value) {
     if (!Number.isFinite(value)) return "";
     const text = value.toFixed(6).replace(/\.?0+$/, "");
@@ -70,7 +88,7 @@
     tip.hidden = true;
     openChart = null;
     openIndex = -1;
-    document.querySelectorAll(".focus-dot").forEach((dot) => dot.remove());
+    document.querySelectorAll(".focus-dot, .focus-cross").forEach((mark) => mark.remove());
   }
 
   function show(chart, index) {
@@ -92,7 +110,10 @@
       .filter((item) => item && /^https?:\/\//.test(item.href || ""))
       .map((item) => `<p><a href="${escapeHtml(item.href)}">${escapeHtml(item.label || item.href)}</a></p>`)
       .join("");
-    tip.innerHTML = `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>${stale}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${notes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}${pointLinks}`;
+    const head = point.when
+      ? `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-date">${escapeHtml(point.when)}</p><p class="tip-value">${escapeHtml(point.price || "")}</p><p>${escapeHtml(point.since || "")}</p><p>${escapeHtml(point.cpi || "")}</p>`
+      : `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>`;
+    tip.innerHTML = `${head}${stale}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${notes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}${pointLinks}`;
     tip.hidden = false;
     const rect = svg.getBoundingClientRect();
     const box = svg.viewBox.baseVal;
@@ -106,7 +127,22 @@
     tip.style.top = `${Math.max(8, py + 16)}px`;
     const tipRect = tip.getBoundingClientRect();
     if (tipRect.bottom > window.innerHeight - 8) tip.style.top = `${Math.max(8, py - tipRect.height - 16)}px`;
-    document.querySelectorAll(".focus-dot").forEach((dot) => dot.remove());
+    document.querySelectorAll(".focus-dot, .focus-cross").forEach((mark) => mark.remove());
+    const yAxis = svg.querySelector(".y-axis");
+    const xAxis = svg.querySelector(".x-axis");
+    if (yAxis && xAxis) {
+      const cross = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      cross.setAttribute("class", "focus-cross");
+      cross.setAttribute("x1", String(point.x));
+      cross.setAttribute("x2", String(point.x));
+      cross.setAttribute("y1", yAxis.getAttribute("y1") || "0");
+      cross.setAttribute("y2", xAxis.getAttribute("y1") || "0");
+      cross.setAttribute("stroke", "#102033");
+      cross.setAttribute("stroke-width", "1.25");
+      cross.setAttribute("stroke-dasharray", "3 3");
+      cross.setAttribute("pointer-events", "none");
+      svg.appendChild(cross);
+    }
     const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     dot.setAttribute("class", "focus-dot");
     dot.setAttribute("cx", String(point.x));
@@ -122,14 +158,26 @@
     const svg = chart.querySelector("svg");
     if (!svg) return;
     let hovering = false;
+    let touchShownAt = 0;
     chart.addEventListener("pointermove", (event) => {
       if (event.pointerType === "touch") return;
       hovering = true;
       const data = read(chart);
       if (!data) return;
       const at = svgPoint(svg, event.clientX, event.clientY);
-      const index = nearest(data, at.x, at.y, 42);
+      const index = pick(chart, data, at.x, at.y, 42);
       if (index >= 0) show(chart, index);
+    });
+    chart.addEventListener("pointerup", (event) => {
+      if (event.pointerType !== "touch") return;
+      const data = read(chart);
+      if (!data) return;
+      const at = svgPoint(svg, event.clientX, event.clientY);
+      const index = pick(chart, data, at.x, at.y, 90);
+      if (index < 0) return;
+      touchShownAt = Date.now();
+      if (openChart === chart && openIndex === index && !tip.hidden) hide();
+      else show(chart, index);
     });
     chart.addEventListener("pointerleave", (event) => {
       if (event.pointerType === "touch") return;
@@ -140,14 +188,14 @@
     chart.addEventListener("click", (event) => {
       const target = event.target;
       if (target instanceof Element && target.closest("a, button, summary")) return;
-      if (hovering) {
+      if (hovering || Date.now() - touchShownAt < 700) {
         hovering = false;
         return;
       }
       const data = read(chart);
       if (!data) return;
       const at = svgPoint(svg, event.clientX, event.clientY);
-      const index = nearest(data, at.x, at.y, 90);
+      const index = pick(chart, data, at.x, at.y, 90);
       if (index < 0) {
         hide();
         return;

@@ -236,6 +236,10 @@ figure.chart svg {
   height: auto;
 }
 
+.nowrap {
+  white-space: nowrap;
+}
+
 figcaption p,
 .source,
 .caption,
@@ -425,10 +429,63 @@ td {
   font-weight: 750;
 }
 
-figure.chart.bars {
+figure.chart.bars,
+figure.chart.spark {
   border: 0;
   padding: 0;
   background: transparent;
+}
+
+figure.chart.spark {
+  margin: 0;
+}
+
+.spark-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+.spark {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 0.85rem 0.75rem 0.5rem;
+}
+
+.spark h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.spark h3 a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.spark-stat {
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 0.9;
+  margin: 0.25rem 0 0.1rem;
+}
+
+.spark-stat.down {
+  color: var(--blue);
+}
+
+.spark-stat.up {
+  color: var(--orange);
+}
+
+.spark-link a {
+  color: var(--blue);
+  font-weight: 750;
+}
+
+.focus-cross {
+  pointer-events: none;
 }
 
 footer {
@@ -470,7 +527,8 @@ footer {
     grid-template-columns: 1fr 1fr;
   }
 
-  .multiples {
+  .multiples,
+  .spark-grid {
     grid-template-columns: 1fr 1fr;
   }
 
@@ -480,7 +538,8 @@ footer {
 }
 
 @media (min-width: 1100px) {
-  .multiples {
+  .multiples,
+  .spark-grid {
     grid-template-columns: 1fr 1fr 1fr;
   }
 }

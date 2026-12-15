@@ -31,7 +31,7 @@ describe("renderSeriesCard", () => {
     assert.match(html, /Source: <a href="https:\/\/example.com\/series\/example-index">Example Statistical Agency<\/a>/);
     assert.match(html, /Units: Index/);
     assert.match(html, /Frequency: monthly/);
-    assert.match(html, /Last updated: 2026-11-10/);
+    assert.match(html, /Last updated: <span class="nowrap">2026-11-10<\/span>/);
     assert.match(html, /not published/);
     assert.equal(html.includes(">0<"), false);
   });
