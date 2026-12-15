@@ -6,7 +6,7 @@ import { seriesToSvg } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { monthIndex } from "../src/schema/index.ts";
 import { SECTION_PAGES, renderSite } from "../src/templates/index.ts";
-import { changeSince, formatMagnitude, heroComparison } from "../src/templates/stats.ts";
+import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
 async function loadSeries(): Promise<Series[]> {
@@ -69,12 +69,16 @@ describe("published series", () => {
     assert.equal((home.html.match(/Series not available yet/g) ?? []).length, 0);
     assert.match(home.html, /<svg/);
     assert.match(home.html, /AI prices fell/);
-    const hero = heroComparison(series.find((item) => item.id === "llm-price-mmlu-gpt-3")!, headline);
+    const hero = heroComparison(series.find((item) => item.id === HERO_LLM_ID)!, headline);
     assert.ok(hero);
+    assert.equal(hero.llmStartDate, "2021-11-20");
+    assert.equal(hero.llmEndDate, "2026-11-01");
     assert.equal(hero.llmStart, 60);
-    assert.equal(hero.llmEnd, 0.07);
+    assert.equal(hero.llmEnd, 0.2);
+    assert.equal(hero.cpiStartDate, "2021-11-01");
+    assert.equal(hero.cpiEndDate, "2026-11-01");
     assert.equal(hero.cpiStart, 277.948);
-    assert.equal(hero.cpiEnd, 315.664);
+    assert.equal(hero.cpiEnd, 336.04);
     assert.match(home.html, new RegExp(formatMagnitude(hero.llmPercent).replace(".", "\\.")));
     assert.match(home.html, new RegExp(formatMagnitude(hero.cpiPercent).replace(".", "\\.")));
     const beef = series.find((item) => item.id === "beef");

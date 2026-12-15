@@ -31,6 +31,33 @@
       "anchor_date": "2026-11-09",
       "label": "Fable 5.1",
       "series_id": "llm-token-frontierswe"
+    },
+    {
+      "id": "mmlu-gpt3",
+      "benchmark": "mmlu",
+      "minimum": 43.9,
+      "anchor_model_id": "davinci",
+      "anchor_date": "2021-01-12",
+      "label": "GPT-3 level",
+      "series_id": "llm-token-mmlu-gpt3"
+    },
+    {
+      "id": "mmlu-gpt4",
+      "benchmark": "mmlu",
+      "minimum": 86.4,
+      "anchor_model_id": "gpt-4-8k",
+      "anchor_date": "2023-03-15",
+      "label": "GPT-4 level",
+      "series_id": "llm-token-mmlu-gpt4"
+    },
+    {
+      "id": "gpqa-diamond",
+      "benchmark": "gpqa-diamond",
+      "minimum": 84.85,
+      "anchor_model_id": "claude-haiku-5.5",
+      "anchor_date": "2026-10-24",
+      "label": "GPQA Diamond",
+      "series_id": "llm-token-gpqa"
     }
   ]
 }

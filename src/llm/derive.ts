@@ -5,6 +5,8 @@ import type { BenchmarkScore, ThresholdFile, ThresholdSpec, TokenPrice } from ".
 
 const ARENA = "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset";
 const FRONTIER = "https://www.anthropic.com/claude/fable";
+const MMLU = "https://arxiv.org/abs/2009.03300";
+const GPQA = "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set";
 
 export function blendPrice(input: number, output: number, inputWeight = 3, outputWeight = 1): number {
   return (inputWeight * input + outputWeight * output) / (inputWeight + outputWeight);
@@ -24,7 +26,16 @@ function money(value: number): string {
 function benchmarkName(id: string): string {
   if (id === "arena-text-overall") return "Arena text overall";
   if (id === "frontierswe-v2") return "FrontierSWE v2";
+  if (id === "mmlu") return "MMLU";
+  if (id === "gpqa-diamond") return "GPQA Diamond";
   return id;
+}
+
+function sourceUrl(benchmark: string): string {
+  if (benchmark === "arena-text-overall") return ARENA;
+  if (benchmark === "mmlu") return MMLU;
+  if (benchmark === "gpqa-diamond") return GPQA;
+  return FRONTIER;
 }
 
 interface Qualified {
@@ -90,7 +101,7 @@ function observation(winners: readonly Qualified[], metric: (row: Qualified) => 
 
 function seriesFor(spec: ThresholdSpec, kind: "blend" | "input" | "output", observations: Observation[], captured: string): Series {
   const metricLabel = kind === "blend" ? "blended" : kind;
-  const source = spec.benchmark === "arena-text-overall" ? ARENA : FRONTIER;
+  const source = sourceUrl(spec.benchmark);
   return {
     schema_version: 1,
     id: `${spec.series_id}-${kind}`,
@@ -114,17 +125,27 @@ function seriesFor(spec: ThresholdSpec, kind: "blend" | "input" | "output", obse
 }
 
 function methodNotes(spec: ThresholdSpec): string {
-  return [
+  const notes = [
     "Derived from data/llm/prices.json and data/llm/benchmarks.json.",
     "The blend is (3 × input + output) / 4, in USD per 1M tokens.",
     `The threshold is ${benchmarkName(spec.benchmark)} at or above ${spec.minimum}, the published score of ${spec.anchor_model_id} on ${spec.anchor_date}.`,
     "A model is included on a date only when a price for that model was read from a vendor page or a Wayback snapshot on that date, and a score for that model was published on or before that date.",
     "Prices are not carried to later dates and are not interpolated.",
-    "Arena rows are the text overall rating in the LMArena leaderboard dataset. Rows before 2024-01-09 are not used. Arena names that are only an effort setting are not used.",
+    "A score is not copied from one model id onto another.",
     "Each date is the cheapest qualifying model among the pages read that day. The dots are not connected, because the next date can be a different set of pages.",
     "OpenRouter is recorded as a cross-check in the price file and is not the source of the value.",
     "DeepSeek values are the cache-miss peak rate. A page that lists a short-context price and a long-context price uses the short-context price.",
-  ].join(" ");
+  ];
+  if (spec.benchmark === "arena-text-overall") {
+    notes.push("Arena rows are the text overall rating in the LMArena leaderboard dataset. Rows before 2024-01-09 are not used. Arena names that are only an effort setting are not used.");
+  }
+  if (spec.benchmark === "mmlu") {
+    notes.push("MMLU uses the Hendrycks paper for GPT-3, the GPT-4 technical report for GPT-3.5 and GPT-4, the July 18, 2024 OpenAI post for GPT-4o mini, and the Kaggle Open Benchmarks MMLU board for later models.");
+  }
+  if (spec.benchmark === "gpqa-diamond") {
+    notes.push("GPQA Diamond uses Kaggle's few-shot diamond leaderboard only. Zero-shot rows are not mixed in.");
+  }
+  return notes.join(" ");
 }
 
 export function deriveTokenSeries(prices: readonly TokenPrice[], scores: readonly BenchmarkScore[], thresholds: ThresholdFile): Series[] {

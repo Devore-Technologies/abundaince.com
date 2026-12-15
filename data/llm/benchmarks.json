@@ -218,5 +218,145 @@
     "source_url": "https://www.anthropic.com/claude/fable",
     "source_label": "GPT-6 Astra",
     "quote": "GPT-6 Astra FrontierSWE v2 65.5%. Announced Nov 9, 2026."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "davinci",
+    "benchmark": "mmlu",
+    "score": 43.9,
+    "score_date": "2021-01-12",
+    "source_url": "https://arxiv.org/html/2009.03300v3",
+    "source_label": "Hendrycks et al. 2021, Table 1",
+    "quote": "GPT-3 X-Large (few-shot) ... 43.9. For GPT-3 we use the OpenAI API ... Davinci, which we refer to as X-Large (175 billion). The 175 billion parameter GPT-3 model reaches 43.9% accuracy."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-3.5-turbo",
+    "benchmark": "mmlu",
+    "score": 70.0,
+    "score_date": "2023-03-15",
+    "source_url": "https://arxiv.org/html/2303.08774v6",
+    "source_label": "GPT-4 Technical Report, Table 2",
+    "quote": "MMLU GPT-4 86.4% GPT-3.5 70.0%. Submitted on 15 Mar 2023 (v1)."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-4-8k",
+    "benchmark": "mmlu",
+    "score": 86.4,
+    "score_date": "2023-03-15",
+    "source_url": "https://arxiv.org/html/2303.08774v6",
+    "source_label": "GPT-4 Technical Report, Table 2",
+    "quote": "MMLU GPT-4 86.4% GPT-3.5 70.0%. Attached only to the 8K context price row, model_id gpt-4-8k. Not copied onto the later model_id gpt-4."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-4o-mini",
+    "benchmark": "mmlu",
+    "score": 82.0,
+    "score_date": "2024-07-18",
+    "source_url": "https://web.archive.org/web/20240718174226/https://openai.com/index/gpt-4o-mini-advancing-cost-efficient-intelligence/",
+    "source_label": "OpenAI, July 18, 2024",
+    "quote": "scoring 82.0% on MMLU"
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6-luna",
+    "benchmark": "mmlu",
+    "score": 92.07,
+    "score_date": "2026-10-05",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/mmlu",
+    "source_label": "Kaggle Open Benchmarks MMLU",
+    "quote": "modelVersionSlug gpt-6-luna, modelVersionName GPT-6 Luna, numericResult 0.9207377866, shown as 92.07%, evaluationDate 2026-10-05, task version 7. JSON https://www.kaggle.com/api/v1/benchmarks/open-benchmarks/mmlu/leaderboard"
+  },
+  {
+    "provider": "Anthropic",
+    "model_id": "claude-haiku-5.5",
+    "benchmark": "mmlu",
+    "score": 90.94,
+    "score_date": "2026-10-09",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/mmlu",
+    "source_label": "Kaggle Open Benchmarks MMLU",
+    "quote": "modelVersionSlug claude-haiku-5-5, modelVersionName Claude Haiku 5.5, numericResult 0.9094146133, shown as 90.94%, evaluationDate 2026-10-09, task version 7. The price file spells this model claude-haiku-5.5."
+  },
+  {
+    "provider": "Anthropic",
+    "model_id": "claude-haiku-5.5",
+    "benchmark": "gpqa-diamond",
+    "score": 84.85,
+    "score_date": "2026-10-24",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set",
+    "source_label": "Kaggle GPQA Diamond few-shot",
+    "quote": "modelVersionSlug claude-haiku-5-5, modelVersionName Claude Haiku 5.5, numericResult 0.8484848485, shown as 84.85%, evaluationDate 2026-10-24, task version 5. Few-shot diamond only. JSON https://www.kaggle.com/api/v1/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set/leaderboard. The price file spells this model claude-haiku-5.5."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6-luna",
+    "benchmark": "gpqa-diamond",
+    "score": 81.82,
+    "score_date": "2026-10-24",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set",
+    "source_label": "Kaggle GPQA Diamond few-shot",
+    "quote": "modelVersionSlug gpt-6-luna, modelVersionName GPT-6 Luna, numericResult 0.8181818182, shown as 81.82%, evaluationDate 2026-10-24, task version 5. Few-shot diamond only. JSON https://www.kaggle.com/api/v1/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set/leaderboard."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6.1-sol",
+    "benchmark": "gpqa-diamond",
+    "score": 93.94,
+    "score_date": "2026-10-24",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set",
+    "source_label": "Kaggle GPQA Diamond few-shot",
+    "quote": "modelVersionSlug gpt-6.1-sol, modelVersionName GPT-6.1 Sol, numericResult 0.9393939394, shown as 93.94%, evaluationDate 2026-10-24, task version 5. Few-shot diamond only. JSON https://www.kaggle.com/api/v1/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set/leaderboard."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6-astra",
+    "benchmark": "gpqa-diamond",
+    "score": 94.95,
+    "score_date": "2026-10-24",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set",
+    "source_label": "Kaggle GPQA Diamond few-shot",
+    "quote": "modelVersionSlug gpt-6-astra, modelVersionName GPT-6 Astra, numericResult 0.9494949495, shown as 94.95%, evaluationDate 2026-10-24, task version 5. Few-shot diamond only. JSON https://www.kaggle.com/api/v1/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set/leaderboard."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6.3-astra",
+    "benchmark": "gpqa-diamond",
+    "score": 93.94,
+    "score_date": "2026-12-11",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set",
+    "source_label": "Kaggle GPQA Diamond few-shot",
+    "quote": "modelVersionSlug gpt-6.3-astra, modelVersionName GPT-6.3 Astra, numericResult 0.9393939394, shown as 93.94%, evaluationDate 2026-12-11, task version 5. Few-shot diamond only. JSON https://www.kaggle.com/api/v1/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set/leaderboard."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "davinci",
+    "benchmark": "mmlu",
+    "score": 43.9,
+    "score_date": "2021-01-12",
+    "source_url": "https://arxiv.org/html/2009.03300v3",
+    "source_label": "Hendrycks et al. 2021",
+    "quote": "GPT-3 X-Large few-shot Average 43.9. This row is the threshold anchor, not a second score."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-4-8k",
+    "benchmark": "mmlu",
+    "score": 86.4,
+    "score_date": "2023-03-15",
+    "source_url": "https://arxiv.org/html/2303.08774v6",
+    "source_label": "GPT-4 Technical Report",
+    "quote": "MMLU GPT-4 86.4%. This row is the threshold anchor, not a second score."
+  },
+  {
+    "provider": "Anthropic",
+    "model_id": "claude-haiku-5.5",
+    "benchmark": "gpqa-diamond",
+    "score": 84.85,
+    "score_date": "2026-10-24",
+    "source_url": "https://www.kaggle.com/benchmarks/open-benchmarks/gpqa-few-shot-diamond-set",
+    "source_label": "Kaggle GPQA Diamond few-shot",
+    "quote": "Claude Haiku 5.5 84.85%. This row is the threshold anchor, not a second score."
   }
 ]
