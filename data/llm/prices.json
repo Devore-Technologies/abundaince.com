@@ -817,5 +817,57 @@
     "captured": "2026-12-08",
     "quote": "Input $2.00 and output $6.00 per 1M tokens for prompts under 200k tokens",
     "note": "Price for prompts under 200,000 tokens. At or above 200,000 tokens the same card lists input $4 and output $12 for the whole request. Batch is 20% off. OpenRouter x-ai/grok-4.7 lists $2 input and $6 output per 1M tokens."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6-luna",
+    "model_name": "gpt-6-luna",
+    "date": "2026-12-15",
+    "input_per_million": 0.1,
+    "output_per_million": 0.5,
+    "source_url": "https://developers.openai.com/api/docs/pricing",
+    "snapshot_url": null,
+    "captured": "2026-12-15",
+    "quote": "gpt-6-luna Standard Input $0.1 Output $0.5 per 1M tokens",
+    "note": "Standard inference price. Cached, batch, flex, fast, and ultrafast rates on the same page are not used. OpenRouter openai/gpt-6-luna lists $0.09999999999999999 input and $0.5 output per 1M tokens."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6.1-terra",
+    "model_name": "gpt-6.1-terra",
+    "date": "2026-12-15",
+    "input_per_million": 1,
+    "output_per_million": 5,
+    "source_url": "https://developers.openai.com/api/docs/pricing",
+    "snapshot_url": null,
+    "captured": "2026-12-15",
+    "quote": "gpt-6.1-terra Standard Input $1 Output $5 per 1M tokens",
+    "note": "Standard inference price. Cached, batch, flex, fast, and ultrafast rates on the same page are not used. OpenRouter openai/gpt-6.1-terra lists $1 input and $5 output per 1M tokens."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6.3-astra",
+    "model_name": "gpt-6.3-astra",
+    "date": "2026-12-15",
+    "input_per_million": 8,
+    "output_per_million": 40,
+    "source_url": "https://developers.openai.com/api/docs/pricing",
+    "snapshot_url": null,
+    "captured": "2026-12-15",
+    "quote": "gpt-6.3-astra Standard Input $8 Output $40 per 1M tokens",
+    "note": "Standard inference price. Cached, batch, flex, fast, and ultrafast rates on the same page are not used. OpenRouter openai/gpt-6.3-astra lists $8 input and $40 output per 1M tokens."
+  },
+  {
+    "provider": "OpenAI",
+    "model_id": "gpt-6.3-astra-healthcare",
+    "model_name": "gpt-6.3-astra-healthcare",
+    "date": "2026-12-15",
+    "input_per_million": 8,
+    "output_per_million": 40,
+    "source_url": "https://developers.openai.com/api/docs/pricing",
+    "snapshot_url": null,
+    "captured": "2026-12-15",
+    "quote": "gpt-6.3-astra-healthcare Standard Input $8 Output $40 per 1M tokens",
+    "note": "Standard inference price. Cached, batch, flex, fast, and ultrafast rates on the same page are not used."
   }
 ]

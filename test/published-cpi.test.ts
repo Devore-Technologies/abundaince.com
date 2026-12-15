@@ -41,8 +41,8 @@ describe("published series", () => {
     assert.equal(valueOn(core, "2026-10-01"), 339.921);
     assert.equal(headline.observations[0]?.date, "1913-01-01");
     assert.equal(core.observations[0]?.date, "1957-01-01");
-    assert.equal(headline.last_updated, "2026-11-10");
-    assert.equal(core.last_updated, "2026-11-10");
+    assert.equal(headline.last_updated, "2026-12-10");
+    assert.equal(core.last_updated, "2026-12-10");
     assert.match(headline.units, /1982/);
     assert.equal(headline.estimate, false);
     assert.equal(headline.gap_treatment, "none");
@@ -95,7 +95,7 @@ describe("published series", () => {
     assert.match(headlinePage.html, /Source: <a href="https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCNS">U\.S\. Bureau of Labor Statistics<\/a>/);
     assert.match(headlinePage.html, /Frequency: monthly/);
     assert.match(headlinePage.html, /Units: Index, 1982–84 = 100/);
-    assert.match(headlinePage.html, /Last updated: 2026-11-10/);
+    assert.match(headlinePage.html, /Last updated: 2026-12-10/);
     assert.match(headlinePage.html, /337\.511/);
     assert.match(headlinePage.html, /not published/);
 
@@ -109,7 +109,7 @@ describe("published series", () => {
     assert.equal(sa.status, "available");
     assert.equal(sa.units, "Index 1982-1984=100");
     assert.equal(sa.frequency, "monthly");
-    assert.equal(sa.last_updated, "2026-11-10");
+    assert.equal(sa.last_updated, "2026-12-10");
     assert.equal(valueOn(sa, "2025-10-01"), null);
     assert.equal(valueOn(sa, "2026-10-01"), 337.476);
     assert.match(sa.source_url, /^https:\/\/fred\.stlouisfed\.org\/series\/CPIAUCSL$/);

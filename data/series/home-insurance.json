@@ -10,8 +10,8 @@
   "series_id": "CUUR0000SEHD",
   "units": "Index Dec 1997=100",
   "frequency": "monthly",
-  "last_updated": "2026-11-10",
-  "method_notes": "Not Seasonally Adjusted monthly series CUUR0000SEHD, copied on 2026-12-03 from the FRED public CSV. No API key was used. The FRED series page names the source as U.S. Bureau of Labor Statistics and the units as Index Dec 1997=100. A blank cell is stored as null. A monthly period the CSV skips is stored as null. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2026-10-01, matched the CSV.",
+  "last_updated": "2026-12-10",
+  "method_notes": "Not Seasonally Adjusted monthly series CUUR0000SEHD, copied on 2026-12-15 from the FRED public CSV. No API key was used. The FRED series page names the source as U.S. Bureau of Labor Statistics and the units as Index Dec 1997=100. A blank cell is stored as null. A monthly period the CSV skips is stored as null. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2026-11-01, matched the CSV.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
@@ -1749,6 +1749,11 @@
     {
       "date": "2026-10-01",
       "value": 175.294,
+      "provenance": "source"
+    },
+    {
+      "date": "2026-11-01",
+      "value": 175.681,
       "provenance": "source"
     }
   ]

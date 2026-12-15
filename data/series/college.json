@@ -10,8 +10,8 @@
   "series_id": "CUUR0000SEEB01",
   "units": "Index 1982-84=100",
   "frequency": "monthly",
-  "last_updated": "2026-11-10",
-  "method_notes": "Not Seasonally Adjusted monthly series CUUR0000SEEB01, copied on 2026-12-03 from the BLS public API v2. No registration key was used. Unregistered requests are limited to a 10-year window, so this file covers 2017 through 2026. Earlier history published by BLS is not in this file and was not estimated. The cu.series catalog names this item “College tuition and fees in U.S. city average, all urban consumers, not seasonally adjusted” and the base period 1982-84=100. Last updated is the Last-Modified date of that catalog file, 2026-11-10. A blank or skipped month inside the returned window is stored as null. No value is interpolated, carried forward, or estimated.",
+  "last_updated": "2026-12-10",
+  "method_notes": "Not Seasonally Adjusted monthly series CUUR0000SEEB01, copied on 2026-12-15 from the BLS public API v2. No registration key was used. Unregistered requests are limited to a 10-year window, so this file covers 2017 through 2026. Earlier history published by BLS is not in this file and was not estimated. The cu.series catalog names this item “College tuition and fees in U.S. city average, all urban consumers, not seasonally adjusted” and the base period 1982-84=100. Last updated is the Last-Modified date of that catalog file, 2026-12-10. A blank or skipped month inside the returned window is stored as null. No value is interpolated, carried forward, or estimated.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
@@ -605,6 +605,11 @@
     {
       "date": "2026-10-01",
       "value": 1004.597,
+      "provenance": "source"
+    },
+    {
+      "date": "2026-11-01",
+      "value": 1004.059,
       "provenance": "source"
     }
   ]

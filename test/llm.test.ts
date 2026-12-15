@@ -21,9 +21,9 @@ describe("token prices", () => {
     const thresholds = await readJson<ThresholdFile>("data/llm/thresholds.json");
     const derived = deriveTokenSeries(prices, scores, thresholds);
     const priceDates = new Set(prices.map((price) => price.date));
-    assert.equal(prices.length, 63);
-    assert.equal(new Set(prices.map((price) => `${price.provider}:${price.model_id}`)).size, 63);
-    assert.deepEqual([...priceDates].sort(), ["2024-05-02", "2024-11-07", "2025-05-12", "2026-01-01", "2026-01-02", "2026-12-08"]);
+    assert.equal(prices.length, 67);
+    assert.equal(new Set(prices.map((price) => `${price.provider}:${price.model_id}`)).size, 67);
+    assert.deepEqual([...priceDates].sort(), ["2024-05-02", "2024-11-07", "2025-05-12", "2026-01-01", "2026-01-02", "2026-12-08", "2026-12-15"]);
     for (const price of prices) {
       assert.ok(price.quote.length > 10);
       assert.ok(price.source_url.startsWith("http"));

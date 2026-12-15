@@ -10,8 +10,8 @@
   "series_id": "CPILFENS",
   "units": "Index, 1982–84 = 100",
   "frequency": "monthly",
-  "last_updated": "2026-11-10",
-  "method_notes": "Not seasonally adjusted CPI-U. Retrieved 2026-12-03 from the FRED public CSV, with no API key. Each overlapping month was checked against BLS series CUUR0000SA0L1E; the file is not written if a month disagrees. Months with no published value are stored as null and are not filled. Monthly observations are dated the first of the month, matching FRED. FRED series CPILFENS mirrors BLS CUUR0000SA0L1E.",
+  "last_updated": "2026-12-10",
+  "method_notes": "Not seasonally adjusted CPI-U. Retrieved 2026-12-15 from the FRED public CSV, with no API key. Each overlapping month was checked against BLS series CUUR0000SA0L1E; the file is not written if a month disagrees. Months with no published value are stored as null and are not filled. Monthly observations are dated the first of the month, matching FRED. FRED series CPILFENS mirrors BLS CUUR0000SA0L1E.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
@@ -4205,6 +4205,11 @@
     {
       "date": "2026-10-01",
       "value": 339.921,
+      "provenance": "source"
+    },
+    {
+      "date": "2026-11-01",
+      "value": 339.968,
       "provenance": "source"
     }
   ]

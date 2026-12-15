@@ -10,8 +10,8 @@
   "series_id": "MORTGAGE30US",
   "units": "Percent",
   "frequency": "weekly",
-  "last_updated": "2026-11-25",
-  "method_notes": "Not Seasonally Adjusted weekly, ending thursday series MORTGAGE30US, copied on 2026-12-03 from the FRED public CSV. No API key was used. The FRED series page names the source as Freddie Mac and the units as Percent. A blank cell is stored as null. A period the CSV omits is omitted here. It is not filled from a neighboring period. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2026-11-25, matched the CSV. Freddie Mac Primary Mortgage Market Survey. FRED marks this series copyrighted, citation required. This file cites Freddie Mac and stores the published weekly rate.",
+  "last_updated": "2026-12-10",
+  "method_notes": "Not Seasonally Adjusted weekly, ending thursday series MORTGAGE30US, copied on 2026-12-15 from the FRED public CSV. No API key was used. The FRED series page names the source as Freddie Mac and the units as Percent. A blank cell is stored as null. A period the CSV omits is omitted here. It is not filled from a neighboring period. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2026-12-10, matched the CSV. Freddie Mac Primary Mortgage Market Survey. FRED marks this series copyrighted, citation required. This file cites Freddie Mac and stores the published weekly rate.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
@@ -14539,6 +14539,16 @@
     {
       "date": "2026-11-25",
       "value": 7.21,
+      "provenance": "source"
+    },
+    {
+      "date": "2026-12-03",
+      "value": 7.21,
+      "provenance": "source"
+    },
+    {
+      "date": "2026-12-10",
+      "value": 7.23,
       "provenance": "source"
     }
   ]
