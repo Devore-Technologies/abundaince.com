@@ -340,9 +340,9 @@ describe("seriesToSvg", () => {
     assert.deepEqual(axisLabels(chart.svg).map((label) => label.text), ["2020", "2021", "2022", "2023", "2024", "2025", "2026"]);
     assertNoOverlap(chart.svg);
     assert.match(chart.svg, /Blank: October 2025/);
-    assert.match(chart.svg, /#9aabbd/);
+    assert.match(chart.svg, /var\(--cpi-line\)/);
     assert.match(chart.svg, /class="zero"/);
-    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="#D55E00"/g)];
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--scarcity\)"/g)];
     assert.equal(itemPaths.length, 2);
     const october = chart.points.find((point) => point.date === "2025-10-01");
     assert.equal(october, undefined);
@@ -384,7 +384,7 @@ describe("seriesToSvg", () => {
     assert.equal(chart.points[0]?.raw, 2.4);
     assert.equal(chart.points[0]?.cpiPercent, 0);
     assert.equal(chart.points[1]?.cpiPercent, null);
-    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="#D55E00"/g)];
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--scarcity\)"/g)];
     assert.equal(itemPaths.length, 2);
   });
 });

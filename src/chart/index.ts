@@ -28,7 +28,7 @@ export interface ChartOptions {
   keepFrequency?: boolean;
   /** Series at this index and later are drawn as a faint comparison line. */
   faintFrom?: number;
-  /** Color the first series blue when its last value is negative, orange when it is not. */
+  /** Color the first series teal when its last value is negative, coral when it is not. */
   signColor?: boolean;
   /** Include zero in the vertical domain and draw a zero line. */
   markZero?: boolean;
@@ -65,13 +65,34 @@ interface Point {
   note?: string;
 }
 
-const PALETTE = ["#0072B2", "#D55E00", "#009E73", "#CC79A7", "#332288", "#66CCEE", "#882255", "#44AA99"];
-const INK = "#102033";
-const MUTED = "#3d4d61";
-const GRID = "#d5dde6";
+const INK = "var(--ink)";
+const MUTED = "var(--muted)";
+const GRID = "var(--grid)";
 const FONT = "ui-sans-serif, system-ui, sans-serif";
-const CHEAPER = "#0072B2";
-const PRICIER = "#D55E00";
+const ABUNDANCE = "var(--abundance)";
+const SCARCITY = "var(--scarcity)";
+const CPI_LINE = "var(--cpi-line)";
+const SLATE = "var(--slate)";
+
+function lineColor(
+  series: { id: string; points: { value: number | null }[] },
+  index: number,
+  itemEnd: number,
+  options: ChartOptions,
+  transform: string,
+  scale: string,
+): string {
+  if (index > 0 && series.id.startsWith("cpi-u")) return CPI_LINE;
+  if (options.signColor) return itemEnd < 0 ? ABUNDANCE : SCARCITY;
+  const values = series.points.flatMap((point) => (point.value === null ? [] : [point.value]));
+  const first = values[0];
+  const last = values[values.length - 1];
+  if (transform === "yoy" || transform === "mom") return (last ?? 0) < 0 ? ABUNDANCE : SCARCITY;
+  if ((transform === "index100" || scale === "log") && first !== undefined && last !== undefined && last !== first) {
+    return last < first ? ABUNDANCE : SCARCITY;
+  }
+  return index === 0 ? INK : SLATE;
+}
 
 export function seriesToSvg(input: Series | readonly Series[], options: ChartOptions = {}): string {
   return seriesToChart(input, options).svg;
@@ -128,7 +149,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     .sort((left, right) => (left.index >= faintFrom ? 0 : 1) - (right.index >= faintFrom ? 0 : 1))
     .map(({ series, index }) => {
       const faint = index >= faintFrom;
-      const color = faint ? "#9aabbd" : options.signColor ? (itemEnd < 0 ? CHEAPER : PRICIER) : PALETTE[index % PALETTE.length];
+      const color = faint ? CPI_LINE : lineColor(series, index, itemEnd, options, transform, scale);
       const stroke = faint ? 1.5 : compact ? 2.4 : 3;
       const maxGap = maxGapMonths(series.frequency);
       const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
@@ -176,7 +197,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
         .map((series, index) => {
           const x = frame.left + (index % 2) * 210;
           const y = 46 + Math.floor(index / 2) * 24;
-          const color = PALETTE[index % PALETTE.length];
+          const color = lineColor(series, index, itemEnd, options, transform, scale);
           return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${color}" stroke-width="5"/><text x="${x + 28}" y="${y + 6}" fill="${INK}" font-size="16" font-family="${FONT}">${escapeXml(shortLabel(series.label, 16))}</text>`;
         })
         .join("");
@@ -266,8 +287,8 @@ export function barsToChart(bars: readonly BarSpec[], options: { title?: string;
       const y = top + index * row;
       const magnitude = (Math.abs(bar.value) / max) * span;
       const barX = bar.value < 0 ? mid - magnitude : mid;
-      const color = bar.value < 0 ? CHEAPER : PRICIER;
-      const valueLabel = `${bar.value > 0 ? "+" : "−"}${Math.abs(bar.value).toFixed(1)}%`;
+      const color = bar.value < 0 ? ABUNDANCE : SCARCITY;
+      const valueLabel = `${bar.value > 0 ? "↑ +" : "↓ −"}${Math.abs(bar.value).toFixed(1)}%`;
       points.push({
         seriesIndex: index,
         date: title,
@@ -279,7 +300,7 @@ export function barsToChart(bars: readonly BarSpec[], options: { title?: string;
       return `<text x="${left}" y="${y + 14}" fill="${INK}" font-size="16" font-weight="700" font-family="${FONT}">${escapeXml(bar.label)}</text><text x="${width - right}" y="${y + 14}" text-anchor="end" fill="${color}" font-size="16" font-weight="700" font-family="${FONT}">${valueLabel}</text><line x1="${mid}" y1="${y + 20}" x2="${mid}" y2="${y + 46}" stroke="${INK}" stroke-width="1.5"/><rect x="${barX.toFixed(1)}" y="${y + 24}" width="${Math.max(magnitude, 1).toFixed(1)}" height="18" rx="4" fill="${color}"/>`;
     })
     .join("");
-  const description = `${title}. Blue bars are lower. Orange bars are higher. ${drawn.map((bar) => `${bar.label}: ${bar.value.toFixed(1)} percent`).join(". ")}.`;
+  const description = `${title}. A down arrow is lower. An up arrow is higher. ${drawn.map((bar) => `${bar.label}: ${bar.value.toFixed(1)} percent`).join(". ")}.`;
   const titleText = showTitle ? `<text x="${left}" y="22" fill="${INK}" font-size="18" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 36))}</text>` : "";
   return {
     svg: svgShell(

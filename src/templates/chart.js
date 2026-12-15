@@ -137,7 +137,7 @@
       cross.setAttribute("x2", String(point.x));
       cross.setAttribute("y1", yAxis.getAttribute("y1") || "0");
       cross.setAttribute("y2", xAxis.getAttribute("y1") || "0");
-      cross.setAttribute("stroke", "#102033");
+      cross.setAttribute("stroke", "var(--ink)");
       cross.setAttribute("stroke-width", "1.25");
       cross.setAttribute("stroke-dasharray", "3 3");
       cross.setAttribute("pointer-events", "none");
@@ -149,7 +149,7 @@
     dot.setAttribute("cy", String(point.y));
     dot.setAttribute("r", "7");
     dot.setAttribute("fill", "none");
-    dot.setAttribute("stroke", "#102033");
+    dot.setAttribute("stroke", "var(--ink)");
     dot.setAttribute("stroke-width", "2.5");
     svg.appendChild(dot);
   }
