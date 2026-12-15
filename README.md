@@ -2,7 +2,7 @@
 
 abundAInce.com is a sourced tracker of how AI is changing what things cost. Every series is charted against headline CPI. The home page leads with one comparison computed from the files: the lowest GPT-3-level MMLU token price against headline CPI over the same months. Household prices are a cheaper-versus-pricier bar chart since January 2020. Source, units, and notes sit on the chart tip and under Notes. The rules are on `/methodology/`. If a number is not in a source file, the page says so.
 
-This repository is a scaffold. It has no Cloudflare account id, no API token, and no DNS or route configuration. Do not deploy it from here, and do not commit secrets.
+The Worker `abundaince-test` is the default deploy target (`npx wrangler deploy`). Production (`abundaince`, custom domains abundaince.com and www.abundaince.com) is deployed only by manual GitHub Actions dispatch of the deploy workflow. Do not deploy production until the domain nameservers point at Cloudflare. Do not commit secrets.
 
 ## What renders
 
@@ -110,4 +110,4 @@ npm run dev
 
 `npm run dev` validates the series, writes static HTML and SVG into `dist/`, and starts Wrangler on the local URL it prints (usually `http://127.0.0.1:8787`). `npm run check` runs validate, test, typecheck, and build.
 
-The Worker name in `wrangler.jsonc` is a placeholder (`abundance-placeholder`). There is no `account_id`.
+`npm run dev` uses the top-level Worker name `abundaince-test`. Production is `wrangler deploy --env production`.
