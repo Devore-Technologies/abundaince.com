@@ -28,7 +28,8 @@ export async function fetchBlsItems(specs: readonly BlsItemSpec[], retrieved: st
   let lastUpdated = "";
   let payload: unknown;
   try {
-    const catalogResponse = await request(CATALOG_URL, { accept: "text/plain" });
+    // cu.series is application/octet-stream. Accept: text/plain is a 406.
+    const catalogResponse = await request(CATALOG_URL, { accept: "*/*" });
     lastUpdated = httpDate(catalogResponse.headers.get("last-modified"));
     catalogText = await catalogResponse.text();
     const apiResponse = await request(API_URL, {

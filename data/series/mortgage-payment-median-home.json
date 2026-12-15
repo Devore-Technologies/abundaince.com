@@ -10,7 +10,7 @@
   "series_id": "MSPNHSUS/MORTGAGE30US",
   "units": "U.S. Dollars per month",
   "frequency": "monthly",
-  "last_updated": "2026-11-25",
+  "last_updated": "2026-12-10",
   "method_notes": "Monthly principal and interest equals the payment on a 30-year fixed loan for 80 percent of the Census median new-home price (MSPNHSUS). The interest rate is the last published Freddie Mac 30-year weekly rate (MORTGAGE30US) in that month, divided by 12. Taxes and insurance are excluded. If the price is blank or that month has no published weekly rate, the payment is null. The rate is not carried into a later month.",
   "estimate": false,
   "ai_attribution": false,

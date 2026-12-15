@@ -10,8 +10,8 @@
   "series_id": "GASREGW",
   "units": "Dollars per Gallon",
   "frequency": "weekly",
-  "last_updated": "2026-12-01",
-  "method_notes": "Not Seasonally Adjusted weekly, ending monday series GASREGW, copied on 2026-12-03 from the FRED public CSV. No API key was used. The FRED series page names the source as U.S. Energy Information Administration and the units as Dollars per Gallon. A blank cell is stored as null. A period the CSV omits is omitted here. It is not filled from a neighboring period. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2026-11-30, matched the CSV. EIA series EMM_EPMR_PTE_NUS_DPG is the weekly U.S. regular all-formulations retail gasoline price. The EIA page printed 3.505 for the week of 2026-11-30, the same value as this file.",
+  "last_updated": "2026-12-15",
+  "method_notes": "Not Seasonally Adjusted weekly, ending monday series GASREGW, copied on 2026-12-15 from the FRED public CSV. No API key was used. The FRED series page names the source as U.S. Energy Information Administration and the units as Dollars per Gallon. A blank cell is stored as null. A period the CSV omits is omitted here. It is not filled from a neighboring period. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2026-12-14, matched the CSV. EIA series EMM_EPMR_PTE_NUS_DPG is the weekly U.S. regular all-formulations retail gasoline price. The EIA page printed 3.393 for the week of 2026-12-14, the same value as this file.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
@@ -9484,6 +9484,16 @@
     {
       "date": "2026-11-30",
       "value": 3.505,
+      "provenance": "source"
+    },
+    {
+      "date": "2026-12-07",
+      "value": 3.464,
+      "provenance": "source"
+    },
+    {
+      "date": "2026-12-14",
+      "value": 3.393,
       "provenance": "source"
     }
   ]

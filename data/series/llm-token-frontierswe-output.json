@@ -10,7 +10,7 @@
   "series_id": "Fable 5.1 / output",
   "units": "USD per 1M tokens",
   "frequency": "irregular",
-  "last_updated": "2026-12-08",
+  "last_updated": "2026-12-15",
   "method_notes": "Derived from data/llm/prices.json and data/llm/benchmarks.json. The blend is (3 × input + output) / 4, in USD per 1M tokens. The threshold is FrontierSWE v2 at or above 56.3, the published score of claude-fable-5.1 on 2026-11-09. A model is included on a date only when a price for that model was read from a vendor page or a Wayback snapshot on that date, and a score for that model was published on or before that date. Prices are not carried to later dates and are not interpolated. Arena rows are the text overall rating in the LMArena leaderboard dataset. Rows before 2024-01-09 are not used. Arena names that are only an effort setting are not used. Each date is the cheapest qualifying model among the pages read that day. The dots are not connected, because the next date can be a different set of pages. OpenRouter is recorded as a cross-check in the price file and is not the source of the value. DeepSeek values are the cache-miss peak rate. A page that lists a short-context price and a long-context price uses the short-context price.",
   "estimate": false,
   "ai_attribution": false,
