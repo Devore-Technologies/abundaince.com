@@ -274,6 +274,19 @@ h3 {
 }
 
 .up,
+.cost-panel {
+  margin: 0.4rem 0 0.8rem;
+  padding: 0.85rem 0.9rem 0.2rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+}
+
+.cost-panel h3 {
+  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-size: 1.35rem;
+}
+
 .hero-stat.up .hero-number,
 .hero-stat.up .dir,
 .spark-stat.up,

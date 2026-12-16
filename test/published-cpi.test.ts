@@ -70,7 +70,12 @@ describe("published series", () => {
     assert.match(home.html, /class="chart-sizes"/);
     assert.match(home.html, /class="chart size-360"/);
     assert.match(home.html, /class="chart size-720"/);
-    assert.match(home.html, /class="chart-title">Indexed to 100</);
+    assert.match(home.html, /class="chart-title">Price per 1M tokens</);
+    assert.match(home.html, /What \$100 of 2021 stuff costs now/);
+    assert.match(home.html, /\$120\.90/);
+    assert.match(home.html, /stroke-dasharray="4 3"/);
+    assert.match(home.html, />\$60</);
+    assert.match(home.html, />\$0\.20</);
     assert.match(home.html, /class="chart-legend"/);
     assert.match(home.html, /<svg/);
     assert.match(home.html, /AI prices fell/);

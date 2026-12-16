@@ -38,6 +38,14 @@ export interface ChartOptions {
   tickSuffix?: string;
   /** Pixel layout. Text is 12px and the SVG is drawn at this width, not scaled. */
   size?: 360 | 720;
+  /** Series drawn as a thin dashed line. */
+  dashIds?: readonly string[];
+  /** Name each line at its last point. */
+  lineLabels?: boolean;
+  /** Dollar labels on the first series' first and last points. */
+  labelEnds?: boolean;
+  /** Prefix for vertical tick labels, such as "$". */
+  tickPrefix?: string;
 }
 
 export interface ChartLegendItem {
@@ -168,7 +176,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const grid = (scale === "log" ? logTicks(y.min, y.max) : niceTicks(y.min, y.max, 4))
     .map((tick) => {
       const yPosition = yOf(tick);
-      const label = options.tickSuffix === "%" ? `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%` : formatTick(tick, scale);
+      const rawLabel = options.tickSuffix === "%" ? `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%` : formatTick(tick, scale);
+      const label = `${options.tickPrefix ?? ""}${rawLabel}`;
       return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${frame.left - 8}" y="${(yPosition + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">${escapeXml(label)}</text>`;
     })
     .join("");
@@ -181,8 +190,9 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     .sort((left, right) => Number(isFaint(right.series.id, right.index, options, faintFrom)) - Number(isFaint(left.series.id, left.index, options, faintFrom)))
     .map(({ series, index }) => {
       const faint = isFaint(series.id, index, options, faintFrom);
+      const dashed = (options.dashIds ?? []).includes(series.id);
       const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom);
-      const stroke = faint ? 1.5 : compact ? 2.4 : 3;
+      const stroke = dashed ? 1 : faint ? 1.5 : compact ? 2.4 : 3;
       const maxGap = maxGapMonths(series.frequency);
       const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
       for (const point of plotted) {
@@ -208,7 +218,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
                 .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
                 .join("")
             : "";
-          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"/>`;
+          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"${dashed ? ` stroke-dasharray="4 3"` : ""}/>`;
           return `${path}${dots}`;
         })
         .join("");
@@ -239,6 +249,28 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const titleText = sized || compact ? "" : `<text x="${frame.left}" y="24" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
   const axisSentence = axis.summary ? ` Horizontal axis: ${axis.summary}.` : "";
+  const marks = options.lineLabels || options.labelEnds
+    ? projected.map((series, index) => {
+        const plotted = series.points.filter((point) => point.value !== null && !(scale === "log" && point.value <= 0));
+        const first = plotted[0];
+        const last = plotted[plotted.length - 1];
+        if (!first || !last || first.value === null || last.value === null) return "";
+        const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom);
+        const x = xOf(last.date);
+        const y = yOf(last.value);
+        const anchor = x > frame.width - 96 ? "end" : "start";
+        const labelX = anchor === "end" ? x - 6 : x + 6;
+        const parts: string[] = [];
+        if (options.lineLabels) {
+          parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
+        }
+        if (options.labelEnds && index === 0) {
+          parts.push(`<text class="end-label" x="${(xOf(first.date) + 8).toFixed(1)}" y="${(yOf(first.value) + 16).toFixed(1)}" fill="${color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(first.value))}</text>`);
+          parts.push(`<text class="end-label" x="${labelX.toFixed(1)}" y="${(y + 16).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(last.value))}</text>`);
+        }
+        return parts.join("");
+      }).join("")
+    : "";
   const zeroLine = options.markZero && scale === "linear" && y.min < 0 && y.max > 0
     ? `<line class="zero" x1="${frame.left}" y1="${yOf(0).toFixed(1)}" x2="${frame.width - frame.right}" y2="${yOf(0).toFixed(1)}" stroke="${GRID}" stroke-width="1.25" stroke-dasharray="3 4"/>`
     : "";
@@ -247,7 +279,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
       frame,
       title,
       `${description}${axisNote}${axisSentence}`,
-      `${titleText}${legend}<line class="y-axis" x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${zeroLine}${drawings}${axis.markup}${axisDisclosure}`,
+      `${titleText}${legend}<line class="y-axis" x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${zeroLine}${drawings}${marks}${axis.markup}${axisDisclosure}`,
     ),
     points,
     title,
@@ -655,6 +687,12 @@ function logTicks(min: number, max: number): number[] {
   for (let power = start; power <= end; power += 1) ticks.push(10 ** power);
   if (ticks.length >= 2) return ticks;
   return [min, max];
+}
+
+function dollarLabel(value: number): string {
+  const cents = Math.round(value * 100) / 100;
+  if (Math.abs(cents) >= 1 && Math.abs(cents - Math.round(cents)) < 1e-9) return `$${Math.round(cents)}`;
+  return `$${cents.toFixed(2)}`;
 }
 
 function formatTick(value: number, scale: "linear" | "log"): string {
