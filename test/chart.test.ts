@@ -90,7 +90,7 @@ describe("seriesToSvg", () => {
       { transform: "yoy", from: "2025-09-01" },
     );
     assert.match(svg, /Example index: latest plotted value 10 \(September 2026\)/);
-    assert.match(svg, /Blank: October 2025, October 2026/);
+    assert.match(svg, /October 2025, October 2026: no published value/);
     assert.equal(svg.includes("latest plotted value 130"), false);
   });
 
@@ -107,7 +107,7 @@ describe("seriesToSvg", () => {
       { transform: "mom" },
     );
     assert.match(svg, /latest plotted value 10 \(September 2025\)/);
-    assert.match(svg, /Blank: August 2025, October 2025, November 2025/);
+    assert.match(svg, /August 2025, October 2025, November 2025: no published value/);
     assert.equal(svg.includes("latest plotted value 120"), false);
   });
 
@@ -125,7 +125,7 @@ describe("seriesToSvg", () => {
     );
     assert.match(svg, /52-week percent change/);
     assert.match(svg, /latest plotted value 10 \(2024-12-30\)/);
-    assert.match(svg, /Blank: 2024-01-01, 2025-01-06/);
+    assert.match(svg, /2024-01-01, 2025-01-06: no published value/);
   });
 
   it("plots a weekly series against a monthly series using the last published week in each month", () => {
@@ -194,7 +194,7 @@ describe("seriesToSvg", () => {
     );
     assert.match(svg, /Indexed to 100/);
     assert.match(svg, /latest plotted value 120 \(November 2025\)/);
-    assert.match(svg, /Blank: October 2025/);
+    assert.match(svg, /October 2025: no published value/);
     assert.equal(moveCount(svg), 2);
   });
 
@@ -353,7 +353,7 @@ describe("seriesToSvg", () => {
     const chart = percentSinceChart(item, cpi);
     assert.deepEqual(axisLabels(chart.svg).map((label) => label.text), ["2020", "2021", "2022", "2023", "2024", "2025", "2026"]);
     assertNoOverlap(chart.svg);
-    assert.match(chart.svg, /Blank: October 2025/);
+    assert.match(chart.svg, /October 2025: no published value/);
     assert.match(chart.svg, /var\(--cpi-line\)/);
     assert.match(chart.svg, /class="zero"/);
     const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--scarcity\)"/g)];

@@ -615,14 +615,27 @@ function describe(projected: Projected[], transform: ChartOptions["transform"], 
   if (transform === "mom") sentences.push("1-month percent change from adjacent published values. A missing month is omitted, not estimated.");
   for (const series of projected) {
     const latest = [...series.points].reverse().find((point) => point.value !== null);
-    const blanks = series.points.filter((point) => point.value === null).map((point) => formatPointDate(point.date, series.frequency));
+    const blanks = series.points.filter((point) => point.value === null);
     const latestText = latest?.value !== undefined && latest.value !== null
       ? `latest plotted value ${formatPlotted(latest.value)} (${formatPointDate(latest.date, series.frequency)})`
       : "latest plotted value none";
-    const blankText = blanks.length > 0 ? `Blank: ${blanks.join(", ")}` : "Blank: none";
-    sentences.push(`${series.label}: ${latestText}. ${blankText}.`);
+    const blankText = gapSentence(blanks, series.frequency);
+    sentences.push(blankText ? `${series.label}: ${latestText}. ${blankText}` : `${series.label}: ${latestText}.`);
   }
   return sentences.join(" ");
+}
+
+function gapSentence(blanks: { date: string; note?: string }[], frequency: string): string {
+  if (blanks.length === 0) return "";
+  const noted = blanks.filter((point) => point.note?.trim());
+  if (noted.length > 0) {
+    return noted
+      .slice(0, 8)
+      .map((point) => `${formatPointDate(point.date, frequency)}: ${point.note?.trim()}`)
+      .join(". ") + ".";
+  }
+  const labels = blanks.slice(0, 8).map((point) => formatPointDate(point.date, frequency));
+  return `${labels.join(", ")}: no published value.`;
 }
 
 function formatPointDate(date: string, frequency: string): string {
@@ -702,9 +715,10 @@ function formatTick(value: number, scale: "linear" | "log"): string {
     if (abs >= 1) return String(Math.round(value * 10) / 10);
     return value.toPrecision(2).replace(/\.?0+$/, "");
   }
-  if (Math.abs(value) >= 100) return value.toFixed(0);
+  const rounded = Math.round(value);
+  if (Math.abs(value - rounded) < 0.05) return String(rounded);
   const text = value.toFixed(1);
-  return text === "-0.0" ? "0.0" : text;
+  return text === "-0.0" ? "0" : text.replace(/\.0$/, "");
 }
 
 function formatPlotted(value: number): string {
