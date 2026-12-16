@@ -49,6 +49,7 @@
     let best = -1;
     let bestDist = Infinity;
     for (let index = 0; index < data.points.length; index += 1) {
+      if (data.points[index].reference) continue;
       const dist = Math.abs(data.points[index].x - x);
       if (dist < bestDist) {
         best = index;
@@ -294,10 +295,10 @@
   function downloadCsv(chart) {
     const data = read(chart);
     if (!data) return;
-    const lines = ["date,series,series_id,value,units,source,updated"];
+    const lines = ["date,series,series_id,value,units,source,updated,note"];
     for (const point of data.points) {
       const series = data.series[point.s] || {};
-      lines.push([point.date, series.name, series.id, point.value, series.units, series.source, series.updated].map(csvCell).join(","));
+      lines.push([point.date, series.name, series.id, point.value, series.units, series.source, series.updated, point.note].map(csvCell).join(","));
     }
     const blob = new Blob([`${lines.join("\n")}\n`], { type: "text/csv" });
     const url = URL.createObjectURL(blob);

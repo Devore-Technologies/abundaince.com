@@ -66,10 +66,13 @@ Dark paper `#121715`:
 
 Line 1 against line 2 is 3.19. Body text uses ink. A line color under 4.5:1 is for the stroke, not for a sentence.
 
+Charts that add the Fed reference use a separate trio, `--plot-1`, `--plot-2`, and `--ref`. Each pair clears 3:1. On light paper the reference stroke is `#B4AEA8` (1.93 against the paper). On dark paper the comparison stroke is `#42403E` (1.76 against the paper). Those two strokes stay named in the legend and use their own dash. They are not used for a sentence.
+
 ## Charts
 
 - Draw the SVG at 360 or 720 pixels and set CSS `width: auto; max-width: 100%`. Text is 12px in the SVG, so it stays 12px on screen.
-- Titles live in HTML. Name each line at its end instead of a color legend.
+- Titles live in HTML. Every chart has a visible legend under the line, even when it also has direct labels. Each entry is a swatch in that series' stroke and dash, plus a plain name, at 12px or larger. A name is never color alone.
+- A percent change applies to a price or an index, never to a rate. The Fed 2% line is a reference path from the FOMC longer-run goal, compounded from the chart's base month. It is not a data series and not a forecast. On a percent chart it is `(1.02 ^ years) - 1`. On an indexed chart it is `100 * 1.02 ^ years`. Its long dash is its own style. The citation names the FOMC Statement on Longer-Run Goals.
 - One shared note sits above a grid of small charts. Each card has a one-line source.
 - Small charts in one grid share a y scale. If one series is more than three times the next, say so, and do not clip the line.
 - A log axis labels its ends with the real first and last values.
