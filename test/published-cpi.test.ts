@@ -22,6 +22,12 @@ async function loadSeries(): Promise<Series[]> {
   return series;
 }
 
+function fillWidth(html: string, kind: string): number {
+  const row = html.match(new RegExp(`class="bench-${kind}"[\\s\\S]*?class="bench-fill"[^>]*width="([\\d.]+)"`));
+  assert.ok(row, kind);
+  return Number(row[1]);
+}
+
 function valueOn(series: Series, date: string): number | null | undefined {
   return series.observations.find((observation) => observation.date === date)?.value;
 }
@@ -142,10 +148,21 @@ describe("published series", () => {
     assert.equal(formatMagnitude(heroSpan.actual), "20.9%");
     assert.equal(formatMagnitude(heroSpan.longPercent), "17.1%");
     assert.equal(formatMagnitude(heroSpan.fedPercent), "10.4%");
+    const heroAnnual = ((hero.cpiEnd / hero.cpiStart) ** (1 / heroSpan.years) - 1) * 100;
+    assert.ok(Math.abs(heroSpan.actualAnnual - heroAnnual) < 1e-9);
+    assert.equal(formatMagnitude(heroSpan.actualAnnual), "3.9%");
+    assert.notEqual(formatMagnitude(heroSpan.actual / heroSpan.years), formatMagnitude(heroSpan.actualAnnual));
     assert.equal(heroSpan.nowDollars.toFixed(2), "120.90");
     assert.equal(heroSpan.fedDollars.toFixed(2), "110.41");
     const up = heroHtml.slice(heroHtml.indexOf('class="hero-stat up"'), heroHtml.indexOf("cost-panel"));
+    assert.match(up, /\+20\.9% <span class="per-year">\(3\.9% a year\)<\/span>/);
+    assert.match(up, /Actual<\/span><span class="bench-num">\+20\.9% \(3\.9%\/yr\)<\/span>/);
     assert.match(up, /All consumer prices \(CPI\), Nov 2021 to Nov 2026/);
+    assert.equal(fillWidth(up, "actual"), 100);
+    assert.ok(Math.abs(fillWidth(up, "long") - (heroSpan.longPercent / heroSpan.actual) * 100) < 0.15);
+    assert.ok(Math.abs(fillWidth(up, "fed") - (heroSpan.fedPercent / heroSpan.actual) * 100) < 0.15);
+    assert.ok(fillWidth(up, "fed") < fillWidth(up, "long"));
+    assert.equal(up.includes('style="width'), false);
     assert.match(up, /At 3\.2%\/yr/);
     assert.match(up, /\+17\.1%/);
     assert.match(up, /At 2%\/yr \(Fed target\)/);
@@ -241,7 +258,16 @@ describe("published series", () => {
     assert.ok(cpiChange);
     assert.match(home.html, new RegExp(formatMagnitude(cpiChange.percent).replace(".", "\\.")));
     const inflationSpan = benchmarkWindow(cpiChange.startDate, cpiChange.endDate, cpiChange.start, cpiChange.end, run.usedRate);
+    const inflationAnnual = ((cpiChange.end / cpiChange.start) ** (1 / inflationSpan.years) - 1) * 100;
+    assert.ok(Math.abs(inflationSpan.actualAnnual - inflationAnnual) < 1e-9);
+    assert.equal(formatMagnitude(inflationSpan.actualAnnual), "3.9%");
     const inflation = answers.slice(answers.indexOf(">Inflation<"));
+    assert.match(inflation, /\+30\.3% <span class="per-year">\(3\.9% a year\)<\/span>/);
+    assert.match(inflation, /Actual<\/span><span class="bench-num">\+30\.3% \(3\.9%\/yr\)<\/span>/);
+    assert.equal(fillWidth(inflation, "actual"), 100);
+    assert.ok(Math.abs(fillWidth(inflation, "long") - (inflationSpan.longPercent / inflationSpan.actual) * 100) < 0.15);
+    assert.ok(fillWidth(inflation, "fed") < fillWidth(inflation, "long"));
+    assert.equal(inflation.includes('style="width'), false);
     assert.match(inflation, /All consumer prices \(CPI\), Jan 2020 to Nov 2026/);
     assert.match(inflation, /At 3\.2%\/yr/);
     assert.match(inflation, new RegExp(`\\+${formatMagnitude(inflationSpan.longPercent).replace(".", "\\.")}`));
