@@ -226,6 +226,7 @@ a:hover {
   margin: 0.75rem -1rem 0;
   padding: 0.45rem 1rem;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   border-bottom: 1px solid var(--line);
 }
@@ -233,8 +234,10 @@ a:hover {
 .section-nav a {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
   min-height: 44px;
+  min-width: 44px;
   padding: 0 0.8rem;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -514,6 +517,20 @@ figure.chart svg {
   body {
     padding-left: 12px;
     padding-right: 12px;
+  }
+
+  .section-nav {
+    margin-left: -12px;
+    margin-right: -12px;
+    padding-left: 12px;
+    padding-right: 28px;
+    scroll-padding-inline: 28px;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 32px), transparent);
+  }
+
+  .section-nav a {
+    scroll-snap-align: start;
   }
 }
 

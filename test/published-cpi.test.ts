@@ -107,6 +107,14 @@ describe("published series", () => {
     assert.match(home.html, /<meta property="og:image" content="\/og.png">/);
     assert.match(home.html, /id="cheaper"/);
     assert.match(home.html, /id="pricier"/);
+    for (const href of ["#hero", "#cheaper", "#pricier", "#housing", "#cpi", "#measure"]) {
+      assert.match(home.html, new RegExp(`<a href="${href}">`));
+    }
+    const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
+    assert.match(css, /min-height:\s*44px/);
+    assert.match(css, /min-width:\s*44px/);
+    assert.match(css, /overflow-x:\s*auto/);
+    assert.match(css, /mask-image:\s*linear-gradient/);
     assert.match(home.html, /<meta name="twitter:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta name="twitter:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /These prices are higher than in January 2020\./);
