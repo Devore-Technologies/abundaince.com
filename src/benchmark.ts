@@ -31,6 +31,8 @@ export interface LongRunInflation {
 export interface BenchmarkWindow {
   years: number;
   actual: number;
+  /** Compound annual rate of the actual change, in percentage points. */
+  actualAnnual: number;
   fedPercent: number;
   longPercent: number;
   nowDollars: number;
@@ -91,9 +93,11 @@ export function benchmarkWindow(startDate: string, endDate: string, start: numbe
   const years = (monthIndex(endDate) - monthIndex(startDate)) / 12;
   const fedGrowth = (1 + FED_ANNUAL_RATE) ** years;
   const longGrowth = (1 + annualRate) ** years;
+  const actualAnnual = years > 0 && start > 0 ? ((end / start) ** (1 / years) - 1) * 100 : 0;
   return {
     years,
     actual: (end / start - 1) * 100,
+    actualAnnual,
     fedPercent: (fedGrowth - 1) * 100,
     longPercent: (longGrowth - 1) * 100,
     nowDollars: (100 * end) / start,

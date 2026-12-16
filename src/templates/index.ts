@@ -138,6 +138,7 @@ function renderAnswers(byId: Map<string, Series>): string {
     answerCard("Inflation", {
       name: "Headline CPI since January 2020",
       percent: inflation.percent,
+      annual: benchmarkWindow(inflation.startDate, inflation.endDate, inflation.start, inflation.end, longRunInflation(cpi)?.usedRate ?? 0).actualAnnual,
       caption: `All consumer prices (CPI), ${shortWhen(inflation.startDate)} to ${shortWhen(inflation.endDate)}.`,
       series: cpi,
       comparison: benchmarkMarkup(inflation.startDate, inflation.endDate, inflation.start, inflation.end, longRunInflation(cpi)),
@@ -147,11 +148,12 @@ function renderAnswers(byId: Map<string, Series>): string {
   return `<section class="answers" aria-label="Biggest drop, biggest rise, and inflation">${cards.join("")}</section>`;
 }
 
-function answerCard(label: string, item: { name: string; percent: number; caption: string; series: Series; comparison?: string; extra?: string }): string {
+function answerCard(label: string, item: { name: string; percent: number; annual?: number; caption: string; series: Series; comparison?: string; extra?: string }): string {
   const tone = item.percent < 0 ? "down" : "up";
   const arrow = item.percent < 0 ? "↓" : "↑";
   const sign = item.percent < 0 ? "−" : "+";
-  return `<article class="answer ${tone}"><p class="dir">${escapeHtml(label)}</p><p class="answer-name">${escapeHtml(item.name)}</p><p class="answer-number"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(item.percent)}</p><p class="caption">${escapeHtml(item.caption)}</p>${item.comparison ?? ""}${sourceCite(item.series, item.extra ?? "")}</article>`;
+  const annual = item.annual === undefined ? "" : ` <span class="per-year">(${formatMagnitude(item.annual)} a year)</span>`;
+  return `<article class="answer ${tone}"><p class="dir">${escapeHtml(label)}</p><p class="answer-name">${escapeHtml(item.name)}</p><p class="answer-number"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(item.percent)}${annual}</p><p class="caption">${escapeHtml(item.caption)}</p>${item.comparison ?? ""}${sourceCite(item.series, item.extra ?? "")}</article>`;
 }
 
 function isInterestRate(series: Series): boolean {
@@ -182,8 +184,10 @@ function renderHero(byId: Map<string, Series>): string {
 
 function upCard(hero: HeroComparison, cpi: Series, rose: string): string {
   const run = longRunInflation(cpi);
+  const span = benchmarkWindow(hero.cpiStartDate, hero.cpiEndDate, hero.cpiStart, hero.cpiEnd, run?.usedRate ?? 0);
   const caption = `All consumer prices (CPI), ${shortWhen(hero.cpiStartDate)} to ${shortWhen(hero.cpiEndDate)}.`;
-  return `<article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}</p><p class="caption">${escapeHtml(caption)}</p>${benchmarkMarkup(hero.cpiStartDate, hero.cpiEndDate, hero.cpiStart, hero.cpiEnd, run)}${sourceCite(cpi, indexTip(hero.cpiStart, hero.cpiEnd, hero.cpiStartDate, hero.cpiEndDate, cpi))}</article>`;
+  const annual = ` <span class="per-year">(${formatMagnitude(span.actualAnnual)} a year)</span>`;
+  return `<article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}${annual}</p><p class="caption">${escapeHtml(caption)}</p>${benchmarkMarkup(hero.cpiStartDate, hero.cpiEndDate, hero.cpiStart, hero.cpiEnd, run)}${sourceCite(cpi, indexTip(hero.cpiStart, hero.cpiEnd, hero.cpiStartDate, hero.cpiEndDate, cpi))}</article>`;
 }
 
 function indexTip(start: number, end: number, startDate: string, endDate: string, cpi: Series): string {
@@ -204,11 +208,13 @@ function benchmarkMarkup(startDate: string, endDate: string, start: number, end:
     { name: atRate(run.label), value: span.longPercent, kind: "long" },
     { name: "At 2%/yr (Fed target)", value: span.fedPercent, kind: "fed" },
   ];
-  const max = Math.max(...rows.map((row) => row.value), 0.0001);
+  const baseline = span.actual > 0 ? span.actual : 0.0001;
   const items = rows.map((row) => {
-    const width = Math.max(0, row.value) / max * 100;
+    const width = Math.max(0, row.value) / baseline * 100;
     const sign = row.value < 0 ? "−" : "+";
-    return `<li class="bench-${row.kind}"><span class="bench-name">${escapeHtml(row.name)}</span><span class="bench-num">${sign}${formatMagnitude(row.value)}</span><span class="bench-track" aria-hidden="true"><span class="bench-fill" style="width:${width.toFixed(1)}%"></span></span></li>`;
+    const annual = row.kind === "actual" ? ` (${formatMagnitude(span.actualAnnual)}/yr)` : "";
+    const bar = `<span class="bench-track" aria-hidden="true"><svg viewBox="0 0 100 1" preserveAspectRatio="none" focusable="false"><rect class="bench-fill" x="0" y="0" width="${width.toFixed(1)}" height="1"></rect></svg></span>`;
+    return `<li class="bench-${row.kind}"><span class="bench-name">${escapeHtml(row.name)}</span><span class="bench-num">${sign}${formatMagnitude(row.value)}${annual}</span>${bar}</li>`;
   }).join("");
   const money = `$100 of stuff in ${shortWhen(startDate)} costs $${span.nowDollars.toFixed(2)} now. At the Fed's 2% target it would be $${span.fedDollars.toFixed(2)}.`;
   return `<ul class="bench">${items}</ul><p class="bench-line">${escapeHtml(money)}</p><p class="bench-note">${escapeHtml(run.label)} is ${escapeHtml(run.about)}.</p>`;

@@ -381,29 +381,42 @@ h3 {
 .bench-num {
   font-variant-numeric: tabular-nums;
   font-weight: 750;
+  white-space: nowrap;
 }
 
 .bench-track {
   grid-column: 1 / -1;
+  display: block;
+  width: 100%;
   height: 0.42rem;
   background: var(--line);
   border-radius: 999px;
   overflow: hidden;
 }
 
-.bench-fill {
+.bench-track svg {
   display: block;
+  width: 100%;
   height: 100%;
-  border-radius: 999px;
-  background: var(--scarcity);
+}
+
+.bench-fill {
+  fill: var(--scarcity);
 }
 
 .bench-long .bench-fill {
-  background: var(--ink);
+  fill: var(--ink);
 }
 
 .bench-fed .bench-fill {
-  background: var(--muted);
+  fill: var(--muted);
+}
+
+.per-year {
+  font-size: 0.38em;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
 }
 
 .bench-line {
@@ -651,6 +664,13 @@ figure.chart svg {
   body {
     padding-left: 12px;
     padding-right: 12px;
+  }
+
+  .hero-stat.up .hero-number {
+    font-size: 1.85rem;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    white-space: nowrap;
   }
 
   .section-nav {
