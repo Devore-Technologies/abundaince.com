@@ -101,7 +101,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   },
   {
     id: "realflation",
-    title: "Getting pricier",
+    title: "Household prices",
     lede: "What a household pays now, compared with January 2020.",
     seriesIds: [
       "groceries",

@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { barsToChart, percentSinceChart, publishedBase, seriesToChart, type ChartOptions, type ChartResult } from "../chart/index.ts";
+import { barsToChart, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartOptions, type ChartResult } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
 import { SECTION_PAGES } from "./sections.ts";
@@ -165,7 +165,7 @@ function renderSection(id: string, byId: Map<string, Series>, reference: Series 
   if (!section) return "";
   if (id === "ai-deflation") return renderAi(section.lede, byId, reference);
   if (id === "cpi") return renderCpi(section.lede, byId, reference);
-  if (id === "realflation") return `<section class="section section-realflation"><h1>Getting pricier</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
+  if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   if (id === "housing") return `<section class="section section-housing" id="housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Since January 2020", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   return "";
 }
@@ -301,32 +301,75 @@ function renderSinceGrid(byId: Map<string, Series>): string {
   const catalog = SECTION_PAGES.find((section) => section.id === "realflation");
   const cpi = byId.get("cpi-u-headline");
   if (!catalog || !cpi || cpi.status !== "available") return "";
-  const changes = catalog.seriesIds
+  const listed = catalog.seriesIds
     .map((id) => byId.get(id))
-    .filter((series): series is Series => series !== undefined && series.status === "available")
+    .filter((series): series is Series => series !== undefined && series.status === "available");
+  const changes = listed
     .map((series) => changeSince(series))
-    .filter((change): change is SinceBase => change !== null)
-    .sort((left, right) => right.percent - left.percent);
+    .filter((change): change is SinceBase => change !== null);
   if (changes.length === 0) return "";
-  const cards = changes.map((change) => {
-    const series = byId.get(change.id);
-    if (!series) return "";
-    const chart = percentSinceChart(series, cpi);
-    const sign = change.percent < 0 ? "−" : "+";
-    const tone = change.percent < 0 ? "down" : "up";
-    const weekly = series.frequency === "weekly" || series.frequency === "daily" || series.frequency === "irregular";
-    const caption = weekly
-      ? "Weekly prices, not a monthly average. Percent change versus January 2020. The faint line is headline CPI."
-      : "Percent change versus January 2020. The faint line is headline CPI. A month with no published value is a gap.";
-    const name = barName(series, series.title);
-    const arrow = change.percent < 0 ? "↓" : "↑";
-    return `<article class="spark"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(name)}</a></h3><p class="spark-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(change.percent)}</p>${sparkFigure(chart, series, caption, name)}</article>`;
+  const ranges = listed.flatMap((series) => {
+    const range = percentRange(series, cpi);
+    return range ? [range] : [];
   });
-  const gap = gapNotes(changes.map((change) => byId.get(change.id)).filter((series): series is Series => series !== undefined));
-  return `<section class="split sparks" id="pricier"><h2>Getting pricier</h2><p class="lede">These prices are higher than in January 2020.</p>${gap}<p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${cards.join("")}</div></section>`;
+  let low = 0;
+  let high = 0;
+  const peaks: { name: string; abs: number; extreme: number }[] = [];
+  for (const change of changes) {
+    const series = byId.get(change.id);
+    const range = series ? percentRange(series, cpi) : null;
+    if (!range) continue;
+    low = Math.min(low, range.min);
+    high = Math.max(high, range.max);
+    const extreme = Math.abs(range.min) > Math.abs(range.max) ? range.min : range.max;
+    peaks.push({ name: barName(series!, series!.title), abs: Math.abs(extreme), extreme });
+  }
+  for (const range of ranges) {
+    low = Math.min(low, range.min);
+    high = Math.max(high, range.max);
+  }
+  const span = high - low;
+  const pad = span > 0 ? span * 0.08 : 1;
+  const yDomain = { min: low - pad, max: high + pad };
+  const lower = changes.filter((change) => change.percent < 0).sort((left, right) => left.percent - right.percent);
+  const higher = changes.filter((change) => change.percent >= 0).sort((left, right) => right.percent - left.percent);
+  const weekly = listed.some((series) => series.frequency === "weekly" || series.frequency === "daily");
+  const shared = `<p class="shared-note">Percent change versus January 2020. The faint line is headline CPI. A month with no published value is a gap.${weekly ? " Weekly prices, not a monthly average, for gasoline." : ""}</p>`;
+  const gap = gapNotes(listed);
+  const lowerBlock = lower.length === 0
+    ? ""
+    : `<section class="split sparks" id="lower"><h2>Lower than in January 2020</h2><div class="spark-grid">${lower.map((change) => sparkCard(change, byId, cpi, yDomain)).join("")}</div></section>`;
+  const higherBlock = `<section class="split sparks" id="pricier"><h2>Getting pricier</h2><p class="lede">These prices are higher than in January 2020.</p><p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${higher.map((change) => sparkCard(change, byId, cpi, yDomain)).join("")}</div></section>`;
+  return `${shared}${outlierNote(peaks)}${gap}${lowerBlock}${higherBlock}`;
 }
 
-function sparkFigure(result: ChartResult, series: Series, caption: string, name: string): string {
+function sparkCard(
+  change: SinceBase,
+  byId: Map<string, Series>,
+  cpi: Series,
+  yDomain: { min: number; max: number },
+): string {
+  const series = byId.get(change.id);
+  if (!series) return "";
+  const chart = percentSinceChart(series, cpi, "2020-01-01", yDomain);
+  const sign = change.percent < 0 ? "−" : "+";
+  const tone = change.percent < 0 ? "down" : "up";
+  const name = barName(series, series.title);
+  const arrow = change.percent < 0 ? "↓" : "↑";
+  return `<article class="spark"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(name)}</a></h3><p class="spark-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(change.percent)}</p>${sparkFigure(chart, series, name)}</article>`;
+}
+
+function outlierNote(peaks: { name: string; abs: number; extreme: number }[]): string {
+  if (peaks.length < 2) return "";
+  const sorted = [...peaks].sort((left, right) => right.abs - left.abs);
+  const top = sorted[0];
+  const next = sorted[1];
+  if (!top || !next || top.abs <= next.abs * 3) return "";
+  const sign = top.extreme < 0 ? "−" : "+";
+  return `<p class="outlier">${escapeHtml(top.name)} reached ${sign}${formatMagnitude(top.extreme)} versus January 2020. That is much larger than the other prices. The charts share one scale, and this value is on it.</p>`;
+}
+
+function sparkFigure(result: ChartResult, series: Series, name: string): string {
   const payload = {
     series: [
       {
@@ -360,7 +403,16 @@ function sparkFigure(result: ChartResult, series: Series, caption: string, name:
       };
     }),
   };
-  return `<figure class="chart spark" data-snap="x" tabindex="0" aria-label="${escapeHtml(`${name}. ${caption}`)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${sourceLine(series)}</figcaption></figure>`;
+  return `<figure class="chart spark" data-snap="x" tabindex="0" aria-label="${escapeHtml(`${name}. Percent change versus January 2020.`)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption>${sourceCite(series)}</figcaption></figure>`;
+}
+
+function sourceCite(series: Series): string {
+  const org = series.source_url
+    ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
+    : escapeHtml(series.source_org);
+  const tipId = `cite-${series.id}`;
+  const frequency = series.frequency ? ` Frequency: ${escapeHtml(series.frequency)}.` : "";
+  return `<div class="source-row"><p class="source">${org}. ${escapeHtml(series.series_id)}. Updated <span class="nowrap">${escapeHtml(series.last_updated)}</span>.</p><button type="button" class="cite" aria-describedby="${tipId}" aria-label="Citation for ${escapeHtml(series.title)}">i</button><p class="cite-tip" id="${tipId}" role="tooltip">Units: ${escapeHtml(series.units)}.${frequency} <a href="/methodology/">How we measure</a>.</p></div>`;
 }
 
 function whenLabel(date: string, frequency: string): string {
