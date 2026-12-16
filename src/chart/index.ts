@@ -36,6 +36,13 @@ export interface ChartOptions {
   markZero?: boolean;
   /** Appended to vertical tick labels. "%" uses whole-number ticks. */
   tickSuffix?: string;
+  /** Pixel layout. Text is 12px and the SVG is drawn at this width, not scaled. */
+  size?: 360 | 720;
+}
+
+export interface ChartLegendItem {
+  label: string;
+  color: string;
 }
 
 export interface ChartPoint {
@@ -54,6 +61,8 @@ export interface ChartPoint {
 export interface ChartResult {
   svg: string;
   points: ChartPoint[];
+  title: string;
+  legend: ChartLegendItem[];
 }
 
 export interface BarSpec {
@@ -122,17 +131,21 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const transform = options.transform ?? "level";
   const scale = options.scale ?? "linear";
   const compact = options.compact === true;
+  const sized = options.size === 360 || options.size === 720;
   const projected = project(seriesList, options);
-  const legendRows = compact ? 0 : Math.max(1, Math.ceil(projected.length / 2));
-  const frame = layout(compact, legendRows);
+  const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
+  const frame = layout(compact, legendRows, options.size);
+  const labelSize = sized || compact ? 12 : 18;
   const title = options.title ?? seriesList[0]?.title ?? "Series";
   const description = `${describe(projected, transform, scale, options.overlay === true, options.keepFrequency === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
   const values = projected.flatMap((series) => series.points.flatMap((point) => (point.value === null || (scale === "log" && point.value <= 0) ? [] : [point.value])));
   if (options.markZero && scale === "linear") values.push(0);
   if (values.length === 0) {
     return {
-      svg: svgShell(frame, title, description, `<text x="16" y="48" fill="${MUTED}" font-size="16" font-family="${FONT}">No published values</text>`),
+      svg: svgShell(frame, title, description, `<text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published values</text>`),
       points: [],
+      title,
+      legend: [],
     };
   }
 
@@ -156,7 +169,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     .map((tick) => {
       const yPosition = yOf(tick);
       const label = options.tickSuffix === "%" ? `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%` : formatTick(tick, scale);
-      return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text x="${frame.left - 8}" y="${(yPosition + 5).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${compact ? 14 : 18}" font-family="${FONT}">${escapeXml(label)}</text>`;
+      return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${frame.left - 8}" y="${(yPosition + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">${escapeXml(label)}</text>`;
     })
     .join("");
 
@@ -202,26 +215,28 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     })
     .join("");
 
-  const noteY = (frame.height - (compact ? 8 : 10)).toFixed(1);
+  const noteY = (frame.height - 8).toFixed(1);
   const axisDisclosure = scale === "linear" && y.min > 0
-    ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Vertical axis does not start at zero.</text>`
+    ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">Vertical axis does not start at zero.</text>`
     : scale === "log"
-      ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${compact ? 13 : 15}" font-family="${FONT}">Log scale.</text>`
+      ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">Log scale.</text>`
       : "";
   const sortedDates = [...dates].sort();
-  const axis = xAxisMarkup(sortedDates[0] ?? "", sortedDates.at(-1) ?? "", xOf, frame, compact);
-  const legend = compact
+  const axis = xAxisMarkup(sortedDates[0] ?? "", sortedDates.at(-1) ?? "", xOf, frame, labelSize);
+  const legendItems = projected.map((series, index) => ({
+    label: series.label,
+    color: seriesColor(series, index, itemEnd, options, transform, scale, faintFrom),
+  }));
+  const legend = sized || compact
     ? ""
-    : projected
-        .map((series, index) => {
+    : legendItems
+        .map((item, index) => {
           const x = frame.left + (index % 2) * 210;
           const y = 46 + Math.floor(index / 2) * 24;
-          const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom);
-          return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${color}" stroke-width="5"/><text x="${x + 28}" y="${y + 6}" fill="${INK}" font-size="16" font-family="${FONT}">${escapeXml(shortLabel(series.label, 16))}</text>`;
+          return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${item.color}" stroke-width="5"/><text x="${x + 28}" y="${y + 6}" fill="${INK}" font-size="16" font-family="${FONT}">${escapeXml(shortLabel(item.label, 16))}</text>`;
         })
         .join("");
-  const titleY = compact ? 0 : 24;
-  const titleText = compact ? "" : `<text x="${frame.left}" y="${titleY}" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
+  const titleText = sized || compact ? "" : `<text x="${frame.left}" y="24" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
   const axisSentence = axis.summary ? ` Horizontal axis: ${axis.summary}.` : "";
   const zeroLine = options.markZero && scale === "linear" && y.min < 0 && y.max > 0
@@ -235,6 +250,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
       `${titleText}${legend}<line class="y-axis" x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${zeroLine}${drawings}${axis.markup}${axisDisclosure}`,
     ),
     points,
+    title,
+    legend: legendItems,
   };
 }
 
@@ -242,7 +259,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
 export function percentSinceChart(item: Series, cpi: Series, from = "2020-01-01"): ChartResult {
   const itemBase = publishedBase(item, from);
   const cpiBase = publishedBase(cpi, from);
-  if (!itemBase || !cpiBase) return { svg: "", points: [] };
+  if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
   const itemPct = percentSeries(item, itemBase);
   const cpiPct = percentSeries({ ...cpi, title: "Headline CPI-U" }, cpiBase);
   const chart = seriesToChart([itemPct, cpiPct], {
@@ -258,6 +275,8 @@ export function percentSinceChart(item: Series, cpi: Series, from = "2020-01-01"
   const rawByDate = new Map(item.observations.map((observation) => [observation.date, observation.value]));
   return {
     svg: chart.svg,
+    title: chart.title,
+    legend: chart.legend,
     points: chart.points
       .filter((point) => point.seriesIndex === 0)
       .map((point) => ({
@@ -291,8 +310,10 @@ export function barsToChart(bars: readonly BarSpec[], options: { title?: string;
   const height = top + Math.max(drawn.length, 1) * row + 8;
   if (drawn.length === 0) {
     return {
-      svg: svgShell({ width, height: 120 }, title, "No published values", `<text x="16" y="48" fill="${MUTED}" font-size="16" font-family="${FONT}">No published values</text>`),
+      svg: svgShell({ width, height: 120 }, title, "No published values", `<text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published values</text>`),
       points: [],
+      title,
+      legend: [],
     };
   }
   const max = Math.max(...drawn.map((bar) => Math.abs(bar.value)), 1);
@@ -329,6 +350,8 @@ export function barsToChart(bars: readonly BarSpec[], options: { title?: string;
       `${titleText}${rows}`,
     ),
     points,
+    title: title || "Percent change",
+    legend: [],
   };
 }
 
@@ -346,7 +369,17 @@ export function publishedBase(series: Series, from: string): { date: string; val
   return { date: exact.date, value: exact.value };
 }
 
-function layout(compact: boolean, legendRows = 1): { width: number; height: number; left: number; right: number; top: number; bottom: number } {
+function layout(compact: boolean, legendRows = 1, size?: 360 | 720): { width: number; height: number; left: number; right: number; top: number; bottom: number } {
+  if (size === 360 || size === 720) {
+    return {
+      width: size,
+      height: size === 720 ? 340 : 248,
+      left: size === 720 ? 56 : 48,
+      right: 12,
+      top: 12,
+      bottom: 46,
+    };
+  }
   if (compact) return { width: 360, height: 236, left: 54, right: 12, top: 16, bottom: 58 };
   const top = 42 + legendRows * 26;
   return { width: 480, height: top + 328, left: 64, right: 16, top, bottom: 70 };
@@ -671,10 +704,9 @@ function xAxisMarkup(
   maxDate: string,
   xOf: (date: string) => number,
   frame: { width: number; height: number; left: number; right: number; bottom: number },
-  compact: boolean,
+  fontSize: number,
 ): { markup: string; summary: string } {
   if (!minDate || !maxDate) return { markup: "", summary: "" };
-  const fontSize = compact ? 14 : 18;
   const placed = chooseXLabels(minDate, maxDate, xOf, frame.width, fontSize);
   const axisY = frame.height - frame.bottom;
   const labelY = axisY + fontSize + 4;
@@ -806,7 +838,7 @@ function svgShell(
   description: string,
   body: string,
 ): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${escapeXml(`${title}. ${description}`)}"><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>${body}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${escapeXml(`${title}. ${description}`)}"><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>${body}</svg>`;
 }
 
 function escapeXml(value: string): string {
