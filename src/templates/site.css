@@ -14,6 +14,7 @@
   --plot-1: #010101;
   --plot-2: #5e5a56;
   --ref: #b4aea8;
+  --bench: #c8a898;
   --slate: #3d5a73;
   --focus: #0b6b58;
   --stale-bg: #f3d2c4;
@@ -38,6 +39,7 @@
     --plot-1: #908c88;
     --plot-2: #42403e;
     --ref: #fffcf7;
+    --bench: #fff6ee;
     --slate: #9eb4c9;
     --focus: #7debc8;
     --stale-bg: #5a2e1c;
@@ -351,6 +353,71 @@ h3 {
 .key {
   color: var(--muted);
   margin: 0.15rem 0 0.8rem;
+}
+
+.bench {
+  list-style: none;
+  margin: 0.35rem 0 0.15rem;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.bench li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.65rem;
+  row-gap: 0.18rem;
+  align-items: baseline;
+}
+
+.bench-name,
+.bench-num {
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.25;
+}
+
+.bench-num {
+  font-variant-numeric: tabular-nums;
+  font-weight: 750;
+}
+
+.bench-track {
+  grid-column: 1 / -1;
+  height: 0.42rem;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bench-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--scarcity);
+}
+
+.bench-long .bench-fill {
+  background: var(--ink);
+}
+
+.bench-fed .bench-fill {
+  background: var(--muted);
+}
+
+.bench-line {
+  color: var(--ink);
+  font-size: 1rem;
+  line-height: 1.35;
+  margin: 0.65rem 0 0.15rem;
+}
+
+.bench-note {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.35;
+  margin: 0.1rem 0 0.45rem;
 }
 
 .home-section,

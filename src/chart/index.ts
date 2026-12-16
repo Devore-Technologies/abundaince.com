@@ -3,6 +3,8 @@
  * Does not read files, call the network, or know about pages.
  */
 
+import type { LongRunInflation } from "../benchmark.ts";
+import { longRunInflation } from "../benchmark.ts";
 import type { Series } from "../schema/index.ts";
 import { addMonths, formatMonth, monthIndex } from "../schema/index.ts";
 
@@ -46,8 +48,10 @@ export interface ChartOptions {
   labelEnds?: boolean;
   /** Prefix for vertical tick labels, such as "$". */
   tickPrefix?: string;
-  /** Compound a 2% a year reference path from the chart's base month. Not a data series. */
-  fedTarget?: "percent" | "index";
+  /** Compound reference paths from the chart's base month. Not data series. */
+  fedTarget?: "percent" | "index" | "level";
+  /** Long-run CPI average, already computed. Drawn beside the Fed path. Not a target. */
+  longRun?: { rate: number; label: string; note: string };
   /** Name for the dotted zero line in the legend. */
   zeroLabel?: string;
 }
@@ -71,7 +75,9 @@ export interface ChartPoint {
   raw?: number;
   /** Headline CPI percent for this point's month. Null when that month has no published value. */
   cpiPercent?: number | null;
-  /** True for the Fed 2% reference path. It is not a published observation. */
+  /** Series id, including reference paths. */
+  seriesId?: string;
+  /** True for a reference path. It is not a published observation. */
   reference?: boolean;
 }
 
@@ -106,10 +112,13 @@ const LINE_2 = "var(--line-2)";
 const PLOT_1 = "var(--plot-1)";
 const PLOT_2 = "var(--plot-2)";
 const REF = "var(--ref)";
+const BENCH = "var(--bench)";
 export const FED_TARGET_ID = "fed-2-target";
+export const LONG_RUN_ID = "cpi-long-run";
 export const FED_URL = "https://www.federalreserve.gov/monetarypolicy/files/FOMC_LongerRunGoals.pdf";
 export const FED_NOTE = "Reference path, not data. Compounds 2% a year from the base month. Not a forecast and not a published price.";
 const FED_DASH = "14 6";
+const LONG_DASH = "10 3 2 3";
 
 function isFaint(id: string, index: number, options: ChartOptions, faintFrom: number): boolean {
   return index >= faintFrom || (options.faintIds ?? []).includes(id);
@@ -126,6 +135,7 @@ function seriesColor(
   multi: boolean,
 ): string {
   if (series.id === FED_TARGET_ID) return REF;
+  if (series.id === LONG_RUN_ID) return BENCH;
   if (options.fedTarget) return index === 0 ? PLOT_1 : PLOT_2;
   if (multi) return index === 0 ? LINE_1 : LINE_2;
   if (isFaint(series.id, index, options, faintFrom)) return series.id.startsWith("cpi-u") ? CPI_LINE : SLATE;
@@ -152,7 +162,7 @@ function lineColor(
   return index === 0 ? INK : SLATE;
 }
 
-export function fedCitation(mode: "percent" | "index"): Series {
+export function fedCitation(mode: "percent" | "index" | "level"): Series {
   return {
     schema_version: 1,
     id: FED_TARGET_ID,
@@ -165,10 +175,38 @@ export function fedCitation(mode: "percent" | "index"): Series {
     series_id: "FOMC longer-run goal",
     units: mode === "percent"
       ? "Change from the base month, compounding 2% a year"
-      : "Index, 100 at the base month, compounding 2% a year",
+      : mode === "index"
+        ? "Index, 100 at the base month, compounding 2% a year"
+        : "Index points, compounding 2% a year from headline CPI in the base month",
     frequency: "monthly",
     last_updated: "2026-01-27",
     method_notes: FED_NOTE,
+    estimate: false,
+    ai_attribution: false,
+    gap_treatment: "none",
+    observations: [],
+  };
+}
+
+export function longRunCitation(run: LongRunInflation, mode: "percent" | "index" | "level"): Series {
+  return {
+    schema_version: 1,
+    id: LONG_RUN_ID,
+    title: run.label,
+    section: "cpi",
+    description: run.about,
+    status: "available",
+    source_org: run.sourceOrg,
+    source_url: run.sourceUrl,
+    series_id: run.seriesId,
+    units: mode === "percent"
+      ? `Change from the base month, compounding ${run.label}`
+      : mode === "index"
+        ? `Index, 100 at the base month, compounding ${run.label}`
+        : `Index points, compounding ${run.label} from headline CPI in the base month`,
+    frequency: "monthly",
+    last_updated: run.updated,
+    method_notes: run.note,
     estimate: false,
     ai_attribution: false,
     gap_treatment: "none",
@@ -239,19 +277,20 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
       const faint = isFaint(series.id, index, options, faintFrom);
       const dash = strokeDash(series.id, index, options, multi);
       const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi);
-      const stroke = series.id === FED_TARGET_ID ? 3 : dash ? 1.25 : faint ? 1.5 : compact ? 2.4 : 3;
+      const stroke = series.id === FED_TARGET_ID || series.id === LONG_RUN_ID ? 3 : dash ? 1.25 : faint ? 1.5 : compact ? 2.4 : 3;
       const maxGap = maxGapMonths(series.frequency);
       const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
       for (const point of plotted) {
         if (point.value === null) continue;
         points.push({
           seriesIndex: index,
+          seriesId: series.id,
           date: point.date,
           value: point.value,
           x: xOf(point.date),
           y: yOf(point.value),
           note: point.note,
-          reference: series.id === FED_TARGET_ID,
+          reference: series.id === FED_TARGET_ID || series.id === LONG_RUN_ID,
         });
       }
       const showDots = plotted.filter((point) => point.value !== null).length <= 24 || series.frequency === "irregular";
@@ -314,7 +353,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
         const anchor = x > frame.width - 96 ? "end" : "start";
         const labelX = anchor === "end" ? x - 6 : x + 6;
         const parts: string[] = [];
-        if ((options.lineLabels || (!compact && multi)) && !(options.labelEnds && index > 0)) {
+        const referenceLine = series.id === FED_TARGET_ID || series.id === LONG_RUN_ID;
+        if ((options.lineLabels || (!compact && multi)) && !(options.labelEnds && index > 0) && !referenceLine) {
           parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
         }
         if (options.labelEnds && index === 0) {
@@ -374,6 +414,7 @@ export function percentSinceChart(
     title: item.title,
     yDomain,
     fedTarget: "percent",
+    longRun: longRunPath(cpi),
     from,
     zeroLabel: from.startsWith("2020-01") ? "0% = Jan 2020 price" : "0% at the base month",
   });
@@ -496,40 +537,73 @@ function layout(compact: boolean, legendRows = 1, size?: 360 | 720): { width: nu
   return { width: 480, height: top + 328, left: 64, right: 16, top, bottom: 70 };
 }
 
+function longRunPath(cpi: Series): { rate: number; label: string; note: string } | undefined {
+  const run = longRunInflation(cpi);
+  if (!run) return undefined;
+  return { rate: run.usedRate, label: run.label, note: run.note };
+}
+
 function strokeDash(id: string, index: number, options: ChartOptions, multi: boolean): string {
   if (id === FED_TARGET_ID) return FED_DASH;
+  if (id === LONG_RUN_ID) return LONG_DASH;
   const dashed = (options.dashIds ?? []).includes(id);
   if (dashed || (multi && index > 0)) return index % 2 === 0 ? "1.5 3" : "6 4";
   return "";
 }
 
 function withFedTarget(projected: Projected[], options: ChartOptions): Projected[] {
-  if (options.fedTarget !== "percent" && options.fedTarget !== "index") return projected;
-  const fed = fedProjection(projected, options.fedTarget, options.from);
-  return fed ? [...projected, fed] : projected;
+  if (options.fedTarget !== "percent" && options.fedTarget !== "index" && options.fedTarget !== "level") return projected;
+  const extra: Projected[] = [];
+  const fed = referenceProjection(projected, {
+    id: FED_TARGET_ID,
+    label: "Fed 2% target",
+    rate: 0.02,
+    note: FED_NOTE,
+    mode: options.fedTarget,
+    from: options.from,
+  });
+  if (fed) extra.push(fed);
+  if (options.longRun) {
+    const run = referenceProjection(projected, {
+      id: LONG_RUN_ID,
+      label: options.longRun.label,
+      rate: options.longRun.rate,
+      note: options.longRun.note,
+      mode: options.fedTarget,
+      from: options.from,
+    });
+    if (run) extra.push(run);
+  }
+  return extra.length === 0 ? projected : [...projected, ...extra];
 }
 
-function fedProjection(projected: Projected[], mode: "percent" | "index", from: string | undefined): Projected | null {
+function referenceProjection(
+  projected: Projected[],
+  spec: { id: string; label: string; rate: number; note: string; mode: "percent" | "index" | "level"; from: string | undefined },
+): Projected | null {
   const dates = projected.flatMap((series) => series.points.map((point) => point.date)).sort();
   const first = dates[0];
   const last = dates[dates.length - 1];
   if (!first || !last) return null;
-  const base = `${(from ?? first).slice(0, 7)}-01`;
+  const base = `${(spec.from ?? first).slice(0, 7)}-01`;
   const end = `${last.slice(0, 7)}-01`;
   if (end < base) return null;
+  let baseValue = 100;
+  if (spec.mode === "level") {
+    const anchor = projected[0]?.points.find((point) => point.date.slice(0, 7) === base.slice(0, 7) && point.value !== null);
+    if (!anchor || anchor.value === null) return null;
+    baseValue = anchor.value;
+  }
   const points: Point[] = [];
   let date = base;
   while (date <= end) {
     const years = (monthIndex(date) - monthIndex(base)) / 12;
-    const grown = 1.02 ** years;
-    points.push({
-      date,
-      value: mode === "percent" ? (grown - 1) * 100 : 100 * grown,
-      note: FED_NOTE,
-    });
+    const grown = (1 + spec.rate) ** years;
+    const value = spec.mode === "percent" ? (grown - 1) * 100 : spec.mode === "index" ? 100 * grown : baseValue * grown;
+    points.push({ date, value, note: spec.note });
     date = addMonths(date, 1);
   }
-  return { id: FED_TARGET_ID, label: "Fed 2% target", frequency: "monthly", collapsedFrom: "", points };
+  return { id: spec.id, label: spec.label, frequency: "monthly", collapsedFrom: "", points };
 }
 
 function project(seriesList: Series[], options: ChartOptions): Projected[] {

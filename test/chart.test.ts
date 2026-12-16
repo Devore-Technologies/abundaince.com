@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { barsToChart, percentSinceChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
+import { longRunInflation } from "../src/benchmark.ts";
+import { barsToChart, LONG_RUN_ID, percentSinceChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
 import { addMonths } from "../src/schema/index.ts";
 import { availableSeries } from "./support.ts";
 
@@ -472,6 +473,39 @@ describe("seriesToSvg", () => {
     assert.equal(chart.legend.some((item) => item.label === "Fed 2% target"), true);
   });
 
+  it("compounds a computed long-run rate and labels an exact 3 percent average as 3% a year", () => {
+    const observations = [
+      { date: "1913-12-01", value: 100, provenance: "source" as const },
+      { date: "2013-12-01", value: 100 * 1.03 ** 100, provenance: "source" as const },
+      { date: "2020-01-01", value: 50, provenance: "source" as const },
+      { date: "2021-01-01", value: 60, provenance: "source" as const },
+    ];
+    const cpi = availableSeries({ id: "cpi-u-headline", title: "Headline CPI-U", observations });
+    const run = longRunInflation(cpi);
+    assert.ok(run);
+    assert.equal(run.label, "3% a year");
+    assert.equal(run.usedRate, 0.03);
+    assert.equal(run.startYear, 1913);
+    assert.equal(run.endYear, 2013);
+    assert.match(run.about, /about the U\.S\. long-run average \(1913 to 2013, computed from BLS CPI\)/);
+    assert.equal(/target/i.test(`${run.label} ${run.about} ${run.note}`), false);
+    const item = availableSeries({ id: "eggs", title: "Eggs", observations: observations.slice(2) });
+    const chart = percentSinceChart(item, cpi);
+    const start = chart.points.find((point) => point.seriesId === LONG_RUN_ID && point.date === "2020-01-01");
+    const year = chart.points.find((point) => point.seriesId === LONG_RUN_ID && point.date === "2021-01-01");
+    assert.ok(start && year);
+    assert.ok(Math.abs(start.value) < 1e-9);
+    assert.ok(Math.abs(year.value - 3) < 1e-6);
+    assert.match(year.note ?? "", /Reference path, not data/);
+    assert.equal(/target/i.test(year.note ?? ""), false);
+    const legend = chart.legend.find((entry) => entry.label === "3% a year");
+    assert.ok(legend);
+    assert.equal(legend.dash, "10 3 2 3");
+    assert.equal(legend.color, "var(--bench)");
+    assert.match(chart.svg, /stroke="var\(--bench\)"/);
+    assert.match(chart.svg, /stroke-dasharray="10 3 2 3"/);
+  });
+
   it("keeps the reference color at least 3:1 from the other lines on its chart", () => {
     const css = readFileSync(new URL("../src/templates/site.css", import.meta.url), "utf8");
     const blocks = [...css.matchAll(/:root \{([^}]+)\}/g)].map((match) => match[1] ?? "");
@@ -485,6 +519,10 @@ describe("seriesToSvg", () => {
           assert.ok(score >= 3, `${colors[i]} vs ${colors[j]} is ${score.toFixed(2)}`);
         }
       }
+      const bench = block.match(/--bench:\s*(#[0-9a-fA-F]{6})/)?.[1];
+      assert.ok(bench);
+      assert.ok(contrast(bench, colors[0] ?? "") >= 3, `${bench} vs ${colors[0]} is ${contrast(bench, colors[0] ?? "").toFixed(2)}`);
+      assert.ok(contrast(bench, colors[1] ?? "") >= 3, `${bench} vs ${colors[1]} is ${contrast(bench, colors[1] ?? "").toFixed(2)}`);
     }
   });
 });
