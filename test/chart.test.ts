@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { barsToChart, percentSinceChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
 import { addMonths } from "../src/schema/index.ts";
@@ -354,9 +355,10 @@ describe("seriesToSvg", () => {
     assert.deepEqual(axisLabels(chart.svg).map((label) => label.text), ["2020", "2021", "2022", "2023", "2024", "2025", "2026"]);
     assertNoOverlap(chart.svg);
     assert.match(chart.svg, /October 2025: no published value/);
-    assert.match(chart.svg, /var\(--cpi-line\)/);
+    assert.match(chart.svg, /var\(--line-2\)/);
+    assert.match(chart.svg, /stroke-dasharray="6 4"/);
     assert.match(chart.svg, /class="zero"/);
-    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--scarcity\)"/g)];
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--line-1\)"/g)];
     assert.equal(itemPaths.length, 2);
     const october = chart.points.find((point) => point.date === "2025-10-01");
     assert.equal(october, undefined);
@@ -398,7 +400,42 @@ describe("seriesToSvg", () => {
     assert.equal(chart.points[0]?.raw, 2.4);
     assert.equal(chart.points[0]?.cpiPercent, 0);
     assert.equal(chart.points[1]?.cpiPercent, null);
-    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--scarcity\)"/g)];
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--line-1\)"/g)];
     assert.equal(itemPaths.length, 2);
   });
+
+  it("fails if two series on one chart are below 3:1 contrast", () => {
+    const css = readFileSync(new URL("../src/templates/site.css", import.meta.url), "utf8");
+    const blocks = [...css.matchAll(/:root \{([^}]+)\}/g)].map((match) => match[1] ?? "");
+    assert.ok(blocks.length >= 2);
+    for (const block of blocks) {
+      const one = block.match(/--line-1:\s*(#[0-9a-fA-F]{6})/)?.[1];
+      const two = block.match(/--line-2:\s*(#[0-9a-fA-F]{6})/)?.[1];
+      assert.ok(one && two);
+      const score = contrast(one, two);
+      assert.ok(score >= 3, `${one} vs ${two} is ${score.toFixed(2)}`);
+    }
+    const left = availableSeries({ id: "eggs", title: "Eggs" });
+    const right = availableSeries({ id: "cpi-u-headline", title: "Headline CPI" });
+    const chart = seriesToChart([left, right], { title: "Eggs and CPI", size: 720 });
+    assert.match(chart.svg, /stroke="var\(--line-1\)"/);
+    assert.match(chart.svg, /stroke="var\(--line-2\)"/);
+    assert.match(chart.svg, /stroke-dasharray="6 4"/);
+    assert.match(chart.svg, /class="line-label"/);
+    assert.equal(chart.svg.includes("chart-legend"), false);
+  });
 });
+
+function contrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const value = Number.parseInt(hex.slice(1), 16);
+    const channel = (part: number) => {
+      const s = part / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel((value >> 16) & 255) + 0.7152 * channel((value >> 8) & 255) + 0.0722 * channel(value & 255);
+  };
+  const hi = Math.max(lum(a), lum(b));
+  const lo = Math.min(lum(a), lum(b));
+  return (hi + 0.05) / (lo + 0.05);
+}
