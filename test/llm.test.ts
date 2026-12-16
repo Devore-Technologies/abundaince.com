@@ -134,8 +134,15 @@ describe("token prices", () => {
     assert.equal(luna.lead.input, "$0.10");
     assert.equal(luna.lead.output, "$0.50");
     assert.equal(luna.lead.score, "MMLU 92.07");
-    assert.equal(luna.lead.index, "0.33 vs 100 at start");
-    const cpi = chart.points.find((point) => point.date === "2026-11-01" && point.lead?.kind === "cpi");
+    assert.equal(luna.lead.index, "");
+    const seriesPage = renderSite(series).find((page) => page.path === "series/llm-token-mmlu-gpt3-blend/index.html");
+    assert.ok(seriesPage);
+    const indexedPayload = seriesPage.html.match(/<script type="application\/json" class="chart-data">([\s\S]*?)<\/script>/);
+    assert.ok(indexedPayload?.[1]);
+    const indexed = JSON.parse(indexedPayload[1]) as typeof chart;
+    const indexedLuna = indexed.points.find((point) => point.date === "2026-12-15" && point.lead?.kind === "token");
+    assert.equal(indexedLuna?.lead?.index, "0.33 vs 100 at start");
+    const cpi = indexed.points.find((point) => point.date === "2026-11-01" && point.lead?.kind === "cpi");
     assert.ok(cpi?.lead);
     assert.equal(cpi.lead.value, "336.04");
     assert.equal(cpi.lead.month, "November 2026");

@@ -74,7 +74,8 @@
       .filter((item) => item && /^https?:\/\//.test(item.href || ""))
       .map((item) => `<p><a href="${escapeHtml(item.href)}">${escapeHtml(item.label || item.href)}</a></p>`)
       .join("");
-    return `<p class="tip-value">${escapeHtml(lead.value)}</p>${who ? `<p>${escapeHtml(who)}</p>` : ""}<p class="tip-date">${escapeHtml(lead.month || point.date)}</p>${prices ? `<p>${escapeHtml(`${prices}.`)}</p>` : ""}${lead.score ? `<p>${escapeHtml(lead.score)}</p>` : ""}${links}<p class="tip-index">${escapeHtml(lead.index)}</p>`;
+    const indexLine = lead.index ? `<p class="tip-index">${escapeHtml(lead.index)}</p>` : "";
+    return `<p class="tip-value">${escapeHtml(lead.value)}</p>${who ? `<p>${escapeHtml(who)}</p>` : ""}<p class="tip-date">${escapeHtml(lead.month || point.date)}</p>${prices ? `<p>${escapeHtml(`${prices}.`)}</p>` : ""}${lead.score ? `<p>${escapeHtml(lead.score)}</p>` : ""}${links}${indexLine}`;
   }
 
   function formatValue(value) {
