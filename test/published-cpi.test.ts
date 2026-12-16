@@ -134,7 +134,11 @@ describe("published series", () => {
     assert.match(lower, /health-insurance/);
     assert.match(lower, /−24\.2%/);
     assert.equal(pricier.includes("health-insurance"), false);
-    assert.match(lower, /aria-describedby="cite-health-insurance"/);
+    assert.match(lower, /aria-describedby="cite-health-insurance-/);
+    assert.match(lower, /Series ID: CUUR0000SEME/);
+    assert.match(lower, /As of/);
+    assert.match(lower, /How we measure/);
+    assert.match(lower, /class="csv"/);
     assert.match(lower, /CUUR0000SEME/);
     const eggs = series.find((item) => item.id === "eggs");
     assert.ok(eggs);

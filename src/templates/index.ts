@@ -346,7 +346,12 @@ function renderChangeSection(
     .map((series) => sourceLine(series))
     .join("");
   const caption = options.caption ?? "Tap a bar for the raw values and the source.";
-  const body = `<figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details>`;
+  const cites = changes
+    .map((change) => byId.get(change.id))
+    .filter((series): series is Series => series !== undefined)
+    .map((series) => citeControl(series, `Percent change since January 2020, from ${series.units}`))
+    .join("");
+  const body = `<figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p><p class="chart-tools">${cites}${csvButton()}</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details>`;
   if (options.embed) return body;
   return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.</p>${body}</section>`;
 }
@@ -459,16 +464,29 @@ function sparkFigure(result: ChartResult, series: Series, name: string): string 
       };
     }),
   };
-  return `<figure class="chart spark" data-snap="x" tabindex="0" aria-label="${escapeHtml(`${name}. Percent change versus January 2020.`)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption>${sourceCite(series)}</figcaption></figure>`;
+  return `<figure class="chart spark" data-snap="x" tabindex="0" aria-label="${escapeHtml(`${name}. Percent change versus January 2020.`)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption>${sourceCite(series)}<p class="chart-tools">${csvButton()}</p></figcaption></figure>`;
+}
+
+let citeCount = 0;
+
+function citeControl(series: Series, units = series.units): string {
+  citeCount += 1;
+  const tipId = `cite-${series.id}-${citeCount}`;
+  const org = series.source_url
+    ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
+    : escapeHtml(series.source_org);
+  return `<button type="button" class="cite" aria-describedby="${tipId}" aria-expanded="false" aria-label="Citation for ${escapeHtml(series.title)}">i</button><p class="cite-tip" id="${tipId}" role="tooltip">Source: ${org}. Series ID: ${escapeHtml(series.series_id)}. Units: ${escapeHtml(units)}. As of <span class="nowrap">${escapeHtml(series.last_updated)}</span>. <a href="/methodology/">How we measure</a>.</p>`;
+}
+
+function csvButton(): string {
+  return `<button type="button" class="csv">Download CSV</button>`;
 }
 
 function sourceCite(series: Series): string {
   const org = series.source_url
     ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
     : escapeHtml(series.source_org);
-  const tipId = `cite-${series.id}`;
-  const frequency = series.frequency ? ` Frequency: ${escapeHtml(series.frequency)}.` : "";
-  return `<div class="source-row"><p class="source">${org}. ${escapeHtml(series.series_id)}. Updated <span class="nowrap">${escapeHtml(series.last_updated)}</span>.</p><button type="button" class="cite" aria-describedby="${tipId}" aria-label="Citation for ${escapeHtml(series.title)}">i</button><p class="cite-tip" id="${tipId}" role="tooltip">Units: ${escapeHtml(series.units)}.${frequency} <a href="/methodology/">How we measure</a>.</p></div>`;
+  return `<div class="source-row"><p class="source">${org}. ${escapeHtml(series.series_id)}. Updated <span class="nowrap">${escapeHtml(series.last_updated)}</span>.</p>${citeControl(series)}</div>`;
 }
 
 function whenLabel(date: string, frequency: string): string {
@@ -569,7 +587,8 @@ function figure(
   };
   const caption = captionText ?? chartCaption(seriesList[0], transform);
   const chrome = sizeClass ? chartChrome(result) : "";
-  return `<figure class="chart${sizeClass ? ` ${sizeClass}` : ""}" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${chrome}${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform, seriesList), reference, dense)).join("")}</figcaption></figure>`;
+  const cites = seriesList.map((series) => citeControl(series, unitsFor(series, transform, seriesList))).join("");
+  return `<figure class="chart${sizeClass ? ` ${sizeClass}` : ""}" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${chrome}${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform, seriesList), reference, dense)).join("")}<p class="chart-tools">${cites}${csvButton()}</p></figcaption></figure>`;
 }
 
 function indexedAiChart(transform: "level" | "yoy" | "mom" | "index100", seriesList: Series[]): boolean {
