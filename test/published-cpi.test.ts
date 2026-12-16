@@ -108,12 +108,15 @@ describe("published series", () => {
     assert.match(home.html, /id="pricier"/);
     assert.match(home.html, /<meta name="twitter:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta name="twitter:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
-    assert.match(home.html, /AI is making some things cheaper\. These haven't gotten the memo\./);
+    assert.match(home.html, /These prices are higher than in January 2020\./);
+    assert.equal(home.html.includes("haven't gotten the memo"), false);
+    assert.equal(home.html.includes("Blank: none"), false);
     assert.match(home.html, /<a href="\/ai-deflation\/">AI token-price chart<\/a>/);
     assert.match(home.html, /class="spark-grid"/);
     assert.match(home.html, /data-snap="x"/);
     assert.match(home.html, /Weekly prices, not a monthly average/);
-    assert.match(home.html, /Blank: October 2025/);
+    assert.match(home.html, /October 2025: Data unavailable due to the 2025 lapse in appropriations/);
+    assert.match(home.html, /class="sr-only"/);
     assert.equal(home.html.includes("Tap a bar"), false);
     const household = pages.find((page) => page.path === "realflation/index.html");
     const housingPage = pages.find((page) => page.path === "housing/index.html");

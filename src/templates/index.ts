@@ -121,7 +121,7 @@ function renderHero(byId: Map<string, Series>): string {
   const laterNote = later && later.date.slice(0, 7) > hero.llmEndDate.slice(0, 7)
     ? ` A later dot, ${formatDay(later.date)}, sits past the last CPI month and is not in the percent.`
     : "";
-  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="dir">Down</p><p class="hero-number"><span class="arrow" aria-hidden="true">↓</span> −${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(formatFull(hero.llmStart))} ${escapeHtml(llm.units)} on ${escapeHtml(formatDay(hero.llmStartDate))}, then ${escapeHtml(formatFull(hero.llmEnd))} on ${escapeHtml(formatDay(hero.llmEndDate))}.</p></article><article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}</p><p class="caption">Headline CPI: ${escapeHtml(formatFull(hero.cpiStart))} in ${escapeHtml(formatMonth(hero.cpiStartDate))}, then ${escapeHtml(formatFull(hero.cpiEnd))} in ${escapeHtml(formatMonth(hero.cpiEndDate))}.</p></article></div>${responsiveFigure(drawn, { scale: "log", title: "Price per 1M tokens", unconnectedIds: [llm.id], faintIds: epochSeries ? [epochSeries.id] : [], dashIds: epochSeries ? [epochSeries.id] : [], lineLabels: true, labelEnds: true, tickPrefix: "$" }, drawn, "level", cpi, `Log scale, dollars per 1M tokens. Dots are days a price was read and are not connected. Epoch is the thin dashed line.${laterNote} The percent uses the last price in a month that also has headline CPI.`, true)}${cpiNowPanel(hero, cpi)}<p class="key"><span class="swatch down">Down</span><span class="swatch up">Up</span><span class="swatch epoch">Epoch is the dashed line</span></p></section>`;
+  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="dir">Down</p><p class="hero-number"><span class="arrow" aria-hidden="true">↓</span> −${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(quantity(hero.llmStart, llm.units))} on ${escapeHtml(formatDay(hero.llmStartDate))}, then ${escapeHtml(quantity(hero.llmEnd, llm.units))} on ${escapeHtml(formatDay(hero.llmEndDate))}.</p></article><article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}</p><p class="caption">Headline CPI: ${escapeHtml(quantity(hero.cpiStart, cpi.units))} in ${escapeHtml(formatMonth(hero.cpiStartDate))}, then ${escapeHtml(quantity(hero.cpiEnd, cpi.units))} in ${escapeHtml(formatMonth(hero.cpiEndDate))}.</p></article></div>${responsiveFigure(drawn, { scale: "log", title: "Price per 1M tokens", unconnectedIds: [llm.id], faintIds: epochSeries ? [epochSeries.id] : [], dashIds: epochSeries ? [epochSeries.id] : [], lineLabels: true, labelEnds: true, tickPrefix: "$" }, drawn, "level", cpi, `Log scale, dollars per 1M tokens. Dots are days a price was read and are not connected. Epoch is the thin dashed line.${laterNote} The percent uses the last price in a month that also has headline CPI.`, true)}${cpiNowPanel(hero, cpi)}<p class="key"><span class="swatch down">Down</span><span class="swatch up">Up</span><span class="swatch epoch">Epoch is the dashed line</span></p></section>`;
 }
 
 function cpiNowPanel(hero: { cpiStart: number; cpiEnd: number; cpiStartDate: string; cpiEndDate: string }, cpi: Series): string {
@@ -293,7 +293,7 @@ function renderChangeSection(byId: Map<string, Series>, sectionId: string, title
     .filter((series): series is Series => series !== undefined)
     .map((series) => sourceLine(series))
     .join("");
-  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.</p><figure class="chart bars" tabindex="0" aria-label="${escapeHtml(`${title}. Arrow keys read each bar.`)}">${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">Tap a bar for the raw values and the source.</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details></section>`;
+  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.</p><figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">Tap a bar for the raw values and the source.</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details></section>`;
 }
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -323,7 +323,8 @@ function renderSinceGrid(byId: Map<string, Series>): string {
     const arrow = change.percent < 0 ? "↓" : "↑";
     return `<article class="spark"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(name)}</a></h3><p class="spark-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(change.percent)}</p>${sparkFigure(chart, series, caption, name)}</article>`;
   });
-  return `<section class="split sparks" id="pricier"><h2>Getting pricier</h2><p class="lede">AI is making some things cheaper. These haven't gotten the memo.</p><p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${cards.join("")}</div></section>`;
+  const gap = gapNotes(changes.map((change) => byId.get(change.id)).filter((series): series is Series => series !== undefined));
+  return `<section class="split sparks" id="pricier"><h2>Getting pricier</h2><p class="lede">These prices are higher than in January 2020.</p>${gap}<p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${cards.join("")}</div></section>`;
 }
 
 function sparkFigure(result: ChartResult, series: Series, caption: string, name: string): string {
@@ -360,7 +361,7 @@ function sparkFigure(result: ChartResult, series: Series, caption: string, name:
       };
     }),
   };
-  return `<figure class="chart spark" data-snap="x" tabindex="0" aria-label="${escapeHtml(`${name}. ${caption} Arrow keys read each point. Escape closes the tip.`)}">${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${sourceLine(series)}</figcaption></figure>`;
+  return `<figure class="chart spark" data-snap="x" tabindex="0" aria-label="${escapeHtml(`${name}. ${caption}`)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${sourceLine(series)}</figcaption></figure>`;
 }
 
 function whenLabel(date: string, frequency: string): string {
@@ -465,7 +466,7 @@ function figure(
   };
   const caption = captionText ?? chartCaption(seriesList[0], transform);
   const chrome = sizeClass ? chartChrome(result) : "";
-  return `<figure class="chart${sizeClass ? ` ${sizeClass}` : ""}" tabindex="0" aria-label="${escapeHtml(`${caption} Arrow keys read each point. Escape closes the tip.`)}">${chrome}${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform, seriesList), reference, dense)).join("")}</figcaption></figure>`;
+  return `<figure class="chart${sizeClass ? ` ${sizeClass}` : ""}" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${chrome}${result.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${seriesList.map((series) => sourceLine(series, unitsFor(series, transform, seriesList), reference, dense)).join("")}</figcaption></figure>`;
 }
 
 function indexedAiChart(transform: "level" | "yoy" | "mom" | "index100", seriesList: Series[]): boolean {
@@ -668,7 +669,7 @@ function latestLine(series: Series): string {
   const when = series.frequency === "weekly" || series.frequency === "daily" || series.frequency === "irregular"
     ? latest.date
     : formatMonth(latest.date);
-  return `<p class="latest">${escapeHtml(series.title)}: ${formatFull(latest.value)} (${escapeHtml(when)}).</p>`;
+  return `<p class="latest">${escapeHtml(series.title)}: ${escapeHtml(quantity(latest.value, series.units))} (${escapeHtml(when)}).</p>`;
 }
 
 function renderTable(series: Series): string {
@@ -732,6 +733,27 @@ function document(options: { title: string; current: string; body: string }): st
 
 function jsonForScript(value: unknown): string {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
+
+function quantity(value: number, units: string): string {
+  const text = formatFull(value);
+  if (/USD|dollar/i.test(units)) return `$${text} (${units})`;
+  return `${text} ${units}`;
+}
+
+function gapNotes(seriesList: Series[]): string {
+  const byNote = new Map<string, string[]>();
+  for (const series of seriesList) {
+    for (const observation of series.observations) {
+      if (observation.value !== null) continue;
+      const note = observation.note?.trim() || "no published value";
+      const label = formatMonth(observation.date);
+      const months = byNote.get(note) ?? [];
+      if (!months.includes(label)) months.push(label);
+      byNote.set(note, months);
+    }
+  }
+  return [...byNote].map(([note, months]) => `<p class="gap">${escapeHtml(months.slice(0, 6).join(", "))}: ${escapeHtml(note)}.</p>`).join("");
 }
 
 function formatFull(value: number): string {
