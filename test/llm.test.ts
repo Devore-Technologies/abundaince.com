@@ -112,6 +112,12 @@ describe("token prices", () => {
     const script = await readFile(path.join(process.cwd(), "src/templates/chart.js"), "utf8");
     assert.match(script, /function withLinks/);
     assert.match(script, /function leadHead/);
+    assert.match(script, /function openCite/);
+    assert.match(script, /function downloadCsv/);
+    assert.match(script, /aria-expanded/);
+    assert.match(script, /pointerenter/);
+    assert.match(script, /text\/csv/);
+    assert.match(script, /if \(event\.key === "Escape"\)/);
   });
 
   it("leads an indexed token tip with the dollar price and keeps CPI on its own index", async () => {

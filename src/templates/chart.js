@@ -241,6 +241,119 @@
 
   tip.addEventListener("pointerleave", () => hide());
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") hide();
+    if (event.key === "Escape") {
+      hide();
+      closeCite();
+    }
+  });
+
+  let openCiteButton = null;
+
+  function citeTip(button) {
+    const id = button.getAttribute("aria-describedby");
+    return id ? document.getElementById(id) : null;
+  }
+
+  function placeCite(node, anchor) {
+    const rect = anchor.getBoundingClientRect();
+    const width = Math.min(288, window.innerWidth - 16);
+    node.style.width = `${width}px`;
+    let left = rect.left;
+    if (left + width > window.innerWidth - 8) left = window.innerWidth - width - 8;
+    node.style.left = `${Math.max(8, left)}px`;
+    node.style.top = `${rect.bottom + 8}px`;
+    const box = node.getBoundingClientRect();
+    if (box.bottom > window.innerHeight - 8) node.style.top = `${Math.max(8, rect.top - box.height - 8)}px`;
+  }
+
+  function closeCite(button) {
+    const current = button || openCiteButton;
+    if (!current) return;
+    const node = citeTip(current);
+    if (node) node.classList.remove("is-open");
+    current.setAttribute("aria-expanded", "false");
+    if (!button || button === openCiteButton) openCiteButton = null;
+  }
+
+  function openCite(button) {
+    const node = citeTip(button);
+    if (!node) return;
+    if (openCiteButton && openCiteButton !== button) closeCite(openCiteButton);
+    node.classList.add("is-open");
+    button.setAttribute("aria-expanded", "true");
+    placeCite(node, button);
+    openCiteButton = button;
+  }
+
+  function csvCell(value) {
+    const text = String(value ?? "");
+    if (/[",\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
+    return text;
+  }
+
+  function downloadCsv(chart) {
+    const data = read(chart);
+    if (!data) return;
+    const lines = ["date,series,series_id,value,units,source,updated"];
+    for (const point of data.points) {
+      const series = data.series[point.s] || {};
+      lines.push([point.date, series.name, series.id, point.value, series.units, series.source, series.updated].map(csvCell).join(","));
+    }
+    const blob = new Blob([`${lines.join("\n")}\n`], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const name = (data.series[0] && data.series[0].id) || "chart";
+    link.href = url;
+    link.download = `${name}.csv`.replace(/[^\w.-]+/g, "-");
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.querySelectorAll("button.cite").forEach((button) => {
+    const node = citeTip(button);
+    if (!node) return;
+    let openedAt = 0;
+    button.addEventListener("pointerenter", (event) => {
+      if (event.pointerType === "touch") return;
+      openCite(button);
+      openedAt = Date.now();
+    });
+    button.addEventListener("pointerleave", (event) => {
+      if (event.pointerType === "touch") return;
+      const next = event.relatedTarget;
+      if (next instanceof Node && node.contains(next)) return;
+      closeCite(button);
+    });
+    node.addEventListener("pointerleave", (event) => {
+      const next = event.relatedTarget;
+      if (next instanceof Node && (next === button || button.contains(next))) return;
+      closeCite(button);
+    });
+    button.addEventListener("focus", () => openCite(button));
+    button.addEventListener("blur", () => {
+      window.setTimeout(() => {
+        const active = document.activeElement;
+        if (active === button || (active instanceof Node && node.contains(active))) return;
+        closeCite(button);
+      }, 0);
+    });
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (Date.now() - openedAt < 400 && button.getAttribute("aria-expanded") === "true") return;
+      if (button.getAttribute("aria-expanded") === "true") closeCite(button);
+      else openCite(button);
+    });
+  });
+
+  document.querySelectorAll("figure.chart .csv").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const chart = button.closest("figure.chart");
+      if (chart) downloadCsv(chart);
+    });
   });
 })();

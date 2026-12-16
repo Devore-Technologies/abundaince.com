@@ -1,0 +1,90 @@
+# Devore Technologies UI/UX standard
+
+Use this for abundAInce. The wordmark, palette, and voice in `docs/brand.md` still apply. No webfonts and no font CDN. Headlines use the system serif stack (Iowan Old Style, Palatino, Georgia). Body, numbers, and chart labels use the system sans stack (ui-sans-serif, system-ui, Segoe UI).
+
+## Phone first
+
+Design the 360px chart and the 390px page first. A second layout at 720px appears only when the viewport is at least 800px wide, so a chart is never scaled below the size it was drawn. Body padding is 12px under 800px. Tap targets are at least 44px. The section nav scrolls sideways, with a fade at the edge, and every link can scroll fully into view.
+
+## Answer first
+
+The first thing on the home page is three cards: biggest drop, biggest rise, and inflation. Each card is computed from published values and shows the name, the percent, both values, the units, the dates, and the source. The rest of the page explains those answers. It does not introduce a new claim the cards left out.
+
+## Section order
+
+The nav order is fixed: Overview, Cheaper, Pricier, Housing, CPI, Measure. Do not insert a section between them or rename a target. Prices that fell do not sit under Getting pricier. How we measure stays a collapsed `details` element.
+
+## Every number
+
+A number on the page has its unit, the as-of date, and the source. A chart keeps all three in the caption, the citation tip, or both. Do not invent, interpolate, or average a missing month. If the source published a note, use that note. If it did not, say "no published value." The October 2025 CPI gap uses the BLS wording already stored on the observation.
+
+## Never color alone
+
+Teal with a down arrow means a lower price. Coral with an up arrow means a higher price. Gray is headline CPI when it is the comparison. The words name the series too. Two series on one chart use different line styles (solid, then dashed or dotted) and a color pair that clears 3:1 against each other in both themes. A test fails if that ratio drops below 3.
+
+## Copy
+
+Write about an 8th-grade reading level. Short sentences. Name the thing, then the number. Do not say a price moved because of AI, or that a group "hasn't gotten the memo." Round percents to one decimal and print the raw values beside them. Axis labels are whole numbers when the value is within 0.05 of an integer. Dollar prices get a `$`.
+
+## Type scale
+
+| Use | Size |
+|---|---|
+| Body | 1.05rem |
+| Chart title | 16px |
+| Chart labels, ticks, line names | 12px minimum, and not scaled with the SVG |
+| Answer number | 2rem |
+| Page title | 2.15rem, 2.5rem from 720px |
+
+## Color tokens
+
+Contrast is the WCAG ratio, measured against the paper.
+
+Light paper `#F3F0E8`:
+
+| Token | Hex | Ratio |
+|---|---|---|
+| Ink | `#1C2824` | 13.38 |
+| Muted | `#3E4C47` | 7.92 |
+| Abundance | `#0B6B58` | 5.66 |
+| Scarcity | `#A3411E` | 5.53 |
+| Line 1 | `#04261C` | 14.19 |
+| Line 2 | `#1F7A62` | 4.59 |
+
+Line 1 against line 2 is 3.09.
+
+Dark paper `#121715`:
+
+| Token | Hex | Ratio |
+|---|---|---|
+| Ink | `#F3F0E8` | 15.91 |
+| Muted | `#C5D0C9` | 11.42 |
+| Abundance | `#7DEBC8` | 12.59 |
+| Scarcity | `#F3B48A` | 10.10 |
+| Line 1 | `#5EE0B5` | 11.05 |
+| Line 2 | `#1F7A62` | 3.47 |
+
+Line 1 against line 2 is 3.19. Body text uses ink. A line color under 4.5:1 is for the stroke, not for a sentence.
+
+## Charts
+
+- Draw the SVG at 360 or 720 pixels and set CSS `width: auto; max-width: 100%`. Text is 12px in the SVG, so it stays 12px on screen.
+- Titles live in HTML. Name each line at its end instead of a color legend.
+- One shared note sits above a grid of small charts. Each card has a one-line source.
+- Small charts in one grid share a y scale. If one series is more than three times the next, say so, and do not clip the line.
+- A log axis labels its ends with the real first and last values.
+- A CSV download on each chart is built from the points already on the page.
+
+## Citation tip
+
+One `i` button per series. It opens on hover, focus, or tap, and closes on Escape or a second tap. The button has `aria-describedby` pointing at the tip. The tip shows the source, series ID, units, as-of date, and a link to the method. The tip flips above the button when it would run off the screen. The same script serves every chart. Do not add a tooltip library.
+
+## PR checklist
+
+- Phone at 390px and desktop at 1280px both work.
+- The changed number still has its unit, as-of date, and source.
+- No new series value, and no filled-in gap.
+- Two series on one chart still clear 3:1, and they do not share a line style.
+- Copy stays plain, with no causal claim.
+- `npm test`, `npm run validate`, and `npx tsc --noEmit` pass.
+- Deploy `npx wrangler deploy --env test` only. Do not deploy production.
