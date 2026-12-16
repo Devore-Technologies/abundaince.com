@@ -293,8 +293,25 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   };
 }
 
+/** Min and max percent change versus a published base, including headline CPI. */
+export function percentRange(item: Series, cpi: Series, from = "2020-01-01"): { min: number; max: number } | null {
+  const itemBase = publishedBase(item, from);
+  const cpiBase = publishedBase(cpi, from);
+  if (!itemBase || !cpiBase) return null;
+  const values = [...percentSeries(item, itemBase).observations, ...percentSeries(cpi, cpiBase).observations].flatMap((observation) =>
+    observation.value === null ? [] : [observation.value],
+  );
+  if (values.length === 0) return null;
+  return { min: Math.min(...values), max: Math.max(...values) };
+}
+
 /** Percent change versus a published base, with headline CPI as a faint line. Null months stay gaps. */
-export function percentSinceChart(item: Series, cpi: Series, from = "2020-01-01"): ChartResult {
+export function percentSinceChart(
+  item: Series,
+  cpi: Series,
+  from = "2020-01-01",
+  yDomain?: { min: number; max: number },
+): ChartResult {
   const itemBase = publishedBase(item, from);
   const cpiBase = publishedBase(cpi, from);
   if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
@@ -308,6 +325,7 @@ export function percentSinceChart(item: Series, cpi: Series, from = "2020-01-01"
     markZero: true,
     tickSuffix: "%",
     title: item.title,
+    yDomain,
   });
   const cpiByMonth = new Map(cpiPct.observations.map((observation) => [observation.date.slice(0, 7), observation.value]));
   const rawByDate = new Map(item.observations.map((observation) => [observation.date, observation.value]));

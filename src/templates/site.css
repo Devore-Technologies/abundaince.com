@@ -85,9 +85,66 @@ a:hover {
   border: 0;
 }
 
-.gap {
+.gap,
+.shared-note,
+.outlier {
   color: var(--muted);
   font-size: 0.95rem;
+}
+
+.shared-note,
+.outlier {
+  margin: 0 0 0.8rem;
+}
+
+.source-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  position: relative;
+}
+
+.source-row .source {
+  flex: 1 1 auto;
+  margin: 0.45rem 0;
+}
+
+.cite {
+  flex: 0 0 auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.cite-tip {
+  display: none;
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  bottom: 2.2rem;
+  width: min(18rem, 100%);
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+
+.source-row:hover .cite-tip,
+.source-row:focus-within .cite-tip {
+  display: block;
 }
 
 .skip {
