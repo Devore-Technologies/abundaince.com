@@ -355,14 +355,14 @@ describe("seriesToSvg", () => {
     assert.deepEqual(axisLabels(chart.svg).map((label) => label.text), ["2020", "2021", "2022", "2023", "2024", "2025", "2026"]);
     assertNoOverlap(chart.svg);
     assert.match(chart.svg, /October 2025: no published value/);
-    assert.match(chart.svg, /var\(--line-2\)/);
+    assert.match(chart.svg, /var\(--plot-2\)/);
     assert.match(chart.svg, /stroke-dasharray="6 4"/);
     assert.match(chart.svg, /class="zero"/);
-    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--line-1\)"/g)];
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--plot-1\)"/g)];
     assert.equal(itemPaths.length, 2);
-    const october = chart.points.find((point) => point.date === "2025-10-01");
+    const october = chart.points.find((point) => point.date === "2025-10-01" && !point.reference);
     assert.equal(october, undefined);
-    const march = chart.points.find((point) => point.date === "2023-03-01");
+    const march = chart.points.find((point) => point.date === "2023-03-01" && !point.reference);
     assert.ok(march);
     assert.equal(march.raw, 103);
     assert.equal(march.cpiPercent, 0);
@@ -396,11 +396,11 @@ describe("seriesToSvg", () => {
     });
     const chart = percentSinceChart(item, cpi);
     assert.match(chart.svg, /not a monthly average/);
-    assert.deepEqual(chart.points.map((point) => point.date), ["2020-01-27", "2020-02-03", "2020-02-17"]);
+    assert.deepEqual(chart.points.filter((point) => !point.reference).map((point) => point.date), ["2020-01-27", "2020-02-03", "2020-02-17"]);
     assert.equal(chart.points[0]?.raw, 2.4);
     assert.equal(chart.points[0]?.cpiPercent, 0);
     assert.equal(chart.points[1]?.cpiPercent, null);
-    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--line-1\)"/g)];
+    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--plot-1\)"/g)];
     assert.equal(itemPaths.length, 2);
   });
 
@@ -423,6 +423,69 @@ describe("seriesToSvg", () => {
     assert.match(chart.svg, /stroke-dasharray="6 4"/);
     assert.match(chart.svg, /class="line-label"/);
     assert.equal(chart.svg.includes("chart-legend"), false);
+  });
+
+  it("draws a Fed 2% reference path on a percent chart and names every line", () => {
+    const observations = [];
+    let date = "2020-01-01";
+    while (date <= "2021-01-01") {
+      observations.push({ date, value: 100, provenance: "source" as const });
+      date = addMonths(date, 1);
+    }
+    const item = availableSeries({ id: "beef", title: "Ground beef", units: "U.S. Dollars", observations });
+    const cpi = availableSeries({ id: "cpi-u-headline", title: "Headline CPI-U", observations });
+    const chart = percentSinceChart(item, cpi);
+    const fed = chart.points.filter((point) => point.reference);
+    const start = fed.find((point) => point.date === "2020-01-01");
+    const year = fed.find((point) => point.date === "2021-01-01");
+    assert.ok(start && year);
+    assert.ok(Math.abs(start.value) < 1e-9);
+    assert.ok(Math.abs(year.value - 2) < 1e-9);
+    assert.match(start.note ?? "", /Reference path, not data/);
+    assert.match(chart.svg, /stroke="var\(--ref\)"/);
+    assert.match(chart.svg, /stroke-dasharray="14 6"/);
+    assert.ok(chart.legend.some((item) => item.label === "Ground beef" && item.dash === "" && item.dots === false));
+    assert.ok(chart.legend.some((item) => item.label === "All prices (headline CPI)" && item.dash === "6 4"));
+    assert.ok(chart.legend.some((item) => item.label === "Fed 2% target" && item.dash === "14 6"));
+    assert.ok(chart.legend.some((item) => item.label === "0% = Jan 2020 price" && item.dash === "3 4"));
+  });
+
+  it("compounds the Fed target from 100 on an indexed chart", () => {
+    const observations = [
+      { date: "2020-01-01", value: 50, provenance: "source" as const },
+      { date: "2021-01-01", value: 60, provenance: "source" as const },
+    ];
+    const prices = availableSeries({ id: "eggs", title: "Eggs", observations });
+    const cpi = availableSeries({ id: "cpi-u-headline", title: "Headline CPI-U", observations });
+    const chart = seriesToChart([prices, cpi], {
+      transform: "index100",
+      from: "2020-01-01",
+      overlay: true,
+      fedTarget: "index",
+    });
+    const fed = chart.points.filter((point) => point.reference);
+    const start = fed.find((point) => point.date === "2020-01-01");
+    const year = fed.find((point) => point.date === "2021-01-01");
+    assert.ok(start && year);
+    assert.ok(Math.abs(start.value - 100) < 1e-6);
+    assert.ok(Math.abs(year.value - 102) < 1e-6);
+    assert.equal(chart.legend.some((item) => item.label === "Fed 2% target"), true);
+  });
+
+  it("keeps the reference color at least 3:1 from the other lines on its chart", () => {
+    const css = readFileSync(new URL("../src/templates/site.css", import.meta.url), "utf8");
+    const blocks = [...css.matchAll(/:root \{([^}]+)\}/g)].map((match) => match[1] ?? "");
+    assert.ok(blocks.length >= 2);
+    for (const block of blocks) {
+      const colors = ["--plot-1", "--plot-2", "--ref"].map((token) => block.match(new RegExp(`${token}:\\s*(#[0-9a-fA-F]{6})`))?.[1]);
+      assert.ok(colors.every((color) => color));
+      for (let i = 0; i < colors.length; i += 1) {
+        for (let j = i + 1; j < colors.length; j += 1) {
+          const score = contrast(colors[i] ?? "", colors[j] ?? "");
+          assert.ok(score >= 3, `${colors[i]} vs ${colors[j]} is ${score.toFixed(2)}`);
+        }
+      }
+    }
   });
 });
 

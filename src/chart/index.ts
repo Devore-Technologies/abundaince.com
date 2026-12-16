@@ -46,11 +46,18 @@ export interface ChartOptions {
   labelEnds?: boolean;
   /** Prefix for vertical tick labels, such as "$". */
   tickPrefix?: string;
+  /** Compound a 2% a year reference path from the chart's base month. Not a data series. */
+  fedTarget?: "percent" | "index";
+  /** Name for the dotted zero line in the legend. */
+  zeroLabel?: string;
 }
 
 export interface ChartLegendItem {
   label: string;
   color: string;
+  /** Empty string is a solid stroke. */
+  dash: string;
+  dots: boolean;
 }
 
 export interface ChartPoint {
@@ -64,6 +71,8 @@ export interface ChartPoint {
   raw?: number;
   /** Headline CPI percent for this point's month. Null when that month has no published value. */
   cpiPercent?: number | null;
+  /** True for the Fed 2% reference path. It is not a published observation. */
+  reference?: boolean;
 }
 
 export interface ChartResult {
@@ -94,6 +103,13 @@ const CPI_LINE = "var(--cpi-line)";
 const SLATE = "var(--slate)";
 const LINE_1 = "var(--line-1)";
 const LINE_2 = "var(--line-2)";
+const PLOT_1 = "var(--plot-1)";
+const PLOT_2 = "var(--plot-2)";
+const REF = "var(--ref)";
+export const FED_TARGET_ID = "fed-2-target";
+export const FED_URL = "https://www.federalreserve.gov/monetarypolicy/files/FOMC_LongerRunGoals.pdf";
+export const FED_NOTE = "Reference path, not data. Compounds 2% a year from the base month. Not a forecast and not a published price.";
+const FED_DASH = "14 6";
 
 function isFaint(id: string, index: number, options: ChartOptions, faintFrom: number): boolean {
   return index >= faintFrom || (options.faintIds ?? []).includes(id);
@@ -109,6 +125,8 @@ function seriesColor(
   faintFrom: number,
   multi: boolean,
 ): string {
+  if (series.id === FED_TARGET_ID) return REF;
+  if (options.fedTarget) return index === 0 ? PLOT_1 : PLOT_2;
   if (multi) return index === 0 ? LINE_1 : LINE_2;
   if (isFaint(series.id, index, options, faintFrom)) return series.id.startsWith("cpi-u") ? CPI_LINE : SLATE;
   return lineColor(series, index, itemEnd, options, transform, scale);
@@ -134,6 +152,30 @@ function lineColor(
   return index === 0 ? INK : SLATE;
 }
 
+export function fedCitation(mode: "percent" | "index"): Series {
+  return {
+    schema_version: 1,
+    id: FED_TARGET_ID,
+    title: "Fed 2% target",
+    section: "cpi",
+    description: "Reference path, not data.",
+    status: "available",
+    source_org: "Federal Reserve",
+    source_url: FED_URL,
+    series_id: "FOMC longer-run goal",
+    units: mode === "percent"
+      ? "Change from the base month, compounding 2% a year"
+      : "Index, 100 at the base month, compounding 2% a year",
+    frequency: "monthly",
+    last_updated: "2026-01-27",
+    method_notes: FED_NOTE,
+    estimate: false,
+    ai_attribution: false,
+    gap_treatment: "none",
+    observations: [],
+  };
+}
+
 export function seriesToSvg(input: Series | readonly Series[], options: ChartOptions = {}): string {
   return seriesToChart(input, options).svg;
 }
@@ -144,7 +186,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const scale = options.scale ?? "linear";
   const compact = options.compact === true;
   const sized = options.size === 360 || options.size === 720;
-  const projected = project(seriesList, options);
+  const projected = withFedTarget(project(seriesList, options), options);
   const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows, options.size);
   const labelSize = sized || compact ? 12 : 18;
@@ -195,9 +237,9 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     .sort((left, right) => Number(isFaint(right.series.id, right.index, options, faintFrom)) - Number(isFaint(left.series.id, left.index, options, faintFrom)))
     .map(({ series, index }) => {
       const faint = isFaint(series.id, index, options, faintFrom);
-      const dashed = (options.dashIds ?? []).includes(series.id);
+      const dash = strokeDash(series.id, index, options, multi);
       const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi);
-      const stroke = dashed || (multi && index > 0) ? 1.25 : faint ? 1.5 : compact ? 2.4 : 3;
+      const stroke = series.id === FED_TARGET_ID ? 3 : dash ? 1.25 : faint ? 1.5 : compact ? 2.4 : 3;
       const maxGap = maxGapMonths(series.frequency);
       const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
       for (const point of plotted) {
@@ -209,6 +251,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
           x: xOf(point.date),
           y: yOf(point.value),
           note: point.note,
+          reference: series.id === FED_TARGET_ID,
         });
       }
       const showDots = plotted.filter((point) => point.value !== null).length <= 24 || series.frequency === "irregular";
@@ -223,8 +266,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
                 .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
                 .join("")
             : "";
-          const dash = dashed || (multi && index > 0) ? ` stroke-dasharray="${index % 2 === 0 ? "1.5 3" : "6 4"}"` : "";
-          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`;
+          const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
+          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>`;
           return `${path}${dots}`;
         })
         .join("");
@@ -242,14 +285,18 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const legendItems = projected.map((series, index) => ({
     label: series.label,
     color: seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi),
+    dash: strokeDash(series.id, index, options, multi),
+    dots: (options.unconnectedIds ?? []).includes(series.id),
   }));
+  if (options.zeroLabel) legendItems.push({ label: options.zeroLabel, color: MUTED, dash: "3 4", dots: false });
   const legend = sized || compact
     ? ""
     : legendItems
         .map((item, index) => {
           const x = frame.left + (index % 2) * 210;
           const y = 46 + Math.floor(index / 2) * 24;
-          return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${item.color}" stroke-width="5"/><text x="${x + 28}" y="${y + 6}" fill="${INK}" font-size="16" font-family="${FONT}">${escapeXml(shortLabel(item.label, 16))}</text>`;
+          const dashAttr = item.dash ? ` stroke-dasharray="${item.dash}"` : "";
+          return `<line x1="${x}" y1="${y}" x2="${x + 22}" y2="${y}" stroke="${item.color}" stroke-width="5"${dashAttr}/><text x="${x + 28}" y="${y + 6}" fill="${INK}" font-size="16" font-family="${FONT}">${escapeXml(shortLabel(item.label, 16))}</text>`;
         })
         .join("");
   const titleText = sized || compact ? "" : `<text x="${frame.left}" y="24" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
@@ -267,7 +314,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
         const anchor = x > frame.width - 96 ? "end" : "start";
         const labelX = anchor === "end" ? x - 6 : x + 6;
         const parts: string[] = [];
-        if (options.lineLabels || (!compact && multi)) {
+        if ((options.lineLabels || (!compact && multi)) && !(options.labelEnds && index > 0)) {
           parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
         }
         if (options.labelEnds && index === 0) {
@@ -278,7 +325,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
       }).join("")
     : "";
   const zeroLine = options.markZero && scale === "linear" && y.min < 0 && y.max > 0
-    ? `<line class="zero" x1="${frame.left}" y1="${yOf(0).toFixed(1)}" x2="${frame.width - frame.right}" y2="${yOf(0).toFixed(1)}" stroke="${GRID}" stroke-width="1.25" stroke-dasharray="3 4"/>`
+    ? `<line class="zero" x1="${frame.left}" y1="${yOf(0).toFixed(1)}" x2="${frame.width - frame.right}" y2="${yOf(0).toFixed(1)}" stroke="${MUTED}" stroke-width="1.25" stroke-dasharray="3 4"/>`
     : "";
   return {
     svg: svgShell(
@@ -316,16 +363,19 @@ export function percentSinceChart(
   const cpiBase = publishedBase(cpi, from);
   if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
   const itemPct = percentSeries(item, itemBase);
-  const cpiPct = percentSeries({ ...cpi, title: "Headline CPI-U" }, cpiBase);
+  const cpiPct = percentSeries({ ...cpi, title: "All prices (headline CPI)" }, cpiBase);
   const chart = seriesToChart([itemPct, cpiPct], {
     compact: true,
     keepFrequency: true,
-    faintFrom: 1,
+    faintIds: [cpi.id],
     signColor: true,
     markZero: true,
     tickSuffix: "%",
     title: item.title,
     yDomain,
+    fedTarget: "percent",
+    from,
+    zeroLabel: from.startsWith("2020-01") ? "0% = Jan 2020 price" : "0% at the base month",
   });
   const cpiByMonth = new Map(cpiPct.observations.map((observation) => [observation.date.slice(0, 7), observation.value]));
   const rawByDate = new Map(item.observations.map((observation) => [observation.date, observation.value]));
@@ -333,13 +383,15 @@ export function percentSinceChart(
     svg: chart.svg,
     title: chart.title,
     legend: chart.legend,
-    points: chart.points
-      .filter((point) => point.seriesIndex === 0)
-      .map((point) => ({
+    points: chart.points.flatMap((point) => {
+      if (point.reference) return [point];
+      if (point.seriesIndex !== 0) return [];
+      return [{
         ...point,
         raw: rawByDate.get(point.date) ?? undefined,
         cpiPercent: cpiByMonth.has(point.date.slice(0, 7)) ? cpiByMonth.get(point.date.slice(0, 7)) ?? null : null,
-      })),
+      }];
+    }),
   };
 }
 
@@ -407,7 +459,10 @@ export function barsToChart(bars: readonly BarSpec[], options: { title?: string;
     ),
     points,
     title: title || "Percent change",
-    legend: [],
+    legend: [
+      ...(drawn.some((bar) => bar.value < 0) ? [{ label: "Lower", color: ABUNDANCE, dash: "", dots: false }] : []),
+      ...(drawn.some((bar) => bar.value >= 0) ? [{ label: "Higher", color: SCARCITY, dash: "", dots: false }] : []),
+    ],
   };
 }
 
@@ -439,6 +494,42 @@ function layout(compact: boolean, legendRows = 1, size?: 360 | 720): { width: nu
   if (compact) return { width: 360, height: 236, left: 54, right: 12, top: 16, bottom: 58 };
   const top = 42 + legendRows * 26;
   return { width: 480, height: top + 328, left: 64, right: 16, top, bottom: 70 };
+}
+
+function strokeDash(id: string, index: number, options: ChartOptions, multi: boolean): string {
+  if (id === FED_TARGET_ID) return FED_DASH;
+  const dashed = (options.dashIds ?? []).includes(id);
+  if (dashed || (multi && index > 0)) return index % 2 === 0 ? "1.5 3" : "6 4";
+  return "";
+}
+
+function withFedTarget(projected: Projected[], options: ChartOptions): Projected[] {
+  if (options.fedTarget !== "percent" && options.fedTarget !== "index") return projected;
+  const fed = fedProjection(projected, options.fedTarget, options.from);
+  return fed ? [...projected, fed] : projected;
+}
+
+function fedProjection(projected: Projected[], mode: "percent" | "index", from: string | undefined): Projected | null {
+  const dates = projected.flatMap((series) => series.points.map((point) => point.date)).sort();
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  if (!first || !last) return null;
+  const base = `${(from ?? first).slice(0, 7)}-01`;
+  const end = `${last.slice(0, 7)}-01`;
+  if (end < base) return null;
+  const points: Point[] = [];
+  let date = base;
+  while (date <= end) {
+    const years = (monthIndex(date) - monthIndex(base)) / 12;
+    const grown = 1.02 ** years;
+    points.push({
+      date,
+      value: mode === "percent" ? (grown - 1) * 100 : 100 * grown,
+      note: FED_NOTE,
+    });
+    date = addMonths(date, 1);
+  }
+  return { id: FED_TARGET_ID, label: "Fed 2% target", frequency: "monthly", collapsedFrom: "", points };
 }
 
 function project(seriesList: Series[], options: ChartOptions): Projected[] {
