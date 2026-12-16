@@ -109,45 +109,50 @@ function renderAnswers(byId: Map<string, Series>): string {
   const hero = heroComparison(llm, cpi);
   const inflation = changeSince(cpi);
   if (!hero || !inflation) return "";
-  const dated = (series: Series, date: string) =>
-    series.frequency === "weekly" || series.frequency === "daily" || series.frequency === "irregular" ? formatDay(date) : formatMonth(date);
-  const picks: { name: string; percent: number; caption: string; source: string }[] = [{
-    name: "GPT-3 level token price",
-    percent: hero.llmPercent,
-    caption: `${quantity(hero.llmStart, llm.units)} on ${formatDay(hero.llmStartDate)}, then ${quantity(hero.llmEnd, llm.units)} on ${formatDay(hero.llmEndDate)}.`,
-    source: sourceLine(llm),
-  }];
-  for (const series of byId.values()) {
-    if (series.status !== "available") continue;
-    const change = changeSince(series);
-    if (!change) continue;
-    picks.push({
-      name: barName(series, series.title),
-      percent: change.percent,
-      caption: `${quantity(change.start, series.units)} on ${dated(series, change.startDate)}, then ${quantity(change.end, series.units)} on ${dated(series, change.endDate)}.`,
-      source: sourceLine(series),
+  const household = SECTION_PAGES.find((section) => section.id === "realflation");
+  const rises = (household?.seriesIds ?? [])
+    .map((id) => byId.get(id))
+    .filter((series): series is Series => series !== undefined && series.status === "available" && !isInterestRate(series))
+    .flatMap((series) => {
+      const change = changeSince(series);
+      if (!change || change.percent <= 0) return [];
+      return [{ series, change }];
     });
-  }
-  const drop = picks.reduce((best, item) => (item.percent < best.percent ? item : best));
-  const rise = picks.filter((item) => item !== drop).reduce((best, item) => (item.percent > best.percent ? item : best));
+  const top = rises.reduce((best, item) => (item.change.percent > best.change.percent ? item : best), rises[0]);
   const cards = [
-    answerCard("Biggest drop", drop),
-    answerCard("Biggest rise", rise),
+    answerCard("Biggest drop", {
+      name: "GPT-3 level token price",
+      percent: hero.llmPercent,
+      caption: plainSpan(hero.llmStart, hero.llmEnd, llm.units, hero.llmStartDate),
+      series: llm,
+    }),
+    top
+      ? answerCard("Biggest rise", {
+        name: barName(top.series, top.series.title),
+        percent: top.change.percent,
+        caption: plainSpan(top.change.start, top.change.end, top.series.units, top.change.startDate),
+        series: top.series,
+      })
+      : "",
     answerCard("Inflation", {
       name: "Headline CPI since January 2020",
       percent: inflation.percent,
-      caption: `${quantity(inflation.start, cpi.units)} on ${formatMonth(inflation.startDate)}, then ${quantity(inflation.end, cpi.units)} on ${formatMonth(inflation.endDate)}.`,
-      source: sourceLine(cpi),
+      caption: plainSpan(inflation.start, inflation.end, cpi.units, inflation.startDate),
+      series: cpi,
     }),
   ];
   return `<section class="answers" aria-label="Biggest drop, biggest rise, and inflation">${cards.join("")}</section>`;
 }
 
-function answerCard(label: string, item: { name: string; percent: number; caption: string; source: string }): string {
+function answerCard(label: string, item: { name: string; percent: number; caption: string; series: Series }): string {
   const tone = item.percent < 0 ? "down" : "up";
   const arrow = item.percent < 0 ? "↓" : "↑";
   const sign = item.percent < 0 ? "−" : "+";
-  return `<article class="answer ${tone}"><p class="dir">${escapeHtml(label)}</p><p class="answer-name">${escapeHtml(item.name)}</p><p class="answer-number"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(item.percent)}</p><p class="caption">${escapeHtml(item.caption)}</p>${item.source}</article>`;
+  return `<article class="answer ${tone}"><p class="dir">${escapeHtml(label)}</p><p class="answer-name">${escapeHtml(item.name)}</p><p class="answer-number"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(item.percent)}</p><p class="caption">${escapeHtml(item.caption)}</p>${sourceCite(item.series)}</article>`;
+}
+
+function isInterestRate(series: Series): boolean {
+  return /^percent$/i.test(series.units.trim()) || /\brate\b/i.test(series.title);
 }
 
 function renderHero(byId: Map<string, Series>): string {
@@ -169,7 +174,7 @@ function renderHero(byId: Map<string, Series>): string {
   const laterNote = later && later.date.slice(0, 7) > hero.llmEndDate.slice(0, 7)
     ? ` A later dot, ${formatDay(later.date)}, sits past the last CPI month and is not in the percent.`
     : "";
-  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="dir">Down</p><p class="hero-number"><span class="arrow" aria-hidden="true">↓</span> −${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(quantity(hero.llmStart, llm.units))} on ${escapeHtml(formatDay(hero.llmStartDate))}, then ${escapeHtml(quantity(hero.llmEnd, llm.units))} on ${escapeHtml(formatDay(hero.llmEndDate))}.</p></article><article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}</p><p class="caption">Headline CPI: ${escapeHtml(quantity(hero.cpiStart, cpi.units))} in ${escapeHtml(formatMonth(hero.cpiStartDate))}, then ${escapeHtml(quantity(hero.cpiEnd, cpi.units))} in ${escapeHtml(formatMonth(hero.cpiEndDate))}.</p></article></div>${responsiveFigure(drawn, { scale: "log", title: "Price per 1M tokens", unconnectedIds: [llm.id], faintIds: epochSeries ? [epochSeries.id] : [], dashIds: epochSeries ? [epochSeries.id] : [], lineLabels: true, labelEnds: true, tickPrefix: "$" }, drawn, "level", cpi, `Log scale, dollars per 1M tokens. Dots are days a price was read and are not connected. Epoch is the thin dashed line.${laterNote} The percent uses the last price in a month that also has headline CPI.`, true)}${cpiNowPanel(hero, cpi)}<p class="key"><span class="swatch down">Down</span><span class="swatch up">Up</span><span class="swatch epoch">Epoch is the dashed line</span></p></section>`;
+  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="dir">Down</p><p class="hero-number"><span class="arrow" aria-hidden="true">↓</span> −${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(plainSpan(hero.llmStart, hero.llmEnd, llm.units, hero.llmStartDate))}.</p></article><article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}</p><p class="caption">Headline CPI: ${escapeHtml(plainSpan(hero.cpiStart, hero.cpiEnd, "", hero.cpiStartDate))}. ${escapeHtml(cpi.units)}.</p></article></div>${responsiveFigure(drawn, { scale: "log", title: "Price per 1M tokens", unconnectedIds: [llm.id], faintIds: epochSeries ? [epochSeries.id] : [], dashIds: epochSeries ? [epochSeries.id] : [], lineLabels: true, labelEnds: true, tickPrefix: "$" }, drawn, "level", cpi, `Log scale, dollars per 1M tokens. Dots are days a price was read and are not connected. Epoch is the thin dashed line.${laterNote} The percent uses the last price in a month that also has headline CPI.`, true)}${cpiNowPanel(hero, cpi)}<p class="key"><span class="swatch down">Down</span><span class="swatch up">Up</span><span class="swatch epoch">Epoch is the dashed line</span></p></section>`;
 }
 
 function cpiNowPanel(hero: { cpiStart: number; cpiEnd: number; cpiStartDate: string; cpiEndDate: string }, cpi: Series): string {
@@ -302,7 +307,7 @@ function renderChangeSection(
   const ids = (catalog?.seriesIds ?? []).filter((id) => id !== "new-home-price-quarterly");
   const changes = ids
     .map((id) => byId.get(id))
-    .filter((series): series is Series => series !== undefined && series.status === "available")
+    .filter((series): series is Series => series !== undefined && series.status === "available" && !isInterestRate(series))
     .map((series) => changeSince(series))
     .filter((change): change is SinceBase => change !== null);
   if (cpi && cpi.status === "available" && sectionId === "realflation" && !changes.some((change) => change.id === cpi.id)) {
@@ -325,7 +330,7 @@ function renderChangeSection(
         updated: series?.last_updated ?? "",
         stale: series ? isStale(series, cpi) : false,
         notes: [
-          `${formatFull(change.start)} on ${change.startDate} to ${formatFull(change.end)} on ${change.endDate}.`,
+          `${plainSpan(change.start, change.end, series?.units ?? "", change.startDate)}.`,
           ...(series?.derived ? ["Derived."] : []),
           ...(series?.method_notes.trim() ? [series.method_notes.trim()] : []),
         ],
@@ -458,7 +463,7 @@ function sparkFigure(result: ChartResult, series: Series, name: string): string 
         x: Math.round(point.x * 10) / 10,
         y: Math.round(point.y * 10) / 10,
         when: whenLabel(point.date, series.frequency),
-        price: `${formatFull(raw)} ${series.units}`,
+        price: quantity(raw, series.units),
         since,
         cpi,
       };
@@ -857,10 +862,27 @@ function jsonForScript(value: unknown): string {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
 
+function shortWhen(date: string): string {
+  const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
+  return `${month} ${date.slice(0, 4)}`;
+}
+
+function unitPhrase(units: string): string {
+  const per = units.match(/\bper\s+(.+)$/i)?.[1]?.trim();
+  if (!per) return "";
+  const words = per.replace(/^1m\b/i, "1M");
+  return ` per ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
+}
+
+function plainSpan(start: number, end: number, units: string, startDate: string): string {
+  if (/USD|dollar/i.test(units)) return `${formatMoney(start)}${unitPhrase(units)} in ${shortWhen(startDate)}, now ${formatMoney(end)}`;
+  return `${formatFull(start)} in ${shortWhen(startDate)}, now ${formatFull(end)}`;
+}
+
 function quantity(value: number, units: string): string {
-  const text = formatFull(value);
-  if (/USD|dollar/i.test(units)) return `$${text} (${units})`;
-  return `${text} ${units}`;
+  if (/USD|dollar/i.test(units)) return `${formatMoney(value)}${unitPhrase(units)}`;
+  if (/^percent$/i.test(units.trim())) return `${formatFull(value)}%`;
+  return `${formatFull(value)} ${units}`;
 }
 
 function gapNotes(seriesList: Series[]): string {

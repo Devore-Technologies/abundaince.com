@@ -8,7 +8,7 @@ Design the 360px chart and the 390px page first. A second layout at 720px appear
 
 ## Answer first
 
-The first thing on the home page is three cards: biggest drop, biggest rise, and inflation. Each card is computed from published values and shows the name, the percent, both values, the units, the dates, and the source. The rest of the page explains those answers. It does not introduce a new claim the cards left out.
+The first thing on the home page is three cards: biggest drop, biggest rise, and inflation. Each card is computed from published values. Biggest rise is the largest rise in a household price since January 2020. A percent change is for a price or an index, never for a rate. An interest rate is not shown as a percent change next to prices. Each card uses plain money copy, such as "$60 per 1M tokens in Nov 2021, now $0.20", and a one-line source with the citation tip. The tip holds the series ID, units, as-of date, and method link. The rest of the page explains those answers. It does not introduce a new claim the cards left out.
 
 ## Section order
 
@@ -24,7 +24,7 @@ Teal with a down arrow means a lower price. Coral with an up arrow means a highe
 
 ## Copy
 
-Write about an 8th-grade reading level. Short sentences. Name the thing, then the number. Do not say a price moved because of AI, or that a group "hasn't gotten the memo." Round percents to one decimal and print the raw values beside them. Axis labels are whole numbers when the value is within 0.05 of an integer. Dollar prices get a `$`.
+Write about an 8th-grade reading level. Short sentences. Name the thing, then the number. Do not say a price moved because of AI, or that a group "hasn't gotten the memo." Round percents to one decimal and print the raw values beside them. A percent applies to a price or an index, never to a rate. Axis labels are whole numbers when the value is within 0.05 of an integer. Dollar prices get a `$`. A whole dollar is `$60`. A small dollar amount keeps two decimals, so `$0.20`, not `$0.2`. Say `$60 per 1M tokens in Nov 2021, now $0.20`. Do not write `(USD per 1M tokens)` or the word Percent next to a dollar amount.
 
 ## Type scale
 
