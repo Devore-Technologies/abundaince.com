@@ -99,7 +99,55 @@ export function renderSite(series: Series[]): SitePage[] {
 
 function renderHome(byId: Map<string, Series>): string {
   const reference = byId.get("cpi-u-headline");
-  return `${renderHero(byId)}${renderCheaper(byId, reference)}${renderSinceGrid(byId)}${renderHousingGlance(byId)}${renderCpiGlance(byId)}${renderMeasure()}`;
+  return `${renderAnswers(byId)}${renderHero(byId)}${renderCheaper(byId, reference)}${renderSinceGrid(byId)}${renderHousingGlance(byId)}${renderCpiGlance(byId)}${renderMeasure()}`;
+}
+
+function renderAnswers(byId: Map<string, Series>): string {
+  const cpi = byId.get("cpi-u-headline");
+  const llm = byId.get(HERO_LLM_ID);
+  if (!cpi || cpi.status !== "available" || !llm || llm.status !== "available") return "";
+  const hero = heroComparison(llm, cpi);
+  const inflation = changeSince(cpi);
+  if (!hero || !inflation) return "";
+  const dated = (series: Series, date: string) =>
+    series.frequency === "weekly" || series.frequency === "daily" || series.frequency === "irregular" ? formatDay(date) : formatMonth(date);
+  const picks: { name: string; percent: number; caption: string; source: string }[] = [{
+    name: "GPT-3 level token price",
+    percent: hero.llmPercent,
+    caption: `${quantity(hero.llmStart, llm.units)} on ${formatDay(hero.llmStartDate)}, then ${quantity(hero.llmEnd, llm.units)} on ${formatDay(hero.llmEndDate)}.`,
+    source: sourceLine(llm),
+  }];
+  for (const series of byId.values()) {
+    if (series.status !== "available") continue;
+    const change = changeSince(series);
+    if (!change) continue;
+    picks.push({
+      name: barName(series, series.title),
+      percent: change.percent,
+      caption: `${quantity(change.start, series.units)} on ${dated(series, change.startDate)}, then ${quantity(change.end, series.units)} on ${dated(series, change.endDate)}.`,
+      source: sourceLine(series),
+    });
+  }
+  const drop = picks.reduce((best, item) => (item.percent < best.percent ? item : best));
+  const rise = picks.filter((item) => item !== drop).reduce((best, item) => (item.percent > best.percent ? item : best));
+  const cards = [
+    answerCard("Biggest drop", drop),
+    answerCard("Biggest rise", rise),
+    answerCard("Inflation", {
+      name: "Headline CPI since January 2020",
+      percent: inflation.percent,
+      caption: `${quantity(inflation.start, cpi.units)} on ${formatMonth(inflation.startDate)}, then ${quantity(inflation.end, cpi.units)} on ${formatMonth(inflation.endDate)}.`,
+      source: sourceLine(cpi),
+    }),
+  ];
+  return `<section class="answers" aria-label="Biggest drop, biggest rise, and inflation">${cards.join("")}</section>`;
+}
+
+function answerCard(label: string, item: { name: string; percent: number; caption: string; source: string }): string {
+  const tone = item.percent < 0 ? "down" : "up";
+  const arrow = item.percent < 0 ? "↓" : "↑";
+  const sign = item.percent < 0 ? "−" : "+";
+  return `<article class="answer ${tone}"><p class="dir">${escapeHtml(label)}</p><p class="answer-name">${escapeHtml(item.name)}</p><p class="answer-number"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(item.percent)}</p><p class="caption">${escapeHtml(item.caption)}</p>${item.source}</article>`;
 }
 
 function renderHero(byId: Map<string, Series>): string {
@@ -135,29 +183,28 @@ function renderCheaper(byId: Map<string, Series>, reference: Series | undefined)
 }
 
 function renderHousingGlance(byId: Map<string, Series>): string {
-  const ids = ["fhfa-purchase-only", "rents", "mortgage-payment-median-home"];
-  const cards = ids.map((id) => {
-    const series = byId.get(id);
-    if (!series || series.status !== "available") return "";
-    const change = changeSince(series);
-    if (!change) return "";
-    const tone = change.percent < 0 ? "down" : "up";
-    const arrow = change.percent < 0 ? "↓" : "↑";
-    const sign = change.percent < 0 ? "−" : "+";
-    return `<article class="${tone}"><h3><a href="/series/${escapeHtml(series.id)}/">${escapeHtml(barName(series, series.title))}</a></h3><p class="dir">${tone === "down" ? "Down" : "Up"}</p><p class="glance-stat ${tone}"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(change.percent)}</p></article>`;
-  }).join("");
-  return `<section class="section home-section" id="housing"><h2>Housing</h2><p class="lede">Home prices, rents, and the mortgage payment since January 2020.</p><div class="glance">${cards}</div><p class="more"><a href="/housing/">Housing charts</a></p></section>`;
+  const chart = renderChangeSection(
+    byId,
+    "housing",
+    "Since January 2020",
+    "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.",
+    { embed: true, caption: "Percent change since January 2020." },
+  );
+  return `<section class="section home-section" id="housing"><h2>Housing</h2><p class="lede">Home prices, rents, and the mortgage payment since January 2020.</p>${chart}<p class="more"><a href="/housing/">Housing charts</a></p></section>`;
 }
 
 function renderCpiGlance(byId: Map<string, Series>): string {
   const headline = byId.get("cpi-u-headline");
   const core = byId.get("cpi-u-core");
+  const chart = headline && core && headline.status === "available" && core.status === "available"
+    ? responsiveFigure([headline, core], { transform: "level", from: "2000-01-01", title: "Headline and core CPI" }, [headline, core], "level", headline, "Since 2000. Earlier values are in the data file.")
+    : "";
   const lines = [headline, core].filter((series): series is Series => series !== undefined && series.status === "available").map((series) => latestLine(series)).join("");
-  return `<section class="section home-section" id="cpi"><h2>Official CPI</h2><p class="lede">The Bureau of Labor Statistics index for city prices, copied as published.</p>${lines}<p class="more"><a href="/cpi/">CPI groups</a></p></section>`;
+  return `<section class="section home-section" id="cpi"><h2>Official CPI</h2><p class="lede">The Bureau of Labor Statistics index for city prices, copied as published.</p>${chart}${lines}<p class="more"><a href="/cpi/">CPI groups</a></p></section>`;
 }
 
 function renderMeasure(): string {
-  return `<section class="section home-section" id="measure"><h2>How we measure</h2><p class="lede">Every figure is copied from a public source, and a month with no source value is left blank.</p><p class="more"><a href="/methodology/">Methodology and sources</a></p></section>`;
+  return `<section class="section home-section" id="measure"><details class="notes"><summary>How we measure</summary><p>Every figure is copied from a public source, and a month with no source value is left blank.</p><p><a href="/methodology/">Methodology and sources</a></p></details></section>`;
 }
 
 function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined): string {
@@ -243,7 +290,13 @@ function renderCpi(lede: string, byId: Map<string, Series>, reference: Series | 
   return `<section class="section section-cpi" id="cpi"><h1>Official CPI</h1><p class="lede">${escapeHtml(lede)}</p>${big}<h2>Not seasonally adjusted</h2>${renderMultipleGrid(nsa, byId, reference, headline)}<h2>Seasonally adjusted</h2>${renderMultipleGrid(sa, byId, reference, headlineSa)}</section>`;
 }
 
-function renderChangeSection(byId: Map<string, Series>, sectionId: string, title: string, lede: string): string {
+function renderChangeSection(
+  byId: Map<string, Series>,
+  sectionId: string,
+  title: string,
+  lede: string,
+  options: { embed?: boolean; caption?: string } = {},
+): string {
   const catalog = SECTION_PAGES.find((section) => section.id === sectionId);
   const cpi = byId.get("cpi-u-headline");
   const ids = (catalog?.seriesIds ?? []).filter((id) => id !== "new-home-price-quarterly");
@@ -292,7 +345,10 @@ function renderChangeSection(byId: Map<string, Series>, sectionId: string, title
     .filter((series): series is Series => series !== undefined)
     .map((series) => sourceLine(series))
     .join("");
-  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.</p><figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">Tap a bar for the raw values and the source.</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details></section>`;
+  const caption = options.caption ?? "Tap a bar for the raw values and the source.";
+  const body = `<figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details>`;
+  if (options.embed) return body;
+  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.</p>${body}</section>`;
 }
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
