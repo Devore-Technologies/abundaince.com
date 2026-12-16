@@ -92,6 +92,8 @@ const ABUNDANCE = "var(--abundance)";
 const SCARCITY = "var(--scarcity)";
 const CPI_LINE = "var(--cpi-line)";
 const SLATE = "var(--slate)";
+const LINE_1 = "var(--line-1)";
+const LINE_2 = "var(--line-2)";
 
 function isFaint(id: string, index: number, options: ChartOptions, faintFrom: number): boolean {
   return index >= faintFrom || (options.faintIds ?? []).includes(id);
@@ -105,7 +107,9 @@ function seriesColor(
   transform: string,
   scale: string,
   faintFrom: number,
+  multi: boolean,
 ): string {
+  if (multi) return index === 0 ? LINE_1 : LINE_2;
   if (isFaint(series.id, index, options, faintFrom)) return series.id.startsWith("cpi-u") ? CPI_LINE : SLATE;
   return lineColor(series, index, itemEnd, options, transform, scale);
 }
@@ -182,6 +186,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     })
     .join("");
 
+  const multi = projected.length > 1;
   const itemEnd = [...(projected[0]?.points ?? [])].reverse().find((point) => point.value !== null)?.value ?? 0;
   const faintFrom = options.faintFrom ?? Number.POSITIVE_INFINITY;
   const points: ChartPoint[] = [];
@@ -191,8 +196,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     .map(({ series, index }) => {
       const faint = isFaint(series.id, index, options, faintFrom);
       const dashed = (options.dashIds ?? []).includes(series.id);
-      const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom);
-      const stroke = dashed ? 1 : faint ? 1.5 : compact ? 2.4 : 3;
+      const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi);
+      const stroke = dashed || (multi && index > 0) ? 1.25 : faint ? 1.5 : compact ? 2.4 : 3;
       const maxGap = maxGapMonths(series.frequency);
       const plotted = series.points.map((point) => (scale === "log" && point.value !== null && point.value <= 0 ? { ...point, value: null } : point));
       for (const point of plotted) {
@@ -218,7 +223,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
                 .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
                 .join("")
             : "";
-          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"${dashed ? ` stroke-dasharray="4 3"` : ""}/>`;
+          const dash = dashed || (multi && index > 0) ? ` stroke-dasharray="${index % 2 === 0 ? "1.5 3" : "6 4"}"` : "";
+          const path = dotsOnly ? "" : `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`;
           return `${path}${dots}`;
         })
         .join("");
@@ -235,7 +241,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const axis = xAxisMarkup(sortedDates[0] ?? "", sortedDates.at(-1) ?? "", xOf, frame, labelSize);
   const legendItems = projected.map((series, index) => ({
     label: series.label,
-    color: seriesColor(series, index, itemEnd, options, transform, scale, faintFrom),
+    color: seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi),
   }));
   const legend = sized || compact
     ? ""
@@ -249,19 +255,19 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const titleText = sized || compact ? "" : `<text x="${frame.left}" y="24" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
   const axisSentence = axis.summary ? ` Horizontal axis: ${axis.summary}.` : "";
-  const marks = options.lineLabels || options.labelEnds
+  const marks = options.lineLabels || options.labelEnds || (!compact && multi)
     ? projected.map((series, index) => {
         const plotted = series.points.filter((point) => point.value !== null && !(scale === "log" && point.value <= 0));
         const first = plotted[0];
         const last = plotted[plotted.length - 1];
         if (!first || !last || first.value === null || last.value === null) return "";
-        const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom);
+        const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi);
         const x = xOf(last.date);
         const y = yOf(last.value);
         const anchor = x > frame.width - 96 ? "end" : "start";
         const labelX = anchor === "end" ? x - 6 : x + 6;
         const parts: string[] = [];
-        if (options.lineLabels) {
+        if (options.lineLabels || (!compact && multi)) {
           parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
         }
         if (options.labelEnds && index === 0) {

@@ -73,10 +73,11 @@ describe("published series", () => {
     assert.match(home.html, /class="chart-title">Price per 1M tokens</);
     assert.match(home.html, /What \$100 of 2021 stuff costs now/);
     assert.match(home.html, /\$120\.90/);
-    assert.match(home.html, /stroke-dasharray="4 3"/);
+    assert.match(home.html, /stroke-dasharray="6 4"/);
     assert.match(home.html, />\$60</);
     assert.match(home.html, />\$0\.20</);
-    assert.match(home.html, /class="chart-legend"/);
+    assert.match(home.html, /class="line-label"/);
+    assert.equal(home.html.includes("chart-legend"), false);
     assert.match(home.html, /<svg/);
     assert.match(home.html, /AI prices fell/);
     const hero = heroComparison(series.find((item) => item.id === HERO_LLM_ID)!, headline);

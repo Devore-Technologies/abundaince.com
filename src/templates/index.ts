@@ -170,29 +170,26 @@ function renderSection(id: string, byId: Map<string, Series>, reference: Series 
   return "";
 }
 
-const FEATURED_TOKEN_IDS = ["llm-token-mmlu-gpt3-blend", "llm-token-mmlu-gpt4-blend", "llm-token-gpqa-blend"] as const;
+const FEATURED_TOKEN_IDS = ["llm-token-mmlu-gpt3-blend", "llm-token-mmlu-gpt4-blend"] as const;
 
 function featuredTokenChart(byId: Map<string, Series>, reference: Series | undefined): string {
   const token = FEATURED_TOKEN_IDS
     .map((id) => byId.get(id))
     .filter((series): series is Series => series !== undefined && series.status === "available");
-  const epoch = byId.get(EPOCH_LLM_ID);
-  const epochSeries = epoch && epoch.status === "available" ? { ...epoch, title: `Epoch ${epoch.last_updated}` } : undefined;
-  const featured = epochSeries ? [...token, epochSeries] : token;
-  const domain = positiveDomain(featured);
+  const domain = positiveDomain(token);
   const tokenIds = token.map((series) => series.id);
-  if (featured.length === 0) return "";
-  const titled = featured.map((series) => ({
+  if (token.length === 0) return "";
+  const titled = token.map((series) => ({
     ...series,
-    title: series.id.startsWith("llm-token-") ? series.series_id.replace(" / blend", "") : series.title,
+    title: series.series_id.replace(" / blend", ""),
   }));
   return responsiveFigure(
     titled,
-    { scale: "log", title: "Token prices", yDomain: domain, unconnectedIds: tokenIds, faintIds: epochSeries ? [epochSeries.id] : [] },
+    { scale: "log", title: "Token prices", yDomain: domain, unconnectedIds: tokenIds },
     titled,
     "level",
     reference,
-    "Log scale. Dots are dates a price was read. They are not connected. The slate line is Epoch's GPT-3 series, last updated on the date in its name.",
+    "Log scale. Dots are dates a price was read. They are not connected. Each series has its own line style.",
     true,
   );
 }
@@ -202,7 +199,7 @@ function renderAi(lede: string, byId: Map<string, Series>, reference: Series | u
   const token = [...byId.values()].filter((series) => series.id.startsWith("llm-token-") && series.id.endsWith("-blend") && series.status === "available");
   const domain = positiveDomain(token.length > 0 ? token : llm);
   const featuredChart = featuredTokenChart(byId, reference);
-  const featuredIds = new Set(["llm-token-mmlu-gpt3-blend", "llm-token-mmlu-gpt4-blend", "llm-token-gpqa-blend"]);
+  const featuredIds = new Set<string>(FEATURED_TOKEN_IDS);
   const otherBlends = token.filter((series) => !featuredIds.has(series.id));
   const otherGrid = otherBlends.length === 0
     ? ""
@@ -218,6 +215,8 @@ function renderAi(lede: string, byId: Map<string, Series>, reference: Series | u
   const tokenGrid = tokenParts.length === 0
     ? ""
     : `<h2>Input and output</h2><p class="lede">The cheapest input and the cheapest output among models that clear the same bar. The model can differ from the blend.</p><div class="multiples">${tokenParts.map((series) => logMultiple(series, reference, domain)).join("")}</div>`;
+  const epoch = byId.get(EPOCH_LLM_ID);
+  const epochHeading = epoch && epoch.status === "available" ? `Epoch ${epoch.last_updated}` : "Epoch";
   const grids = [...groups].map(([name, rows]) => `<h2>${escapeHtml(name)}</h2><div class="multiples">${rows.map((series) => logMultiple(series, reference, domain)).join("")}</div>`).join("");
   const tax = byId.get("tax-preparation");
   const cpi = byId.get("cpi-u-headline");
@@ -228,7 +227,7 @@ function renderAi(lede: string, byId: Map<string, Series>, reference: Series | u
   const soon = missing.length === 0
     ? ""
     : `<p class="soon"><strong>No public data yet.</strong> ${missing.map((series) => `<a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a>`).join(", ")}.</p>`;
-  return `<section class="section section-ai-deflation" id="cheaper"><h1>Getting cheaper</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${otherGrid}${tokenGrid}<h2>Epoch</h2>${grids}${taxChart}${soon}</section>`;
+  return `<section class="section section-ai-deflation" id="cheaper"><h1>Getting cheaper</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${otherGrid}${tokenGrid}<h2>${escapeHtml(epochHeading)}</h2>${grids}${taxChart}${soon}</section>`;
 }
 
 function renderCpi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
@@ -420,12 +419,8 @@ function responsiveFigure(
 
 function chartChrome(result: ChartResult): string {
   if (result.legend.length === 0 && !result.title) return "";
-  const title = result.title ? `<p class="chart-title">${escapeHtml(result.title)}</p>` : "";
-  const items = result.legend
-    .map((item) => `<li><span class="legend-swatch" style="background:${escapeHtml(item.color)}"></span>${escapeHtml(item.label)}</li>`)
-    .join("");
-  const legend = items ? `<ul class="chart-legend">${items}</ul>` : "";
-  return `<div class="chart-chrome">${title}${legend}</div>`;
+  if (!result.title) return "";
+  return `<div class="chart-chrome"><p class="chart-title">${escapeHtml(result.title)}</p></div>`;
 }
 
 function figure(

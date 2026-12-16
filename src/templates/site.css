@@ -9,6 +9,8 @@
   --abundance: #0b6b58;
   --scarcity: #a3411e;
   --cpi-line: #5c6770;
+  --line-1: #04261c;
+  --line-2: #1f7a62;
   --slate: #3d5a73;
   --focus: #0b6b58;
   --stale-bg: #f3d2c4;
@@ -28,6 +30,8 @@
     --abundance: #7debc8;
     --scarcity: #f3b48a;
     --cpi-line: #b7c0c6;
+    --line-1: #5ee0b5;
+    --line-2: #1f7a62;
     --slate: #9eb4c9;
     --focus: #7debc8;
     --stale-bg: #5a2e1c;
