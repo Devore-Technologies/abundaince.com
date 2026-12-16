@@ -257,6 +257,20 @@ describe("seriesToSvg", () => {
     assert.ok(chart.points[1].x < chart.points[0].x);
   });
 
+  it("draws 360 and 720 layouts with 12px text and keeps the title out of the svg", () => {
+    for (const size of [360, 720] as const) {
+      const chart = seriesToChart(span("2020-01-01", "2026-10-01"), { title: "Household", size });
+      assert.match(chart.svg, new RegExp(`viewBox="0 0 ${size} `));
+      assert.match(chart.svg, /font-size="12"/);
+      assert.equal(/<text[^>]*font-size="22"/.test(chart.svg), false);
+      assert.equal(chart.title, "Household");
+      assert.equal(chart.legend.length, 1);
+      assertNoOverlap(chart.svg);
+      const labels = axisLabels(chart.svg);
+      assert.ok(labels.every((label) => label.size >= 12));
+    }
+  });
+
   it("labels a multi-year axis with years and keeps the labels apart", () => {
     const chart = seriesToChart(span("2020-01-01", "2026-10-01"), { title: "Household" });
     const labels = axisLabels(chart.svg);

@@ -67,6 +67,11 @@ describe("published series", () => {
     const headlinePage = pages.find((page) => page.path === "series/cpi-u-headline/index.html");
     assert.ok(home && stockImages && headlinePage);
     assert.equal((home.html.match(/Series not available yet/g) ?? []).length, 0);
+    assert.match(home.html, /class="chart-sizes"/);
+    assert.match(home.html, /class="chart size-360"/);
+    assert.match(home.html, /class="chart size-720"/);
+    assert.match(home.html, /class="chart-title">Indexed to 100</);
+    assert.match(home.html, /class="chart-legend"/);
     assert.match(home.html, /<svg/);
     assert.match(home.html, /AI prices fell/);
     const hero = heroComparison(series.find((item) => item.id === HERO_LLM_ID)!, headline);
