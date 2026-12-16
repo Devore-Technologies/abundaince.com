@@ -85,6 +85,41 @@ a:hover {
   border: 0;
 }
 
+.answers {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.4rem 0 1.2rem;
+}
+
+.answer {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 0.85rem 0.9rem 0.4rem;
+}
+
+.answer-name {
+  margin: 0.15rem 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.answer-number {
+  margin: 0.1rem 0 0.35rem;
+  font-size: 2rem;
+  font-weight: 750;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.answer.down .answer-number {
+  color: var(--abundance);
+}
+
+.answer.up .answer-number {
+  color: var(--scarcity);
+}
+
 .gap,
 .shared-note,
 .outlier {
@@ -736,8 +771,9 @@ footer {
   }
 
   .hero-stats,
-  .glance {
-    grid-template-columns: 1fr 1fr;
+  .glance,
+  .answers {
+    grid-template-columns: 1fr 1fr 1fr;
   }
 
   .spark-grid,
