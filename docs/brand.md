@@ -18,7 +18,7 @@ Light is the default (`data-theme="light"`), on paper `#FAF8F4`:
 | Card | `#FFFFFF` |  |
 | Grid and rules | `#E5E0D8` |  |
 
-Dark mode is optional (`data-theme="dark"`), not automatic from `prefers-color-scheme`. A `Light | Dark` toggle in the header persists the choice in `localStorage` and can be overridden with `?theme=dark` or `?theme=light`. Dark paper `#141413`, cards `#1C1B19`, ink `#F5F2EB`, muted `#A8A29E`, abundance `#38BDF8`, scarcity `#FB923C`, rules `#2E2C28`. Cards stay flat: `1px` hairline borders and no drop shadows.
+Dark mode is optional (`data-theme="dark"`), not automatic from `prefers-color-scheme`. A compact icon toggle in the header persists the choice in `localStorage` and can be overridden with `?theme=dark` or `?theme=light`. Dark paper `#141413`, cards `#1C1B19`, ink `#F5F2EB`, muted `#A8A29E`, abundance `#38BDF8`, scarcity `#FB923C`, rules `#2E2C28`. Cards stay flat: `1px` hairline borders and no drop shadows.
 
 Charts use these as CSS variables (`--abundance`, `--scarcity`, `--cpi-line`, `--ink`, `--slate`, `--grid`) so the same SVG follows the theme.
 

@@ -54,8 +54,21 @@ export const DEEP_NAV = [
   ["/sources/", "Sources"],
 ] as const;
 
+const SUN_ICON = `<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M12 3.2v1.8M12 19v1.8M4.9 4.9l1.3 1.3M17.8 17.8l1.3 1.3M3.2 12h1.8M19 12h1.8M4.9 19.1l1.3-1.3M17.8 6.2l1.3-1.3"/></svg>`;
+const MOON_ICON = `<svg class="theme-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M15.2 4.2A8.2 8.2 0 1 0 20 14.6 6.2 6.2 0 0 1 15.2 4.2z"/></svg>`;
+const CARET_ICON = `<svg class="board-caret" viewBox="0 0 12 8" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M1.4 1.6 6 6.2 10.6 1.6"/></svg>`;
+const SEARCH_ICON = `<svg class="board-search-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="m16.2 16.2 4.2 4.2"/></svg>`;
+
 export function themeToggle(): string {
-  return `<div class="theme-toggle" role="group" aria-label="Color theme"><button type="button" class="theme-btn" data-theme-set="light" aria-pressed="true">Light</button><button type="button" class="theme-btn" data-theme-set="dark" aria-pressed="false">Dark</button></div>`;
+  return `<div class="theme-toggle" role="group" aria-label="Color theme"><button type="button" class="theme-btn" data-theme-set="light" aria-pressed="true" aria-label="Switch to light mode">${SUN_ICON}</button><button type="button" class="theme-btn" data-theme-set="dark" aria-pressed="false" aria-label="Switch to dark mode">${MOON_ICON}</button></div>`;
+}
+
+export function sectionNav(current = ""): string {
+  return DEEP_NAV.map(([href, label]) => {
+    const id = href.replace(/^\/|\/$/g, "");
+    const on = current === id;
+    return `<a href="${escapeHtml(href)}"${on ? ' aria-current="page"' : ""}>${escapeHtml(label)}</a>`;
+  }).join("");
 }
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -238,7 +251,7 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   const selected = rows.find((row) => row.id === selectedId);
   const selectedStart = selected ? maxStartCaption(publishedStartYear(firstPublished(selected.series)?.date)) : "";
   const word = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
-  const nav = DEEP_NAV.map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("");
+  const nav = sectionNav();
   const ranges = [
     ["1y", "1Y", "Last 12 months"],
     ["chatgpt", "ChatGPT", "Since ChatGPT"],
@@ -275,7 +288,7 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
     return `<button type="button" class="board-pill" data-filter="${id}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(label)}</button>`;
   }).join("");
   const filterOptions = filters.map(([id, label], index) => `<option value="${id}"${index === 0 ? " selected" : ""}>${escapeHtml(label)}</option>`).join("");
-  const controls = `<div class="board-controls"><div class="range-pills" role="group" aria-label="Timeframe">${rangePills}</div><div class="board-filter-wrap"><label class="sr-only" for="board-filter">Price category</label><select id="board-filter" class="board-filter-select">${filterOptions}</select></div><div class="board-filters" role="group" aria-label="Price category">${filterPills}</div><div class="board-sort"><label class="sr-only" for="board-sort">Sort prices</label><select id="board-sort" class="board-sort-select">${sortOptions}</select></div></div>`;
+  const controls = `<div class="board-controls"><div class="range-pills" role="group" aria-label="Timeframe">${rangePills}</div><div class="board-toolbar"><div class="board-filter-wrap"><label class="sr-only" for="board-filter">Price category</label><select id="board-filter" class="board-filter-select">${filterOptions}</select>${CARET_ICON}</div><div class="board-filters" role="group" aria-label="Price category">${filterPills}</div><div class="board-sort"><label class="sr-only" for="board-sort">Sort prices</label><select id="board-sort" class="board-sort-select">${sortOptions}</select>${CARET_ICON}</div><button type="button" class="board-search-toggle" aria-label="Search prices" aria-expanded="false" aria-controls="board-search">${SEARCH_ICON}</button><label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off"></div></div>`;
   const listHead = `<div class="board-list-head"><h2 class="board-heading">Price Board</h2><button type="button" class="board-range-label" aria-label="Percent change, biggest increase first. Activate for biggest drop">${escapeHtml(rangeHeader(DEFAULT_RANGE))}</button></div>`;
   const moreCount = Math.max(0, rows.length - BOARD_PREVIEW);
   const more = `<button type="button" class="board-more"${moreCount === 0 ? " hidden" : ""}>Show all ${rows.length} items (${moreCount} more)</button>`;
@@ -287,8 +300,8 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   const cpiLine = cpiChange
     ? `Official CPI is up +${formatMagnitude(cpiChange.percent)}.`
     : "Official CPI is the comparison line on every chart.";
-  const subhead = `<p class="board-subhead">Verified U.S. public data since Jan 2020. ${escapeHtml(cpiLine)} Every chart lists its source, units, and date.</p>`;
-  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><div class="board-brand-copy"><p class="wordmark">${word}</p><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div><div class="board-brand-meta"><p class="board-updated">Updated ${escapeHtml(formatShortDate(updated))}</p>${themeToggle()}</div></div><nav class="section-nav" aria-label="Sections">${nav}</nav>${headline}${subhead}${twoEconomies({ aiSeries, aiChange, mortgage, beef, hero, cpiChange })}</div></header><main id="content"><section class="price-board" aria-label="Price board" data-board-src="${escapeHtml(src)}" data-selected="${escapeHtml(selectedId ?? "")}"><div class="board-card">${controls}<label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off"><div class="board-stage"><div class="board-list">${listHead}<div class="tickers">${rows.map((row, index) => tickerRow(row, cpi, row.id === selectedId, index >= BOARD_PREVIEW)).join("")}</div>${more}</div>${studio}</div></div></section></main>`;
+  const subhead = `<p class="board-subhead"><span class="board-asof">Updated ${escapeHtml(formatShortDate(updated))}.</span> Verified U.S. public data since Jan 2020. ${escapeHtml(cpiLine)} Every chart lists its source, units, and date.</p>`;
+  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><div class="board-brand-copy"><p class="wordmark">${word}</p><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div><div class="board-brand-meta">${themeToggle()}</div></div><nav class="section-nav" aria-label="Sections">${nav}</nav>${headline}${subhead}${twoEconomies({ aiSeries, aiChange, mortgage, beef, hero, cpiChange })}</div></header><main id="content"><section class="price-board" aria-label="Price board" data-board-src="${escapeHtml(src)}" data-selected="${escapeHtml(selectedId ?? "")}"><div class="board-card">${controls}<div class="board-stage"><div class="board-list">${listHead}<div class="tickers">${rows.map((row, index) => tickerRow(row, cpi, row.id === selectedId, index >= BOARD_PREVIEW)).join("")}</div>${more}</div>${studio}</div></div></section></main>`;
 }
 
 export interface BoardPoint {
