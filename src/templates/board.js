@@ -732,6 +732,7 @@
     syncSortUi();
     const selected = selectedTicker();
     if (selected) selectRow(selected);
+    window.dispatchEvent(new CustomEvent("abundaince:range", { detail: { range } }));
   }
 
   function writeUrl() {
