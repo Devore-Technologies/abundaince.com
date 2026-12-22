@@ -64,34 +64,54 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
   return `<article class="series">${badge}<${heading}>${escapeHtml(series.title)}</${heading}><p class="caption">${escapeHtml(series.description)}</p>${latestLine(series)}${charts.join("")}${notesBlock(series, partner, options?.reference)}${dataBlock(series)}<p><a href="/data/${escapeHtml(series.id)}.json">Data file</a></p></article>`;
 }
 
+export const SITE_ORIGIN = "https://abundaince.com";
+
+export function pageUrl(filePath: string): string {
+  if (filePath === "index.html") return `${SITE_ORIGIN}/`;
+  if (filePath.endsWith("/index.html")) return `${SITE_ORIGIN}/${filePath.slice(0, -"index.html".length)}`;
+  return `${SITE_ORIGIN}/${filePath}`;
+}
+
+export function renderSitemap(pages: readonly SitePage[]): string {
+  const body = pages
+    .filter((page) => page.path !== "404.html")
+    .map((page) => `  <url>\n    <loc>${pageUrl(page.path)}</loc>\n  </url>`)
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
+}
+
 export function renderSite(series: Series[], frontier?: FrontierFile | null): SitePage[] {
   assertCatalog(series);
   const byId = new Map(series.map((item) => [item.id, item]));
   const reference = byId.get("cpi-u-headline");
   const pages: SitePage[] = [
-    { path: "index.html", html: document({ title: "abundAInce", current: "home", body: renderHome(byId) }) },
-    { path: "methodology/index.html", html: document({ title: "Methodology", current: "methodology", body: renderMethod(reference) }) },
-    { path: "method/index.html", html: document({ title: "Methodology", current: "methodology", body: renderMethod(reference) }) },
-    { path: "404.html", html: document({ title: "Page not found", current: "", body: `<h1>Page not found</h1><p>This page is not on the tracker.</p><p><a href="/">Back to the home page</a></p>` }) },
+    { path: "index.html", html: document({ title: "abundAInce", current: "home", path: "index.html", body: renderHome(byId) }) },
+    { path: "methodology/index.html", html: document({ title: "Methodology", current: "methodology", path: "methodology/index.html", body: renderMethod(reference) }) },
+    { path: "method/index.html", html: document({ title: "Methodology", current: "methodology", path: "method/index.html", body: renderMethod(reference) }) },
+    { path: "404.html", html: document({ title: "Page not found", current: "", path: "404.html", body: `<h1>Page not found</h1><p>This page is not on the tracker.</p><p><a href="/">Back to the home page</a></p>` }) },
   ];
 
   for (const section of SECTION_PAGES) {
+    const path = `${section.id}/index.html`;
     pages.push({
-      path: `${section.id}/index.html`,
+      path,
       html: document({
         title: section.title,
         current: section.id,
+        path,
         body: renderSection(section.id, byId, reference, frontier),
       }),
     });
   }
 
   for (const item of series) {
+    const path = `series/${item.id}/index.html`;
     pages.push({
-      path: `series/${item.id}/index.html`,
+      path,
       html: document({
         title: item.title,
         current: item.section,
+        path,
         body: renderSeriesCard(item, { compareWith: partnerFor(item, byId), heading: "h1", reference }),
       }),
     });
@@ -269,7 +289,7 @@ function renderSection(id: string, byId: Map<string, Series>, reference: Series 
   if (id === "ai-deflation") return renderAi(section.lede, byId, reference, frontier);
   if (id === "cpi") return renderCpi(section.lede, byId, reference);
   if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
-  if (id === "housing") return `<section class="section section-housing" id="housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Since January 2020", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
+  if (id === "housing") return `<section class="section section-housing" id="housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Since January 2020", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.", { answer: housingAnswer(byId) })}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   return "";
 }
 
@@ -438,12 +458,20 @@ function renderCpi(lede: string, byId: Map<string, Series>, reference: Series | 
   return `<section class="section section-cpi" id="cpi"><h1>Official CPI</h1><p class="lede">${escapeHtml(lede)}</p>${big}<h2>Not seasonally adjusted</h2>${renderMultipleGrid(nsa, byId, reference, headline)}<h2>Seasonally adjusted</h2>${renderMultipleGrid(sa, byId, reference, headlineSa)}</section>`;
 }
 
+function housingAnswer(byId: Map<string, Series>): string {
+  const payment = byId.get("mortgage-payment-median-home");
+  if (!payment || payment.status !== "available") return "";
+  const change = changeSince(payment);
+  if (!change) return "";
+  return `The monthly mortgage payment on a median new home is ${formatWholeDollars(change.end)} as of ${shortWhen(change.endDate)}, up ${formatMagnitude(change.percent)} from January 2020.`;
+}
+
 function renderChangeSection(
   byId: Map<string, Series>,
   sectionId: string,
   title: string,
   lede: string,
-  options: { embed?: boolean; caption?: string } = {},
+  options: { embed?: boolean; caption?: string; answer?: string } = {},
 ): string {
   const catalog = SECTION_PAGES.find((section) => section.id === sectionId);
   const cpi = byId.get("cpi-u-headline");
@@ -501,7 +529,11 @@ function renderChangeSection(
     .join("");
   const body = `<figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}${legendHtml(chart.legend)}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p><p class="chart-tools">${cites}${csvButton()}</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details>`;
   if (options.embed) return body;
-  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2><p class="lede">${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.</p>${body}</section>`;
+  const method = `${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.`;
+  const lead = options.answer
+    ? `<p class="lede">${escapeHtml(options.answer)}</p><p class="caption">${method}</p>`
+    : `<p class="lede">${method}</p>`;
+  return `<section class="split" id="since-2020"><h2>${escapeHtml(title)}</h2>${lead}${body}</section>`;
 }
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -851,6 +883,12 @@ function formatMoney(value: number): string {
   return `$${rounded.toFixed(Math.max(2, fraction.length))}`;
 }
 
+function formatWholeDollars(value: number): string {
+  const rounded = Math.round(Math.abs(value));
+  const grouped = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return `${value < 0 ? "−" : ""}$${grouped}`;
+}
+
 function formatIndexLine(index: number): string {
   const rounded = Math.round(index * 100) / 100;
   const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
@@ -1088,17 +1126,19 @@ const SECTION_NAV = [
   ["measure", "Measure"],
 ] as const;
 
-function document(options: { title: string; current: string; body: string }): string {
+function document(options: { title: string; current: string; body: string; path: string }): string {
   const home = options.current === "home";
   const name = home
     ? `<h1 class="wordmark">${MARK}${WORD}</h1>`
     : `<p class="wordmark"><a href="/">${MARK}${WORD}</a></p>`;
   const prefix = home ? "" : "/";
   const nav = SECTION_NAV.map(([id, label]) => `<a href="${prefix}#${id}">${label}</a>`).join("");
-  const pageTitle = home ? SITE_TITLE : `${options.title} — abundAInce`;
+  const pageTitle = home ? SITE_TITLE : `${options.title} | abundAInce`;
   const description = escapeHtml(TAGLINE);
   const socialTitle = escapeHtml(SITE_TITLE);
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:image" content="/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${socialTitle}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="/og.png"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><div class="brand">${name}<p class="dek">${escapeHtml(TAGLINE)}</p></div></header><nav class="section-nav" aria-label="Sections">${nav}</nav><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
+  const canonical = pageUrl(options.path);
+  const ogImage = `${SITE_ORIGIN}/og.png`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><link rel="canonical" href="${escapeHtml(canonical)}"><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${socialTitle}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><div class="brand">${name}<p class="dek">${escapeHtml(TAGLINE)}</p></div></header><nav class="section-nav" aria-label="Sections">${nav}</nav><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
 }
 
 function jsonForScript(value: unknown): string {
