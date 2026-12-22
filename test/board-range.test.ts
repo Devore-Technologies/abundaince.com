@@ -7,11 +7,14 @@ import {
   compareBoardSort,
   cpiChangeAt,
   dataStartsNote,
+  eventsForBoard,
   eventsInWindow,
   kpiSinceLabel,
+  maxStartCaption,
   parseRange,
   parseSort,
   parseView,
+  publishedStartYear,
   rangeFromDate,
   rangeHeader,
   sortBoardItems,
@@ -87,11 +90,43 @@ describe("board range helpers", () => {
 
   it("keeps factual event pins inside the active window only", () => {
     const all = eventsInWindow("2020-01-01", "2026-11-01");
-    assert.deepEqual(all.map((event) => event.label), ["COVID '20", "ChatGPT '22"]);
+    assert.deepEqual(all.map((event) => event.label), ["COVID '20", "Ukraine '22", "ChatGPT '22", "Tariffs '25"]);
     const recent = eventsInWindow("2025-11-01", "2026-11-01");
     assert.deepEqual(recent, []);
     const afterCovid = eventsInWindow("2022-11-01", "2026-11-01");
-    assert.deepEqual(afterCovid.map((event) => event.label), ["ChatGPT '22"]);
+    assert.deepEqual(afterCovid.map((event) => event.label), ["ChatGPT '22", "Tariffs '25"]);
+  });
+
+  it("uses short-window markers for 1Y, ChatGPT, and Since 2020, and Max markers for long series", () => {
+    const to = "2026-11-01";
+    assert.deepEqual(
+      eventsForBoard("2020", "2020-01-01", to, "1984-01-01").map((event) => event.label),
+      ["COVID '20", "Ukraine '22", "ChatGPT '22", "Tariffs '25"],
+    );
+    assert.deepEqual(
+      eventsForBoard("chatgpt", "2022-11-01", to, "1984-01-01").map((event) => event.label),
+      ["ChatGPT '22", "Tariffs '25"],
+    );
+    assert.deepEqual(eventsForBoard("1y", "2025-11-01", to, "1984-01-01"), []);
+    assert.deepEqual(
+      eventsForBoard("max", undefined, to, "1963-01-01").map((event) => event.label),
+      ["Oil '73", "Crash '08", "COVID '20"],
+    );
+    assert.deepEqual(
+      eventsForBoard("max", undefined, to, "1984-01-01").map((event) => event.label),
+      ["Crash '08", "COVID '20"],
+    );
+    assert.deepEqual(
+      eventsForBoard("max", undefined, to, "2017-01-01").map((event) => event.label),
+      ["COVID '20"],
+    );
+    assert.deepEqual(
+      eventsForBoard("max", undefined, to, "2021-11-20").map((event) => event.label),
+      ["Ukraine '22", "ChatGPT '22", "Tariffs '25"],
+    );
+    assert.equal(maxStartCaption(publishedStartYear("1963-01-01")), "1963+");
+    assert.equal(maxStartCaption(publishedStartYear("1984-01-01")), "1984+");
+    assert.equal(maxStartCaption(publishedStartYear(undefined)), "");
   });
 
   it("aligns CPI to the item's own start and end months so a later CPI print cannot diverge", () => {
@@ -118,8 +153,9 @@ describe("board range helpers", () => {
     assert.equal(aligned.cpiPercent, cpiChangeAt(cpi, "1963-01-01", "2026-10-01"));
     assert.notEqual(aligned.cpiPercent, cpiChangeAt(cpi, "1963-01-01", "2026-11-01"));
     const chart = boardCompareChart(item, { ...cpi, title: "Official CPI" }, aligned.startDate, 360, [
+      { date: "1973-10-01", label: "Oil '73" },
+      { date: "2008-09-01", label: "Crash '08" },
       { date: "2020-03-01", label: "COVID '20" },
-      { date: "2022-11-01", label: "ChatGPT '22" },
     ]);
     const last = [...chart.points].reverse().find((point) => point.seriesIndex === 0);
     assert.ok(last);
@@ -146,10 +182,14 @@ describe("board range helpers", () => {
     });
     const svg = boardCompareChart(item, cpi, "2020-01-01", 360, [
       { date: "2020-03-01", label: "COVID '20" },
+      { date: "2022-02-01", label: "Ukraine '22" },
       { date: "2022-11-01", label: "ChatGPT '22" },
+      { date: "2025-04-01", label: "Tariffs '25" },
     ]).svg;
     assert.match(svg, /COVID '20/);
-    assert.match(svg, /ChatGPT '22/);
+    assert.match(svg, /Ukraine '22/);
+    assert.match(svg, /ChatGPT '22|GPT '22/);
+    assert.equal(svg.includes("Tariffs"), false);
     assert.match(svg, /class="event-mark"/);
     assert.match(svg, /<path d="M/);
   });

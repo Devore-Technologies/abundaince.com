@@ -23,10 +23,20 @@ export interface BoardSortable {
   percent: number | null;
 }
 
-export const BOARD_EVENTS = [
+export const SHORT_BOARD_EVENTS = [
   { date: "2020-03-01", label: "COVID '20" },
+  { date: "2022-02-01", label: "Ukraine '22" },
   { date: "2022-11-01", label: "ChatGPT '22" },
+  { date: "2025-04-01", label: "Tariffs '25" },
 ] as const;
+
+export const MAX_BOARD_EVENTS = [
+  { date: "1973-10-01", label: "Oil '73" },
+  { date: "2008-09-01", label: "Crash '08" },
+  { date: "2020-03-01", label: "COVID '20" },
+] as const;
+
+export const BOARD_EVENTS = SHORT_BOARD_EVENTS;
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -176,11 +186,38 @@ export function formatSignedPercent(value: number): string {
   return `${sign}${formatMagnitude(value)}`;
 }
 
-export function eventsInWindow(from: string | undefined, to: string): { date: string; label: string }[] {
-  return BOARD_EVENTS.filter((event) => (!from || event.date >= from) && event.date <= to).map((event) => ({
+export function eventsInWindow(
+  from: string | undefined,
+  to: string,
+  catalog: readonly { date: string; label: string }[] = SHORT_BOARD_EVENTS,
+): { date: string; label: string }[] {
+  return catalog.filter((event) => (!from || event.date >= from) && event.date <= to).map((event) => ({
     date: event.date,
     label: event.label,
   }));
+}
+
+/** Short windows use recent markers. Max uses three multi-decade pins, unless the series starts in 2020 or later. */
+export function eventsForBoard(
+  range: BoardRangeId,
+  from: string | undefined,
+  to: string,
+  seriesStart: string,
+): { date: string; label: string }[] {
+  const useMax = range === "max" && seriesStart.slice(0, 4) < "2020";
+  const catalog = useMax ? MAX_BOARD_EVENTS : SHORT_BOARD_EVENTS;
+  const windowFrom = range === "max" ? seriesStart : from;
+  return eventsInWindow(windowFrom, to, catalog);
+}
+
+export function publishedStartYear(date: string | undefined): number | null {
+  if (!date || date.length < 4) return null;
+  const year = Number(date.slice(0, 4));
+  return Number.isFinite(year) ? year : null;
+}
+
+export function maxStartCaption(year: number | null | undefined): string {
+  return year ? `${year}+` : "";
 }
 
 export function cpiChangeAt(cpi: Series, fromDate: string, atDate: string): number | null {

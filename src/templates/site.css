@@ -1240,6 +1240,9 @@ body.board .section-nav a:hover {
 .range-pill,
 .view-pill {
   box-sizing: border-box;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
@@ -1255,6 +1258,34 @@ body.board .section-nav a:hover {
   line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.range-pill {
+  flex-direction: column;
+  gap: 0.08rem;
+}
+
+.range-label {
+  display: block;
+  line-height: 1.1;
+}
+
+.range-start {
+  display: block;
+  font-size: 0.58rem;
+  font-weight: 650;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.range-start:empty {
+  display: none;
+}
+
+.range-pill[aria-pressed="true"] .range-start {
+  color: var(--paper);
 }
 
 .range-pill:last-child,
