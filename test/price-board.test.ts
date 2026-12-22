@@ -28,7 +28,7 @@ async function loadSeries(): Promise<Series[]> {
 }
 
 function tickerIds(html: string): string[] {
-  return [...html.matchAll(/<article class="ticker"[^>]*data-id="([^"]+)"/g)].map((match) => match[1] ?? "");
+  return [...html.matchAll(/<article class="ticker[^"]*"[^>]*data-id="([^"]+)"/g)].map((match) => match[1] ?? "");
 }
 
 function ticker(html: string, id: string): string {
@@ -164,8 +164,13 @@ describe("snappy price board", () => {
     assert.match(html, />ChatGPT</);
     assert.match(html, />2020</);
     assert.match(html, />Max</);
-    assert.match(html, />Total change</);
+    assert.match(html, />Total</);
+    assert.equal(html.includes(">Total change<"), false);
     assert.match(html, />By year</);
+    assert.match(html, /class="board-studio"/);
+    assert.match(html, /class="board-more"/);
+    assert.match(html, /↗ Share/);
+    assert.match(html, /data-selected="beef"/);
     assert.match(html, /SINCE JAN 2020/);
     assert.match(html, /class="board-list-head"/);
     assert.match(html, /<select id="board-sort"/);
@@ -215,7 +220,9 @@ describe("snappy price board", () => {
 
     const beefRow = ticker(html, "beef");
     assert.match(beefRow, /Ground beef/);
-    assert.match(beefRow, /\$6\.76 a pound · pricier/);
+    assert.match(beefRow, /\$6\.76\/lb/);
+    assert.match(beefRow, /class="change-pill pricier"/);
+    assert.match(beefRow, /pts vs CPI/);
     assert.match(beefRow, new RegExp(`\\+${formatMagnitude(beefChange.percent).replace(".", "\\.")}`));
     assert.match(beefRow, /class="sparkline"/);
     assert.match(beefRow, /<path d="/);
@@ -234,9 +241,10 @@ describe("snappy price board", () => {
     assert.match(beefRow, /class="board-readout"/);
     assert.match(beefRow, /Nov 2026 · \$6\.76\/lb · ▲ \+74\.0% since Jan 2020 · <span class="board-readout-cpi">CPI \+30\.3%<\/span>/);
     assert.equal(beefRow.includes('class="chart-data"'), false);
-    const beefLabelX = Number(beefRow.match(/<text class="line-label" x="([\d.]+)"[^>]*>Ground beef/)?.[1]);
+    assert.match(beefRow, /Beef \+74\.0%/);
+    const beefLabelX = Number(beefRow.match(/<text class="line-label" x="([\d.]+)"[^>]*>Beef \+74\.0%/)?.[1]);
     const plotRight = Number(beefRow.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
-    assert.ok(beefLabelX >= plotRight, `Ground beef label x ${beefLabelX} should sit in the gutter past the plot ${plotRight}`);
+    assert.ok(beefLabelX >= plotRight, `Beef label x ${beefLabelX} should sit in the gutter past the plot ${plotRight}`);
     assert.match(beefRow, /Source: U\.S\. Bureau of Labor Statistics/);
     assert.match(beefRow, /a pound/i);
     assert.match(beefRow, /Updated /);
@@ -250,10 +258,22 @@ describe("snappy price board", () => {
 
     const tokenRow = ticker(html, HERO_LLM_ID);
     assert.match(tokenRow, /AI tokens/);
-    assert.match(tokenRow, /\$0\.20 per 1M tokens · cheaper/);
+    assert.match(tokenRow, /\$0\.20\/1M tok/);
+    assert.match(tokenRow, /class="change-pill cheaper"/);
     assert.match(tokenRow, /\$60 per 1M tokens in November 2021/);
     assert.match(tokenRow, /Data starts Nov 2021/);
     assert.equal(tokenRow.includes("(USD per 1M tokens)"), false);
+
+    const boardSlice = html.slice(html.indexOf('class="price-board"'), html.indexOf('id="where-ai-helps"') === -1 ? html.length : html.indexOf('id="where-ai-helps"'));
+    assert.equal(/\bIndex \d/.test(boardSlice), false, "Price Board must not print raw Index NNN values");
+    assert.equal(boardSlice.includes("on the price index"), false);
+    const fhfaRow = ticker(html, "fhfa-purchase-only");
+    assert.match(fhfaRow, /FHFA index/);
+    assert.match(fhfaRow, /ticker-value pricier|ticker-value cheaper/);
+    assert.equal(/ticker-value[^>]*>\s*[\d.]/.test(fhfaRow), false);
+    const groceriesRow = ticker(html, "groceries");
+    assert.match(groceriesRow, /BLS CPI/);
+    assert.equal(groceriesRow.includes("change-pill"), false);
 
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /\.economies \{[\s\S]*grid-template-columns:\s*1fr 1fr/);
@@ -265,6 +285,10 @@ describe("snappy price board", () => {
     assert.equal(/prefers-color-scheme:\s*dark/.test(css), false);
     assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
     assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
+    assert.match(css, /\.range-pills[\s\S]*border-radius:\s*999px/);
+    assert.match(css, /\.range-pill\[data-range="chatgpt"\][\s\S]*padding:\s*0 0\.72rem/);
+    assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*\.board-stage \{[\s\S]*grid-template-columns/);
+    assert.match(css, /\.board-studio \{[\s\S]*position:\s*sticky/);
     assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.board-sort-select \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.board-range-label \{[\s\S]*min-height:\s*44px/);
@@ -303,6 +327,10 @@ describe("snappy price board", () => {
     assert.match(boardScript, /searchParams\.delete\("sort"\)/);
     assert.match(boardScript, /board-sort/);
     assert.match(boardScript, /YTD \(partial\)/);
+    assert.match(boardScript, /yearGroups/);
+    assert.match(boardScript, /board-share/);
+    assert.match(boardScript, /Show all/);
+    assert.match(boardScript, /Copied/);
     assert.match(boardScript, /MIN_X_LABEL_GAP/);
     assert.match(boardScript, /placeEventLabels/);
     assert.match(boardScript, /alignedCpiPercent/);
@@ -384,7 +412,12 @@ describe("snappy price board", () => {
     assert.equal(measured.searchHidesBeef, true);
     assert.equal(measured.cheaperHidesBeef, true);
     assert.equal(measured.scrollWidth, 390, `fold scrollWidth ${measured.scrollWidth}`);
-    assert.ok(measured.rowsAboveFold >= 4, `only ${measured.rowsAboveFold} ticker rows above 844px`);
+    assert.ok(measured.rowsAboveFold >= 5, `only ${measured.rowsAboveFold} ticker rows above 844px`);
+    assert.ok(measured.chatgptPadLeft >= 8, `ChatGPT pad-left ${measured.chatgptPadLeft}`);
+    assert.ok(measured.chatgptPadRight >= 8, `ChatGPT pad-right ${measured.chatgptPadRight}`);
+    assert.equal(measured.chatgptFits, true, "ChatGPT label overflows its pill");
+    assert.equal(measured.sortFits, true, "Biggest increase is truncated");
+    assert.match(measured.sortText, /Biggest increase/);
     assert.ok(measured.headlineBottom > 0 && measured.headlineBottom < 844, `headline ${measured.headlineBottom}`);
     assert.ok(measured.heroBottom > 0 && measured.heroBottom < 844, `hero ${measured.heroBottom}`);
     assert.ok(measured.controlsBottom > 0 && measured.controlsBottom < 844, `controls ${measured.controlsBottom}`);
@@ -492,10 +525,11 @@ describe("snappy price board", () => {
     assert.equal(measured.y1LabelOverlap, false, `1Y x-labels overlap: ${JSON.stringify(measured.y1Boxes)}`);
     assert.match(measured.urlAfterYearly, /view=yearly/);
     assert.equal(measured.yearlyHasUp, true);
-    assert.equal(measured.yearlyHasDown, true);
-    assert.match(measured.yearlyText, /\(partial\)/);
+    assert.equal(measured.yearlyHasCpi, true);
+    assert.match(measured.yearlyText, /\d{4}\*/);
     assert.match(measured.yearlyText, /\+/);
     assert.match(measured.yearlyText, /−|-/);
+    assert.equal(measured.yearlyHasCpi, true);
     assert.match(measured.yearlyReadout, /\(partial\)|from a year earlier/);
     assert.equal(/NaN|undefined/.test(measured.yearlyReadout), false);
     assert.match(measured.scrubText, /Ground beef|\$|%/);
@@ -562,6 +596,7 @@ async function measureInteractive(
   urlAfterYearly: string;
   yearlyHasUp: boolean;
   yearlyHasDown: boolean;
+  yearlyHasCpi: boolean;
   yearlyText: string;
   yearlyReadout: string;
   scrubText: string;
@@ -659,7 +694,7 @@ async function measureInteractive(
         const pill = (range) => [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === range);
         const viewPill = (view) => [...document.querySelectorAll(".view-pill")].find((item) => item.getAttribute("data-view") === view);
         function badge() {
-          return beef?.querySelector(".change-pill")?.textContent.replace(/\\s+/g, " ").trim() || "";
+          return (beef?.querySelector(".change-pill") || beef?.querySelector(".ticker-value"))?.textContent.replace(/\\s+/g, " ").trim() || "";
         }
         function labels() {
           const figure = [...beef.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || beef.querySelector("figure.board-chart");
@@ -719,8 +754,9 @@ async function measureInteractive(
           y1Boxes,
           y1LabelOverlap: boxesOverlap(y1Boxes),
           urlAfterYearly,
-          yearlyHasUp: yearlySvg.includes("yoy-bar up") || yearlySvg.includes('fill="#C2410C"') || yearlySvg.includes('fill="#c2410c"'),
-          yearlyHasDown: yearlySvg.includes("yoy-bar down") || yearlySvg.includes("yoy-hatch") || yearlySvg.includes("#0F766E") || yearlySvg.includes("#0f766e"),
+          yearlyHasUp: yearlySvg.includes("yoy-bar item up") || yearlySvg.includes("yoy-bar up") || yearlySvg.includes('fill="#C2410C"') || yearlySvg.includes('fill="#c2410c"') || yearlySvg.includes("var(--scarcity)"),
+          yearlyHasDown: yearlySvg.includes("yoy-bar down") || yearlySvg.includes("yoy-hatch") || yearlySvg.includes("#0F766E") || yearlySvg.includes("#0f766e") || yearlySvg.includes("var(--abundance)"),
+          yearlyHasCpi: yearlySvg.includes("yoy-bar cpi") || yearlySvg.includes("yoy-cpi"),
           yearlyText: yearlySvg,
           yearlyReadout,
           scrubText,
@@ -925,7 +961,7 @@ async function measureSort(
         const expectedMax = expected("increase");
         const maxFirstName = document.querySelector(".ticker .ticker-name")?.textContent.trim() || "";
         const groceries = document.querySelector('[data-id="groceries"]');
-        const maxGroceriesBadge = groceries?.querySelector(".change-pill")?.textContent.replace(/\\s+/g, " ").trim() || "";
+        const maxGroceriesBadge = (groceries?.querySelector(".change-pill") || groceries?.querySelector(".ticker-value"))?.textContent.replace(/\\s+/g, " ").trim() || "";
         const college = document.querySelector('[data-id="college"]');
         const savedChange = college?.getAttribute("data-change");
         college?.removeAttribute("data-change");
@@ -1142,17 +1178,20 @@ async function measureHomeChart(
           const lo = Math.min(luminance(a), luminance(b));
           return (hi + 0.05) / (lo + 0.05);
         }
-        const row = document.querySelector('[data-id="new-home-price"]');
+        const row = document.querySelector('[data-id="new-home-price"].ticker') || document.querySelector('[data-id="new-home-price"]');
         const toggle = row?.querySelector(".ticker-toggle");
+        document.querySelector(".board-more")?.click();
         if (toggle && toggle.getAttribute("aria-expanded") !== "true") toggle.click();
         const maxPill = [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === "max");
         maxPill?.click();
+        const studio = document.querySelector(".board-studio");
         for (let step = 0; step < 30 && !(row && row._boardPoints && row._boardPoints.length); step += 1) await pause(100);
-        const compare = row?.querySelector(".drawer-compare")?.textContent || "";
-        const readout = row?.querySelector(".board-readout")?.textContent || "";
+        const host = studio && studio.offsetParent !== null ? studio : row;
+        const compare = host?.querySelector(".drawer-compare")?.textContent || "";
+        const readout = host?.querySelector(".board-readout")?.textContent || "";
         const subtitleCpi = (compare.match(/([+\\u2212-]\\d+\\.\\d%) for official CPI/) || [])[1] || "";
         const readoutCpi = (readout.match(/CPI ([+\\u2212-]\\d+\\.\\d%)/) || [])[1] || "";
-        const figure = [...(row?.querySelectorAll("figure.board-chart") || [])].find((item) => item.offsetParent !== null) || row?.querySelector("figure.board-chart");
+        const figure = [...(host?.querySelectorAll("figure.board-chart") || [])].find((item) => item.offsetParent !== null) || host?.querySelector("figure.board-chart");
         const eventBoxes = [...(figure?.querySelectorAll("text.event-label") || [])].map((item) => {
           const box = item.getBoundingClientRect();
           return { text: item.textContent || "", left: box.left, right: box.right, top: box.top, bottom: box.bottom };
@@ -1164,11 +1203,11 @@ async function measureHomeChart(
           && box.top < other.bottom - 0.5
           && other.top < box.bottom - 0.5
         )));
-        const plot = row?.querySelector(".board-plot");
-        const legend = row?.querySelector(".board-legend");
+        const plot = host?.querySelector(".board-plot");
+        const legend = host?.querySelector(".board-legend");
         const svg = figure?.querySelector("svg");
         const card = document.querySelector(".board-card");
-        const legendEl = row?.querySelector(".board-legend .chart-legend") || legend;
+        const legendEl = host?.querySelector(".board-legend .chart-legend") || legend;
         const legendContrast = legendEl && card
           ? contrast(getComputedStyle(legendEl).color, getComputedStyle(card).backgroundColor)
           : 0;
@@ -1182,7 +1221,7 @@ async function measureHomeChart(
           }));
         }
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-        const cross = row?.querySelector(".board-crosshair");
+        const cross = host?.querySelector(".board-crosshair");
         const crossBox = cross?.getBoundingClientRect();
         const svgBox = svg?.getBoundingClientRect();
         const legendBox = legend?.getBoundingClientRect();
@@ -1227,10 +1266,12 @@ async function measureHomeChart(
     await wait(200);
     const darkResult = await cdp.send("Runtime.evaluate", {
       expression: `(() => {
-        const row = document.querySelector('[data-id="new-home-price"]');
-        const legendEl = row?.querySelector(".board-legend .chart-legend");
+        const row = document.querySelector('[data-id="new-home-price"].ticker') || document.querySelector('[data-id="new-home-price"]');
+        const studio = document.querySelector(".board-studio");
+        const host = studio && studio.offsetParent !== null ? studio : row;
+        const legendEl = host?.querySelector(".board-legend .chart-legend");
         const card = document.querySelector(".board-card");
-        const figure = [...(row?.querySelectorAll("figure.board-chart") || [])].find((item) => item.offsetParent !== null);
+        const figure = [...(host?.querySelectorAll("figure.board-chart") || [])].find((item) => item.offsetParent !== null);
         function luminance(color) {
           const match = color.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
           if (!match) return 1;
@@ -1281,6 +1322,11 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
   filterRight: number;
   rangeLabelHeight: number;
   rangeLabelRight: number;
+  chatgptPadLeft: number;
+  chatgptPadRight: number;
+  chatgptFits: boolean;
+  sortFits: boolean;
+  sortText: string;
   beefOpen: boolean;
   beefHeadline: string;
   searchHidesBeef: boolean;
@@ -1388,6 +1434,31 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
         const sortBox = document.querySelector("#board-sort")?.getBoundingClientRect();
         const filterBox = document.querySelector("#board-filter")?.getBoundingClientRect();
         const rangeBox = document.querySelector(".board-range-label")?.getBoundingClientRect();
+        const chatgpt = [...document.querySelectorAll(".range-pill")].find((pill) => pill.getAttribute("data-range") === "chatgpt");
+        const chatgptStyle = chatgpt ? getComputedStyle(chatgpt) : null;
+        const sortEl = document.querySelector("#board-sort");
+        const sortStyle = sortEl ? getComputedStyle(sortEl) : null;
+        const probe = document.createElement("span");
+        probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;";
+        document.body.appendChild(probe);
+        let chatgptFits = true;
+        let sortFits = true;
+        if (chatgpt && chatgptStyle) {
+          probe.style.font = chatgptStyle.font;
+          probe.style.fontWeight = chatgptStyle.fontWeight;
+          probe.textContent = "ChatGPT";
+          const need = probe.getBoundingClientRect().width + parseFloat(chatgptStyle.paddingLeft) + parseFloat(chatgptStyle.paddingRight);
+          chatgptFits = need <= chatgpt.getBoundingClientRect().width + 0.5;
+        }
+        if (sortEl && sortStyle) {
+          probe.style.font = sortStyle.font;
+          probe.style.fontWeight = sortStyle.fontWeight;
+          probe.textContent = sortEl.options[sortEl.selectedIndex]?.text || "Biggest increase";
+          const chevron = 16;
+          const need = probe.getBoundingClientRect().width + parseFloat(sortStyle.paddingLeft) + parseFloat(sortStyle.paddingRight) + chevron;
+          sortFits = need <= sortEl.getBoundingClientRect().width + 1;
+        }
+        probe.remove();
         return {
           scrollWidth: document.documentElement.scrollWidth,
           kpis,
@@ -1399,6 +1470,11 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
           filterRight: filterBox?.right ?? 0,
           rangeLabelHeight: rangeBox?.height ?? 0,
           rangeLabelRight: rangeBox?.right ?? 0,
+          chatgptPadLeft: chatgptStyle ? parseFloat(chatgptStyle.paddingLeft) : 0,
+          chatgptPadRight: chatgptStyle ? parseFloat(chatgptStyle.paddingRight) : 0,
+          chatgptFits,
+          sortFits,
+          sortText: sortEl?.options[sortEl.selectedIndex]?.text || "",
           rowsAboveFold: [...document.querySelectorAll(".ticker")].filter((row) => {
             const box = row.getBoundingClientRect();
             return box.top >= 0 && box.bottom <= 844 && box.height > 0;

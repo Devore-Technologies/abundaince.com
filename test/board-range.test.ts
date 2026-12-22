@@ -80,6 +80,8 @@ describe("board range helpers", () => {
     assert.equal(Math.round((byYear.get(2021)?.percent ?? 0) * 10) / 10, -10);
     assert.equal(byYear.get(2026)?.partial, true);
     assert.equal(byYear.get(2026)?.label, "2026 YTD (partial)");
+    assert.equal(byYear.get(2026)?.shortLabel, "2026*");
+    assert.equal(byYear.get(2020)?.shortLabel, "2020");
     assert.ok(Math.abs((byYear.get(2026)?.percent ?? 0) - 5) < 0.01);
   });
 

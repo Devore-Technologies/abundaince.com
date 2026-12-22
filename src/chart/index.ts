@@ -48,6 +48,8 @@ export interface ChartOptions {
   lineLabels?: boolean;
   /** Put line names in the right gutter instead of on the last point. */
   gutterLabels?: boolean;
+  /** Gutter labels as `Beef +74.0%` using each series' last plotted percent. */
+  percentEndLabels?: boolean;
   /** Dollar labels on the first series' first and last points. */
   labelEnds?: boolean;
   /** Prefix for vertical tick labels, such as "$". */
@@ -239,7 +241,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const projected = withFedTarget(project(seriesList, options), options);
   const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows, options.size);
-  if (options.gutterLabels) frame.right = Math.max(frame.right, 102);
+  if (options.gutterLabels) frame.right = Math.max(frame.right, options.percentEndLabels ? 118 : 102);
   if (options.events && options.events.length > 0) frame.top = Math.max(frame.top, EVENT_TOP);
   const labelSize = sized || compact ? 12 : 18;
   const title = options.title ?? seriesList[0]?.title ?? "Series";
@@ -357,31 +359,18 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const titleText = sized || compact ? "" : `<text x="${frame.left}" y="24" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
   const axisSentence = axis.summary ? ` Horizontal axis: ${axis.summary}.` : "";
-  const marks = options.lineLabels || options.labelEnds || (!compact && multi)
-    ? projected.map((series, index) => {
-        const plotted = series.points.filter((point) => point.value !== null && !(scale === "log" && point.value <= 0));
-        const first = plotted[0];
-        const last = plotted[plotted.length - 1];
-        if (!first || !last || first.value === null || last.value === null) return "";
-        const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi);
-        const x = xOf(last.date);
-        const y = yOf(last.value);
-        const plotRight = frame.width - frame.right;
-        const gutter = options.gutterLabels === true;
-        const anchor = gutter ? "start" : x > frame.width - 96 ? "end" : "start";
-        const labelX = gutter ? plotRight + 6 : anchor === "end" ? x - 6 : x + 6;
-        const labelY = gutter ? y + 4 : y - 8;
-        const parts: string[] = [];
-        const referenceLine = series.id === FED_TARGET_ID || series.id === LONG_RUN_ID;
-        if ((options.lineLabels || (!compact && multi)) && !(options.labelEnds && index > 0) && !referenceLine) {
-          parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
-        }
-        if (options.labelEnds && index === 0) {
-          parts.push(`<text class="end-label" x="${(xOf(first.date) + 8).toFixed(1)}" y="${(yOf(first.value) + 16).toFixed(1)}" fill="${color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(first.value))}</text>`);
-          parts.push(`<text class="end-label" x="${labelX.toFixed(1)}" y="${(y + 16).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(last.value))}</text>`);
-        }
-        return parts.join("");
-      }).join("")
+  const marks = options.lineLabels || options.labelEnds || options.percentEndLabels || (!compact && multi)
+    ? endLabelMarkup(projected, options, {
+      compact,
+      multi,
+      transform,
+      scale,
+      faintFrom,
+      itemEnd,
+      xOf,
+      yOf,
+      frame,
+    })
     : "";
   const zeroLine = options.markZero && scale === "linear" && y.min < 0 && y.max > 0
     ? `<line class="zero" x1="${frame.left}" y1="${yOf(0).toFixed(1)}" x2="${frame.width - frame.right}" y2="${yOf(0).toFixed(1)}" stroke="${MUTED}" stroke-width="1.25" stroke-dasharray="3 4"/>`
@@ -398,6 +387,88 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     title,
     legend: legendItems,
   };
+}
+
+function endLabelMarkup(
+  projected: readonly { id: string; label: string; points: { date: string; value: number | null }[] }[],
+  options: ChartOptions,
+  ctx: {
+    compact: boolean;
+    multi: boolean;
+    transform: string;
+    scale: string;
+    faintFrom: number;
+    itemEnd: number;
+    xOf: (date: string) => number;
+    yOf: (value: number) => number;
+    frame: { width: number; height: number; left: number; right: number; top: number; bottom: number };
+  },
+): string {
+  const plotRight = ctx.frame.width - ctx.frame.right;
+  const plotTop = ctx.frame.top;
+  const plotBottom = ctx.frame.height - ctx.frame.bottom;
+  const placed: { index: number; x: number; y: number; first: { date: string; value: number }; last: { date: string; value: number }; color: string; gutter: boolean; anchor: "start" | "end" }[] = [];
+  for (const [index, series] of projected.entries()) {
+    const plotted = series.points.filter((point): point is { date: string; value: number } => point.value !== null && !(ctx.scale === "log" && point.value <= 0));
+    const first = plotted[0];
+    const last = plotted[plotted.length - 1];
+    if (!first || !last) continue;
+    const color = seriesColor(series, index, ctx.itemEnd, options, ctx.transform, ctx.scale, ctx.faintFrom, ctx.multi);
+    const x = ctx.xOf(last.date);
+    const y = ctx.yOf(last.value);
+    const gutter = options.gutterLabels === true;
+    const anchor = gutter ? "start" : x > ctx.frame.width - 96 ? "end" : "start";
+    placed.push({ index, x, y, first, last, color, gutter, anchor });
+  }
+  if (options.percentEndLabels) {
+    const ordered = [...placed].sort((left, right) => left.y - right.y);
+    for (let index = 1; index < ordered.length; index += 1) {
+      const prev = ordered[index - 1];
+      const current = ordered[index];
+      if (!prev || !current) continue;
+      if (current.y - prev.y < 14) current.y = Math.min(plotBottom - 4, prev.y + 14);
+    }
+    for (let index = ordered.length - 2; index >= 0; index -= 1) {
+      const next = ordered[index + 1];
+      const current = ordered[index];
+      if (!next || !current) continue;
+      if (next.y - current.y < 14) current.y = Math.max(plotTop + 10, next.y - 14);
+    }
+  }
+  return placed.map((item) => {
+    const series = projected[item.index];
+    if (!series) return "";
+    const labelX = item.gutter ? plotRight + 6 : item.anchor === "end" ? item.x - 6 : item.x + 6;
+    const labelY = item.gutter ? item.y + 4 : item.y - 8;
+    const parts: string[] = [];
+    const referenceLine = series.id === FED_TARGET_ID || series.id === LONG_RUN_ID;
+    if ((options.lineLabels || options.percentEndLabels || (!ctx.compact && ctx.multi)) && !(options.labelEnds && item.index > 0) && !referenceLine) {
+      const text = options.percentEndLabels
+        ? `${endLabelName(series.label)} ${signedPercentLabel(item.last.value)}`
+        : shortLabel(series.label, 22);
+      parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${item.anchor}" fill="${item.color}" font-size="12" font-family="${FONT}">${escapeXml(text)}</text>`);
+    }
+    if (options.labelEnds && item.index === 0) {
+      parts.push(`<text class="end-label" x="${(ctx.xOf(item.first.date) + 8).toFixed(1)}" y="${(ctx.yOf(item.first.value) + 16).toFixed(1)}" fill="${item.color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(item.first.value))}</text>`);
+      parts.push(`<text class="end-label" x="${labelX.toFixed(1)}" y="${(item.y + 16).toFixed(1)}" text-anchor="${item.anchor}" fill="${item.color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(item.last.value))}</text>`);
+    }
+    return parts.join("");
+  }).join("");
+}
+
+function endLabelName(label: string): string {
+  if (/official cpi/i.test(label)) return "CPI";
+  if (/ground beef/i.test(label)) return "Beef";
+  if (/new-home/i.test(label)) return "Homes";
+  if (/mortgage/i.test(label)) return "Mortgage";
+  if (/ai tokens/i.test(label)) return "Tokens";
+  const first = label.trim().split(/\s+/)[0] ?? label;
+  return first.length <= 12 ? first : shortLabel(label, 10);
+}
+
+function signedPercentLabel(value: number): string {
+  const mag = (Math.round(Math.abs(value) * 10) / 10).toFixed(1);
+  return `${value < 0 ? "−" : "+"}${mag}%`;
 }
 
 /** Two stacked panels: ECI on a linear scale, blended token cost on a log scale. Shared time axis. */
@@ -638,6 +709,7 @@ export function boardCompareChart(
     from: itemBase.date,
     xDomain: { min: from, max: latest },
     gutterLabels: true,
+    percentEndLabels: true,
     events,
   });
   const cpiByMonth = new Map(cpiPct.observations.map((observation) => [observation.date.slice(0, 7), observation.value]));
@@ -694,7 +766,8 @@ export function miniSparkline(
       return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
     })
     .join("");
-  return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false">${paths}</svg>`;
+  const end = `<circle class="spark-end" cx="${xOf(last.date).toFixed(1)}" cy="${yOf(last.value).toFixed(1)}" r="2.4" fill="${color}"/>`;
+  return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false">${paths}${end}</svg>`;
 }
 
 function percentSeries(series: Series, base: { date: string; value: number }): Series {
@@ -710,45 +783,56 @@ function percentSeries(series: Series, base: { date: string; value: number }): S
   };
 }
 
-const YOY_UP = "#C2410C";
-const YOY_DOWN = "#0F766E";
-const YOY_ZERO = "#334155";
+const YOY_ITEM = "var(--scarcity)";
+const YOY_CPI = "var(--cpi-line)";
+const YOY_ZERO = "var(--muted)";
 
-/** Calendar-year percent-change bars. Positive years sit above 0%; negative years below. */
+export interface YearGroupBar {
+  year: number;
+  label: string;
+  shortLabel: string;
+  partial: boolean;
+  item: number;
+  cpi: number | null;
+}
+
+/** Calendar-year grouped bars: solid item vs hatched official CPI. */
 export function boardYearlyChart(
-  bars: readonly { year: number; label: string; shortLabel: string; partial: boolean; percent: number }[],
+  bars: readonly YearGroupBar[],
   size: 360 | 720 = 360,
   key = "yoy",
+  itemName = "Item",
 ): ChartResult {
   const width = size;
   const height = size === 720 ? 340 : 248;
   const left = size === 720 ? 56 : 48;
   const right = 16;
   const top = 28;
-  const bottom = 58;
+  const bottom = 46;
   const title = "By year";
-  const hatchId = `yoy-hatch-${key}-${size}`;
-  const partialId = `yoy-partial-${key}-${size}`;
+  const hatchId = `yoy-cpi-${key}-${size}`;
+  const legend = [
+    { label: itemName, color: YOY_ITEM, dash: "", dots: false },
+    { label: "Official CPI", color: YOY_CPI, dash: "", dots: false },
+  ];
   if (bars.length === 0) {
     return {
-      svg: svgShell({ width, height: 120 }, title, "No published yearly change", `<text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published yearly change</text>`),
+      svg: svgShell({ width, height: 120, top, bottom: 16 }, title, "No published yearly change", `<text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published yearly change</text>`),
       points: [],
       title,
-      legend: [
-        { label: "Up from a year earlier", color: YOY_UP, dash: "", dots: false },
-        { label: "Down from a year earlier", color: YOY_DOWN, dash: "", dots: false },
-      ],
+      legend,
     };
   }
-  const values = bars.map((bar) => bar.percent);
+  const values = bars.flatMap((bar) => [bar.item, ...(bar.cpi === null ? [] : [bar.cpi])]);
   const y = domain([...values, 0], "linear");
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
   const yOf = (value: number) => top + ((y.max - value) / (y.max - y.min)) * plotHeight;
   const zeroY = yOf(0);
   const slot = plotWidth / bars.length;
-  const barWidth = Math.min(36, Math.max(10, slot * 0.55));
-  const defs = `<defs><pattern id="${hatchId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f0fdfa"/><line x1="0" y1="0" x2="0" y2="6" stroke="${YOY_DOWN}" stroke-width="2"/></pattern><pattern id="${partialId}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#e2e8f0"/><line x1="0" y1="0" x2="6" y2="6" stroke="#64748b" stroke-width="1.25"/></pattern></defs>`;
+  const pair = Math.min(18, Math.max(5, slot * 0.32));
+  const gap = Math.min(4, pair * 0.2);
+  const defs = `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--chart-surface)"/><line x1="0" y1="0" x2="0" y2="5" stroke="${YOY_CPI}" stroke-width="1.6"/></pattern></defs>`;
   const grid = rangeTicks(y.min, y.max, 4).map((tick) => {
     const yPosition = yOf(tick);
     const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
@@ -757,44 +841,55 @@ export function boardYearlyChart(
   const points: ChartPoint[] = [];
   const columns = bars.map((bar, index) => {
     const cx = left + slot * index + slot / 2;
-    const yValue = yOf(bar.percent);
-    const up = bar.percent >= 0;
-    const rectY = up ? yValue : zeroY;
-    const rectH = Math.max(1.5, Math.abs(yValue - zeroY));
-    const fill = bar.partial ? `url(#${partialId})` : up ? YOY_UP : `url(#${hatchId})`;
-    const stroke = bar.partial ? "#64748b" : up ? YOY_UP : YOY_DOWN;
-    const dash = bar.partial ? ` stroke-dasharray="3 2"` : "";
-    const sign = up ? "+" : "−";
-    const label = `${sign}${Math.abs(bar.percent).toFixed(1)}%`;
-    const labelY = up ? yValue - 6 : yValue + 14;
-    const yearY = height - bottom + 16;
-    const year = bar.partial ? `${bar.shortLabel}` : bar.shortLabel;
-    const partial = bar.partial ? `<text class="x-label" x="${cx.toFixed(1)}" y="${(yearY + 12).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="10" font-family="${FONT}">(partial)</text>` : "";
+    const itemX = cx - pair - gap / 2;
+    const cpiX = cx + gap / 2;
+    const itemY = yOf(bar.item);
+    const itemUp = bar.item >= 0;
+    const itemRectY = itemUp ? itemY : zeroY;
+    const itemH = Math.max(1.5, Math.abs(itemY - zeroY));
+    const itemFill = bar.item < 0 ? "var(--abundance)" : YOY_ITEM;
+    const itemBar = `<rect class="yoy-bar item${bar.item < 0 ? " down" : " up"}" x="${itemX.toFixed(1)}" y="${itemRectY.toFixed(1)}" width="${pair.toFixed(1)}" height="${itemH.toFixed(1)}" rx="1.5" fill="${itemFill}"/>`;
+    let cpiBar = "";
+    if (bar.cpi !== null) {
+      const cpiY = yOf(bar.cpi);
+      const cpiUp = bar.cpi >= 0;
+      const cpiRectY = cpiUp ? cpiY : zeroY;
+      const cpiH = Math.max(1.5, Math.abs(cpiY - zeroY));
+      cpiBar = `<rect class="yoy-bar cpi" x="${cpiX.toFixed(1)}" y="${cpiRectY.toFixed(1)}" width="${pair.toFixed(1)}" height="${cpiH.toFixed(1)}" rx="1.5" fill="url(#${hatchId})" stroke="${YOY_CPI}" stroke-width="1"/>`;
+      points.push({
+        seriesIndex: 1,
+        date: `${bar.year}-12-01`,
+        value: bar.cpi,
+        x: cpiX + pair / 2,
+        y: cpiY,
+        note: bar.label,
+      });
+    }
     points.push({
       seriesIndex: 0,
       date: `${bar.year}-12-01`,
-      value: bar.percent,
-      x: cx,
-      y: up ? yValue : yValue,
+      value: bar.item,
+      x: itemX + pair / 2,
+      y: itemY,
       note: bar.label,
+      cpiPercent: bar.cpi,
     });
-    return `<rect class="yoy-bar${bar.partial ? " partial" : up ? " up" : " down"}" x="${(cx - barWidth / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${rectH.toFixed(1)}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text class="yoy-value" x="${cx.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${up ? YOY_UP : YOY_DOWN}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(label)}</text><text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(year)}</text>${partial}`;
+    const yearLabel = bar.partial ? `${bar.year}*` : String(bar.year);
+    const yearY = height - bottom + 16;
+    return `${itemBar}${cpiBar}<text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(yearLabel)}</text>`;
   }).join("");
   const zero = `<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${YOY_ZERO}" stroke-width="1.5"/>`;
-  const description = `Year-over-year percent change. ${bars.map((bar) => `${bar.label}: ${bar.percent >= 0 ? "+" : "−"}${Math.abs(bar.percent).toFixed(1)} percent`).join(". ")}.`;
+  const description = `Year-over-year percent change. Solid bars are ${itemName}. Hatched bars are official CPI. A star marks a partial year.`;
   return {
     svg: svgShell(
-      { width, height },
+      { width, height, top, bottom },
       title,
       description,
       `${defs}<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" stroke="${GRID}"/>${grid}${zero}${columns}`,
     ),
     points,
     title,
-    legend: [
-      { label: "Up from a year earlier", color: YOY_UP, dash: "", dots: false },
-      { label: "Down from a year earlier", color: YOY_DOWN, dash: "", dots: false },
-    ],
+    legend,
   };
 }
 

@@ -7,8 +7,13 @@
   const rangePills = [...board.querySelectorAll(".range-pill")];
   const rows = [...board.querySelectorAll(".ticker")];
   const tickers = board.querySelector(".tickers");
+  const studio = board.querySelector(".board-studio");
+  const moreBtn = board.querySelector(".board-more");
   const rangeLabel = board.querySelector(".board-range-label");
   const sortSelect = board.querySelector("#board-sort");
+  const desktopQuery = window.matchMedia("(min-width: 1024px)");
+  const PREVIEW = 5;
+  const PTS_CAP = 80;
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const FONT = "ui-sans-serif, system-ui, \"Segoe UI\", sans-serif";
   const INK = "var(--ink)";
@@ -32,6 +37,8 @@
   let sort = "increase";
   let pending = null;
   let raf = 0;
+  let previewAll = false;
+  let selectedId = board.getAttribute("data-selected") || rows.find((row) => row.classList.contains("is-selected"))?.getAttribute("data-id") || "beef";
 
   function parseRange(value) {
     return value === "1y" || value === "chatgpt" || value === "2020" || value === "max" ? value : "2020";
@@ -138,13 +145,23 @@
   }
 
   function priceText(value, row) {
-    if (row.index) {
-      const rounded = Math.round(value * 100) / 100;
-      const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-      return `${text} on the price index`;
-    }
+    if (row.index) return "";
     const unit = row.unit || "";
     return unit ? `${money(value)}${unit}` : money(value);
+  }
+
+  function endLabelName(name) {
+    if (/official cpi/i.test(name)) return "CPI";
+    if (/ground beef/i.test(name)) return "Beef";
+    if (/new-home/i.test(name)) return "Homes";
+    if (/mortgage/i.test(name)) return "Mortgage";
+    if (/ai tokens/i.test(name)) return "Tokens";
+    const first = String(name).trim().split(/\s+/)[0] || name;
+    return first.length <= 12 ? first : first.slice(0, 10);
+  }
+
+  function isDesktop() {
+    return desktopQuery.matches;
   }
 
   function phrasePrice(value, row) {
@@ -257,7 +274,7 @@
       bars.push({
         year,
         label: partial ? `${year} YTD (partial)` : String(year),
-        shortLabel: String(year),
+        shortLabel: partial ? `${year}*` : String(year),
         partial,
         percent: (curr.value / prev.value - 1) * 100,
       });
@@ -335,8 +352,10 @@
     const t1 = dayNumber(numbered[numbered.length - 1].date);
     const xOf = (date) => 2 + ((dayNumber(date) - t0) / (t1 === t0 ? 1 : t1 - t0)) * (width - 4);
     const yOf = (value) => 3 + ((max - value) / span) * (height - 6);
+    const last = numbered[numbered.length - 1];
     const commands = numbered.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
-    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+    const end = last ? `<circle class="spark-end" cx="${xOf(last.date).toFixed(1)}" cy="${yOf(last.value).toFixed(1)}" r="2.4" fill="${color}"/>` : "";
+    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>${end}</svg>`;
   }
 
   function lineChart(itemPoints, cpiPoints, from, size, events, name, frequency) {
@@ -347,7 +366,7 @@
     const width = size;
     const height = size === 720 ? 340 : 248;
     const left = size === 720 ? 56 : 48;
-    const right = 102;
+    const right = 118;
     const visibleEvents = events || [];
     const top = visibleEvents.length ? EVENT_TOP : 28;
     const bottom = 46;
@@ -402,11 +421,20 @@
     const cpiPath = pathOf(cpiSeries);
     const itemLast = itemSeries.filter((point) => point.value !== null).at(-1);
     const cpiLast = cpiSeries.filter((point) => point.value !== null).at(-1);
-    const labels = [
-      itemLast ? `<text class="line-label" x="${(width - right + 6).toFixed(1)}" y="${(yOf(itemLast.value) + 4).toFixed(1)}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(name)}</text>` : "",
-      cpiLast ? `<text class="line-label" x="${(width - right + 6).toFixed(1)}" y="${(yOf(cpiLast.value) + 4).toFixed(1)}" fill="${CPI}" font-size="12" font-family="${FONT}">Official CPI</text>` : "",
-    ].join("");
     const axisY = height - bottom;
+    const labelX = width - right + 6;
+    const ends = [
+      itemLast ? { y: yOf(itemLast.value) + 4, color, text: `${endLabelName(name)} ${signed(itemLast.value)}` } : null,
+      cpiLast ? { y: yOf(cpiLast.value) + 4, color: CPI, text: `${endLabelName("Official CPI")} ${signed(cpiLast.value)}` } : null,
+    ].filter(Boolean);
+    ends.sort((left, right) => left.y - right.y);
+    for (let index = 1; index < ends.length; index += 1) {
+      if (ends[index].y - ends[index - 1].y < 14) ends[index].y = Math.min(axisY - 4, ends[index - 1].y + 14);
+    }
+    for (let index = ends.length - 2; index >= 0; index -= 1) {
+      if (ends[index + 1].y - ends[index].y < 14) ends[index].y = Math.max(top + 10, ends[index + 1].y - 14);
+    }
+    const labels = ends.map((item) => `<text class="line-label" x="${labelX.toFixed(1)}" y="${item.y.toFixed(1)}" fill="${item.color}" font-size="12" font-family="${FONT}">${escapeXml(item.text)}</text>`).join("");
     const xTicks = yearLabels([...dates].sort()[0], [...dates].sort().at(-1), xOf).map((tick) => (
       `<line class="x-tick" x1="${xOf(tick.date).toFixed(1)}" y1="${axisY.toFixed(1)}" x2="${xOf(tick.date).toFixed(1)}" y2="${(axisY + 5).toFixed(1)}" stroke="${GRID}"/><text class="x-label" x="${xOf(tick.date).toFixed(1)}" y="${(axisY + 16).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(tick.label)}</text>`
     )).join("");
@@ -436,19 +464,28 @@
     return { svg, points, color, plotTop: top, plotBottom: axisY };
   }
 
+  function yearGroups(itemPoints, cpiPoints, from, latest) {
+    const itemBars = yearlyBars(itemPoints, from, latest);
+    const cpiByYear = new Map(yearlyBars(cpiPoints, from, latest).map((bar) => [bar.year, bar.percent]));
+    return itemBars.map((bar) => ({
+      ...bar,
+      item: bar.percent,
+      cpi: cpiByYear.has(bar.year) ? cpiByYear.get(bar.year) : null,
+    }));
+  }
+
   function yearlyChart(bars, size, key) {
     const width = size;
     const height = size === 720 ? 340 : 248;
     const left = size === 720 ? 56 : 48;
     const right = 16;
     const top = 28;
-    const bottom = 58;
-    const hatchId = `yoy-hatch-${key}-${size}`;
-    const partialId = `yoy-partial-${key}-${size}`;
+    const bottom = 46;
+    const hatchId = `yoy-cpi-${key}-${size}`;
     if (!bars.length) {
       return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="120" viewBox="0 0 ${width} 120"><text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published yearly change</text></svg>`, points: [] };
     }
-    const values = bars.map((bar) => bar.percent);
+    const values = bars.flatMap((bar) => [bar.item, ...(bar.cpi === null ? [] : [bar.cpi])]);
     let yMin = Math.min(0, ...values);
     let yMax = Math.max(0, ...values);
     const pad = (yMax - yMin || 1) * 0.12;
@@ -459,8 +496,9 @@
     const yOf = (value) => top + ((yMax - value) / (yMax - yMin)) * plotHeight;
     const zeroY = yOf(0);
     const slot = plotWidth / bars.length;
-    const barWidth = Math.min(36, Math.max(10, slot * 0.55));
-    const defs = `<defs><pattern id="${hatchId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${DOWN_SOFT}"/><line x1="0" y1="0" x2="0" y2="6" stroke="${DOWN}" stroke-width="2"/></pattern><pattern id="${partialId}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="var(--grid)"/><line x1="0" y1="0" x2="6" y2="6" stroke="${MUTED}" stroke-width="1.25"/></pattern></defs>`;
+    const pair = Math.min(18, Math.max(5, slot * 0.32));
+    const gap = Math.min(4, pair * 0.2);
+    const defs = `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--chart-surface)"/><line x1="0" y1="0" x2="0" y2="5" stroke="${CPI}" stroke-width="1.6"/></pattern></defs>`;
     const grid = niceTicks(yMin, yMax).map((tick) => {
       const y = yOf(tick);
       const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
@@ -469,19 +507,29 @@
     const points = [];
     const columns = bars.map((bar, index) => {
       const cx = left + slot * index + slot / 2;
-      const y = yOf(bar.percent);
-      const up = bar.percent >= 0;
-      const rectY = up ? y : zeroY;
-      const rectH = Math.max(1.5, Math.abs(y - zeroY));
-      const fill = bar.partial ? `url(#${partialId})` : up ? UP : `url(#${hatchId})`;
-      const stroke = bar.partial ? MUTED : up ? UP : DOWN;
-      const dash = bar.partial ? ` stroke-dasharray="3 2"` : "";
-      const label = `${up ? "+" : "−"}${Math.abs(bar.percent).toFixed(1)}%`;
-      const labelY = up ? y - 6 : y + 14;
+      const itemX = cx - pair - gap / 2;
+      const cpiX = cx + gap / 2;
+      const itemY = yOf(bar.item);
+      const itemUp = bar.item >= 0;
+      const itemRectY = itemUp ? itemY : zeroY;
+      const itemH = Math.max(1.5, Math.abs(itemY - zeroY));
+      const itemFill = bar.item < 0 ? DOWN : UP;
+      const itemLabel = `${itemUp ? "+" : "−"}${Math.abs(bar.item).toFixed(1)}%`;
+      const labelY = itemUp ? itemY - 6 : itemY + 14;
       const yearY = height - bottom + 16;
-      const extra = bar.partial ? `<text class="x-label" x="${cx.toFixed(1)}" y="${(yearY + 12).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="10" font-family="${FONT}">(partial)</text>` : "";
-      points.push({ date: `${bar.year}-12-01`, value: bar.percent, raw: bar.percent, cpi: null, x: cx, y, label: bar.label });
-      return `<rect class="yoy-bar${bar.partial ? " partial" : up ? " up" : " down"}" x="${(cx - barWidth / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${rectH.toFixed(1)}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text class="yoy-value" x="${cx.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${up ? UP : DOWN}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(label)}</text><text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(bar.shortLabel)}</text>${extra}`;
+      const yearLabel = bar.partial ? `${bar.year}*` : String(bar.year);
+      const itemBar = `<rect class="yoy-bar item${bar.item < 0 ? " down" : " up"}" x="${itemX.toFixed(1)}" y="${itemRectY.toFixed(1)}" width="${pair.toFixed(1)}" height="${itemH.toFixed(1)}" rx="1.5" fill="${itemFill}"/>`;
+      let cpiBar = "";
+      if (bar.cpi !== null) {
+        const cpiY = yOf(bar.cpi);
+        const cpiUp = bar.cpi >= 0;
+        const cpiRectY = cpiUp ? cpiY : zeroY;
+        const cpiH = Math.max(1.5, Math.abs(cpiY - zeroY));
+        cpiBar = `<rect class="yoy-bar cpi" x="${cpiX.toFixed(1)}" y="${cpiRectY.toFixed(1)}" width="${pair.toFixed(1)}" height="${cpiH.toFixed(1)}" rx="1.5" fill="url(#${hatchId})" stroke="${CPI}" stroke-width="1"/>`;
+        points.push({ date: `${bar.year}-12-01`, value: bar.cpi, raw: bar.cpi, cpi: bar.cpi, x: cpiX + pair / 2, y: cpiY, label: bar.label, seriesIndex: 1 });
+      }
+      points.push({ date: `${bar.year}-12-01`, value: bar.item, raw: bar.item, cpi: bar.cpi, x: itemX + pair / 2, y: itemY, label: bar.label, seriesIndex: 0 });
+      return `${itemBar}${cpiBar}<text class="yoy-value" x="${(itemX + pair / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${itemFill}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(itemLabel)}</text><text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(yearLabel)}</text>`;
     }).join("");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" data-plot-top="${top}" data-plot-bottom="${height - bottom}">${defs}<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" stroke="${GRID}"/>${grid}<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${ZERO}" stroke-width="1.5"/>${columns}</svg>`;
     return { svg, points, plotTop: top, plotBottom: height - bottom };
@@ -501,7 +549,8 @@
   function readout(row, point, cpiPercent, startDate) {
     if (view === "yearly") {
       const label = point.label || shortWhen(point.date);
-      return `${escapeXml(label)} · ${escapeXml(signed(point.value))} from a year earlier`;
+      const who = point.seriesIndex === 1 ? "Official CPI " : "";
+      return `${escapeXml(label)} · ${escapeXml(who)}${escapeXml(signed(point.value))} from a year earlier`;
     }
     const when = shortWhen(point.date);
     const price = priceText(point.raw, row);
@@ -510,62 +559,53 @@
     const cpi = cpiPercent === null || cpiPercent === undefined || !Number.isFinite(cpiPercent)
       ? "CPI no published value"
       : `CPI ${signed(cpiPercent)}`;
+    if (row.index || !price) {
+      return `${escapeXml(when)} · ${escapeXml(change)} · <span class="board-readout-cpi">${escapeXml(cpi)}</span>`;
+    }
     return `${escapeXml(when)} · ${escapeXml(price)} · ${escapeXml(change)} · <span class="board-readout-cpi">${escapeXml(cpi)}</span>`;
   }
 
-  function applyRow(node) {
-    const row = rowMeta(node);
-    if (!row) return;
-    const from = rangeFrom(data.latest);
-    const itemBase = basePoint(row.points, from, row.frequency);
-    const end = lastPoint(row.points);
-    const pill = node.querySelector(".change-pill");
-    const spark = node.querySelector(".ticker-spark");
-    const headline = node.querySelector(".drawer-headline");
-    const compare = node.querySelector(".drawer-compare");
-    const note = node.querySelector(".drawer-note");
-    const readoutNode = node.querySelector(".board-readout");
-    const legend = node.querySelector(".board-legend");
-    if (!itemBase || !end || itemBase.value === 0) {
-      node.removeAttribute("data-change");
-      return;
+  function vsCpiHtml(pts) {
+    if (pts === null || !Number.isFinite(pts)) {
+      return `<span class="vs-cpi"><span class="vs-cpi-track" aria-hidden="true"></span><span class="vs-cpi-label">vs CPI</span></span>`;
     }
-    const percent = (end.value / itemBase.value - 1) * 100;
-    if (Number.isFinite(percent)) node.setAttribute("data-change", String(percent));
-    else node.removeAttribute("data-change");
-    const cheaper = percent < 0;
-    const tone = cheaper ? "cheaper" : "pricier";
-    const arrow = cheaper ? "▼" : "▲";
-    node.setAttribute("data-tone", tone);
-    if (pill) {
-      pill.className = `change-pill ${tone}`;
-      pill.innerHTML = `<span aria-hidden="true">${arrow}</span> ${signed(percent)}`;
+    const sign = pts < 0 ? "−" : "+";
+    const mag = (Math.round(Math.abs(pts) * 10) / 10).toFixed(1);
+    const width = Math.max(6, Math.min(100, (Math.abs(pts) / PTS_CAP) * 100));
+    const tone = pts < 0 ? "under" : "over";
+    return `<span class="vs-cpi ${tone}"><span class="vs-cpi-track" aria-hidden="true"><span class="vs-cpi-fill" style="width:${width.toFixed(0)}%"></span></span><span class="vs-cpi-label">${sign}${mag} pts vs CPI</span></span>`;
+  }
+
+  function tickerFigureHtml(row, end, percent, tone, arrow) {
+    if (row.index) {
+      return `<span class="ticker-value ${tone}"><span aria-hidden="true">${arrow}</span> ${signed(percent)}</span><span class="ticker-index-note">${escapeXml(row.indexLabel || "")}</span>`;
     }
-    if (spark) spark.innerHTML = sparkline(row.points, from || itemBase.date, cheaper ? DOWN : UP);
-    const cpiPercent = alignedCpiPercent(data.cpi, itemBase.date, end.date, row.points);
-    const priceBit = row.index ? "price index, " : `${priceText(end.value, row)}, `;
-    if (headline) headline.textContent = `${row.name}: ${priceBit}${arrow} ${signed(percent)}`;
-    const startBit = row.index ? `since ${shortWhen(itemBase.date)}` : `from ${phrasePrice(itemBase.value, row) || money(itemBase.value)} in ${shortWhen(itemBase.date)}`;
-    const cpiBit = cpiPercent === null ? "compared with official CPI." : `compared with ${cpiPercent < 0 ? "▼" : "▲"} ${signed(cpiPercent)} for official CPI.`;
-    if (compare) compare.textContent = `${cheaper ? "Down" : "Up"} ${startBit}, ${cpiBit}`;
-    const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date)}` : "";
-    if (note) {
-      note.textContent = starts;
-      note.hidden = !starts;
+    return `<span class="ticker-value">${escapeXml(priceText(end.value, row))}</span><span class="change-pill ${tone}"><span aria-hidden="true">${arrow}</span> ${signed(percent)}</span>`;
+  }
+
+  function syncViewPills(host) {
+    for (const pill of host.querySelectorAll(".view-pill")) {
+      pill.setAttribute("aria-pressed", pill.getAttribute("data-view") === view ? "true" : "false");
     }
-    const events = (data.events || []).filter((event) => (!from || event.date >= from) && event.date <= data.latest);
-    const figures = [...node.querySelectorAll("figure.board-chart")];
+  }
+
+  function paintCharts(host, row, from, events) {
+    const figures = [...host.querySelectorAll("figure.board-chart")];
+    const legend = host.querySelector(".board-legend");
     const store = [];
+    const key = `${row.id}-${host.classList.contains("board-studio") ? "studio" : "row"}`;
     for (const figure of figures) {
       const size = figure.classList.contains("size-720") ? 720 : 360;
       if (view === "yearly") {
-        const bars = yearlyBars(row.points, from, data.latest);
-        const drawn = yearlyChart(bars, size, row.id);
+        const bars = yearGroups(row.points, data.cpi, from, data.latest);
+        const drawn = yearlyChart(bars, size, key);
         const svg = figure.querySelector("svg");
         if (svg) svg.outerHTML = drawn.svg;
         figure.dataset.kind = "yearly";
         store.push(drawn.points);
-        if (legend) legend.innerHTML = `<ul class="chart-legend" aria-label="Chart legend"><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><rect x="2" y="2" width="24" height="8" fill="${UP}"/></svg><span>Up from a year earlier</span></li><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><rect x="2" y="2" width="24" height="8" fill="${DOWN}"/></svg><span>Down from a year earlier</span></li></ul>`;
+        if (legend) {
+          legend.innerHTML = `<ul class="chart-legend" aria-label="Chart legend"><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><rect x="2" y="2" width="24" height="8" fill="${UP}"/></svg><span>${escapeXml(row.name)}</span></li><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><rect x="2" y="2" width="24" height="8" fill="${CPI}"/></svg><span>Official CPI</span></li></ul>`;
+        }
       } else {
         const drawn = lineChart(row.points, data.cpi, from, size, events, row.name, row.frequency);
         const svg = figure.querySelector("svg");
@@ -579,24 +619,119 @@
     }
     const visible = figures.find((figure) => figure.offsetParent !== null) || figures[0];
     const slot = Math.max(0, figures.indexOf(visible));
-    node._boardPoints = store[slot] || store[0] || [];
-    node._boardStart = itemBase.date;
-    const lastScrub = node._boardPoints.at(-1);
+    host._boardPoints = store[slot] || store[0] || [];
+  }
+
+  function paintHost(host, row) {
+    const from = rangeFrom(data.latest);
+    const itemBase = basePoint(row.points, from, row.frequency);
+    const end = lastPoint(row.points);
+    if (!itemBase || !end || itemBase.value === 0) {
+      if (host.classList.contains("ticker")) host.removeAttribute("data-change");
+      return;
+    }
+    const percent = (end.value / itemBase.value - 1) * 100;
+    const cheaper = percent < 0;
+    const tone = cheaper ? "cheaper" : "pricier";
+    const arrow = cheaper ? "▼" : "▲";
+    const cpiPercent = alignedCpiPercent(data.cpi, itemBase.date, end.date, row.points);
+    if (host.classList.contains("ticker")) {
+      if (Number.isFinite(percent)) host.setAttribute("data-change", String(percent));
+      else host.removeAttribute("data-change");
+      host.setAttribute("data-tone", tone);
+      if (cpiPercent !== null) host.setAttribute("data-cpi", String(cpiPercent));
+      const figure = host.querySelector(".ticker-figure");
+      if (figure) figure.innerHTML = tickerFigureHtml(row, end, percent, tone, arrow);
+      const spark = host.querySelector(".ticker-spark");
+      if (spark) spark.innerHTML = sparkline(row.points, from || itemBase.date, cheaper ? DOWN : UP);
+      const vs = host.querySelector(".vs-cpi");
+      const pts = cpiPercent !== null && Number.isFinite(cpiPercent) ? percent - cpiPercent : null;
+      if (vs) vs.outerHTML = vsCpiHtml(pts);
+    }
+    const headline = host.querySelector(".studio-headline, .drawer-headline");
+    const priceBit = row.index ? "" : (priceText(end.value, row) ? `${priceText(end.value, row)}, ` : "");
+    if (headline) headline.textContent = `${row.name}: ${priceBit}${arrow} ${signed(percent)}`;
+    const compare = host.querySelector(".drawer-compare");
+    const startBit = row.index ? `since ${shortWhen(itemBase.date)}` : `from ${phrasePrice(itemBase.value, row) || money(itemBase.value)} in ${shortWhen(itemBase.date)}`;
+    const cpiBit = cpiPercent === null ? "compared with official CPI." : `compared with ${cpiPercent < 0 ? "▼" : "▲"} ${signed(cpiPercent)} for official CPI.`;
+    if (compare) compare.textContent = `${cheaper ? "Down" : "Up"} ${startBit}, ${cpiBit}`;
+    const note = host.querySelector(".drawer-note");
+    const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date)}` : "";
+    if (note) {
+      note.textContent = starts;
+      note.hidden = !starts;
+    }
+    const title = host.querySelector(".studio-title");
+    if (title) title.textContent = row.name;
+    const events = (data.events || []).filter((event) => (!from || event.date >= from) && event.date <= data.latest);
+    paintCharts(host, row, from, events);
+    host._boardStart = itemBase.date;
+    const readoutNode = host.querySelector(".board-readout");
+    const lastScrub = (host._boardPoints || []).at(-1);
     if (readoutNode && lastScrub) readoutNode.innerHTML = readout(row, lastScrub, cpiPercent, itemBase.date);
+    syncViewPills(host);
+  }
+
+  function applyRow(node) {
+    const row = rowMeta(node);
+    if (!row) return;
+    paintHost(node, row);
+  }
+
+  function selectedTicker() {
+    return rows.find((row) => row.getAttribute("data-id") === selectedId) || rows[0] || null;
+  }
+
+  function selectRow(node) {
+    selectedId = node.getAttribute("data-id") || selectedId;
+    board.setAttribute("data-selected", selectedId);
+    for (const row of rows) {
+      const on = row === node;
+      row.classList.toggle("is-selected", on);
+      row.querySelector(".ticker-toggle")?.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    if (!studio || !data) return;
+    studio.setAttribute("data-id", selectedId);
+    const packed = rowMeta(node);
+    if (packed) paintHost(studio, packed);
+    const srcFoot = node.querySelector(".drawer-foot");
+    const destFoot = studio.querySelector(".drawer-foot");
+    if (srcFoot && destFoot) destFoot.innerHTML = srcFoot.innerHTML;
+    const srcMore = node.querySelector(".drawer-more a");
+    const destMore = studio.querySelector(".drawer-more a");
+    if (srcMore && destMore) {
+      destMore.setAttribute("href", srcMore.getAttribute("href") || destMore.getAttribute("href") || "#");
+      destMore.textContent = srcMore.textContent;
+    }
+  }
+
+  function applyPreview() {
+    const desktop = isDesktop();
+    const ordered = tickers ? [...tickers.querySelectorAll(".ticker")] : rows;
+    const shown = ordered.filter((row) => !row.hidden);
+    const collapse = !desktop && !previewAll;
+    for (const row of ordered) {
+      const index = shown.indexOf(row);
+      row.classList.toggle("is-collapsed", collapse && index >= PREVIEW);
+    }
+    if (moreBtn) {
+      const extra = Math.max(0, shown.length - PREVIEW);
+      moreBtn.hidden = desktop || previewAll || extra === 0;
+      moreBtn.textContent = `Show all ${shown.length} items (${extra} more)`;
+    }
   }
 
   function applyAll() {
     if (!data) return;
     if (rangeLabel) rangeLabel.textContent = rangeHeader();
     for (const pill of rangePills) pill.setAttribute("aria-pressed", pill.getAttribute("data-range") === range ? "true" : "false");
-    for (const node of rows) {
-      const pills = [...node.querySelectorAll(".view-pill")];
-      for (const pill of pills) pill.setAttribute("aria-pressed", pill.getAttribute("data-view") === view ? "true" : "false");
-      applyRow(node);
-    }
+    for (const node of rows) applyRow(node);
     sortRows();
     applyFilter();
+    applyPreview();
     syncSortUi();
+    const selected = selectedTicker();
+    if (selected) selectRow(selected);
   }
 
   function writeUrl() {
@@ -645,6 +780,7 @@
         || (filter === "ai" && group === "ai");
       row.hidden = !(matchesQuery && matchesFilter);
     }
+    applyPreview();
   }
 
   function nearestPoint(points, x) {
@@ -760,7 +896,32 @@
   function resortVisible() {
     sortRows();
     applyFilter();
+    applyPreview();
     syncSortUi();
+  }
+
+  async function shareChart(button) {
+    const host = button.closest(".board-studio, .ticker") || board;
+    const title = host.querySelector(".studio-headline, .drawer-headline")?.textContent.trim() || "Price Board";
+    const url = location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title, text: title, url });
+        return;
+      }
+    } catch (error) {
+      if (error && error.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      const previous = button.textContent;
+      button.textContent = "Copied";
+      window.setTimeout(() => {
+        button.textContent = previous;
+      }, 1600);
+    } catch {
+      // Share is best-effort.
+    }
   }
 
   if (search) search.addEventListener("input", resortVisible);
@@ -800,6 +961,17 @@
   board.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const shareBtn = target.closest(".board-share");
+    if (shareBtn) {
+      event.preventDefault();
+      shareChart(shareBtn);
+      return;
+    }
+    if (target.closest(".board-more")) {
+      previewAll = true;
+      applyPreview();
+      return;
+    }
     const viewPill = target.closest(".view-pill");
     if (viewPill) {
       view = parseView(viewPill.getAttribute("data-view"));
@@ -807,18 +979,29 @@
       applyAll();
       return;
     }
-    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-label")) return;
+    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-label, .board-share")) return;
     const button = target.closest(".ticker-toggle");
     if (!button) return;
+    const article = button.closest(".ticker");
+    if (article) selectRow(article);
+    if (isDesktop()) return;
     const controls = button.getAttribute("aria-controls");
     const drawer = controls ? document.getElementById(controls) : null;
     if (!drawer) return;
+    article?.classList.remove("is-collapsed");
     const expanded = button.getAttribute("aria-expanded") === "true";
     button.setAttribute("aria-expanded", expanded ? "false" : "true");
     drawer.hidden = expanded;
   });
 
+  if (typeof desktopQuery.addEventListener === "function") {
+    desktopQuery.addEventListener("change", () => applyPreview());
+  } else if (typeof desktopQuery.addListener === "function") {
+    desktopQuery.addListener(() => applyPreview());
+  }
+
   for (const node of rows) bindPlot(node);
+  if (studio) bindPlot(studio);
 
   const src = board.getAttribute("data-board-src");
   readUrl();

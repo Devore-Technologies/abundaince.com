@@ -1087,8 +1087,8 @@ body.board .section-nav a:hover {
 
 .board-headline {
   max-width: 22ch;
-  margin: 0 0 0.28rem;
-  font-size: 1.55rem;
+  margin: 0 0 0.18rem;
+  font-size: 1.48rem;
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.08;
@@ -1096,7 +1096,7 @@ body.board .section-nav a:hover {
 
 .board-subhead {
   max-width: 40rem;
-  margin: 0 0 0.55rem;
+  margin: 0 0 0.4rem;
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 500;
@@ -1106,7 +1106,7 @@ body.board .section-nav a:hover {
 .economies {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  min-height: 105px;
+  min-height: 0;
   background: var(--card);
   border: 1px solid var(--line);
 }
@@ -1197,7 +1197,7 @@ body.board .section-nav a:hover {
 }
 
 .price-board {
-  padding: 0.55rem 12px 2.5rem;
+  padding: 0.35rem 12px 2.5rem;
 }
 
 .board-card {
@@ -1210,57 +1210,77 @@ body.board .section-nav a:hover {
 
 .board-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 0.28rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.3rem;
   align-items: center;
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.28rem;
 }
 
 .range-pills,
 .view-pills {
-  display: flex;
+  display: inline-flex;
   flex-wrap: nowrap;
-  gap: 0.22rem;
+  align-items: stretch;
+  gap: 0;
   min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--card);
 }
 
 .range-pills {
+  grid-column: 1 / -1;
   margin: 0;
+  width: 100%;
 }
 
 .range-pill,
 .view-pill {
   box-sizing: border-box;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
-  padding: 0 0.16rem;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--card);
+  padding: 0 0.48rem;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
   color: var(--ink);
   font: inherit;
-  font-size: 0.62rem;
+  font-size: 0.72rem;
   font-weight: 650;
   line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
 }
 
+.range-pill:last-child,
+.view-pill:last-child {
+  border-right: 0;
+}
+
+.range-pill[data-range="chatgpt"] {
+  flex: 1.35 1 auto;
+  padding: 0 0.72rem;
+}
+
 .range-pill[aria-pressed="true"],
 .view-pill[aria-pressed="true"] {
   background: var(--ink);
-  border-color: var(--ink);
   color: var(--paper);
   font-weight: 800;
 }
 
 .view-pills {
-  margin: 0 0 0.45rem;
+  margin: 0;
+  width: auto;
+  flex: 0 0 auto;
 }
 
 .view-pill {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+  padding: 0 0.7rem;
 }
 
 .board-list-head {
@@ -1291,10 +1311,8 @@ body.board .section-nav a:hover {
 .board-filter-select {
   box-sizing: border-box;
   width: 100%;
-  max-width: 5.6rem;
-  text-overflow: ellipsis;
   min-height: 44px;
-  padding: 0 1.45rem 0 0.4rem;
+  padding: 0 1.35rem 0 0.45rem;
   border: 1px solid var(--line);
   border-radius: 0.55rem;
   background-color: var(--card);
@@ -1304,11 +1322,25 @@ body.board .section-nav a:hover {
   background-size: 12px 8px;
   color: var(--ink);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 700;
   line-height: 1.2;
   appearance: none;
   cursor: pointer;
+  text-overflow: clip;
+}
+
+.board-filter-select {
+  width: 3.6rem;
+  max-width: 3.8rem;
+}
+
+.board-sort-select {
+  width: 100%;
+  min-width: 10.5rem;
+  max-width: none;
+  font-size: 0.78rem;
+  field-sizing: content;
 }
 
 .board-filter-wrap {
@@ -1385,7 +1417,7 @@ body.board .section-nav a:hover {
   box-sizing: border-box;
   width: 100%;
   min-height: 44px;
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.25rem;
   padding: 0 0.7rem;
   border: 1px solid var(--line);
   border-radius: 0.55rem;
@@ -1424,8 +1456,46 @@ body.board .section-nav a:hover {
   color: var(--paper);
 }
 
+.board-stage {
+  display: block;
+}
+
+.board-list {
+  min-width: 0;
+}
+
+.board-studio {
+  display: none;
+  min-width: 0;
+}
+
+.board-more {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0.35rem 0 0.45rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.board-more[hidden] {
+  display: none;
+}
+
 .ticker {
   border-top: 1px solid var(--line);
+}
+
+.ticker.is-collapsed {
+  display: none;
 }
 
 .ticker-heading {
@@ -1435,13 +1505,14 @@ body.board .section-nav a:hover {
 
 .ticker-toggle {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px auto;
-  gap: 0.4rem;
+  grid-template-columns: 3px minmax(0, 1fr) 56px auto;
+  gap: 0.35rem;
   align-items: center;
   box-sizing: border-box;
   width: 100%;
-  min-height: 52px;
-  padding: 0.32rem 0.1rem;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0.18rem 0.05rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -1450,47 +1521,147 @@ body.board .section-nav a:hover {
   cursor: pointer;
 }
 
+.ticker-accent {
+  display: block;
+  align-self: stretch;
+  width: 3px;
+  min-height: 100%;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.ticker.is-selected .ticker-accent {
+  background: var(--scarcity);
+}
+
+.ticker.is-selected[data-tone="cheaper"] .ticker-accent {
+  background: var(--abundance);
+}
+
 .ticker-copy {
   min-width: 0;
+  overflow: hidden;
 }
 
 .ticker-name {
   display: block;
-  font-size: 0.95rem;
+  font-size: 0.92rem;
   font-weight: 750;
   line-height: 1.2;
 }
 
-.ticker-sub {
-  display: block;
-  margin-top: 0.12rem;
+.ticker-meta {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem 0.45rem;
+  margin-top: 0.08rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.ticker-cat {
+  display: none;
   color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
+  font-size: 0.68rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.vs-cpi {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.vs-cpi-track {
+  display: block;
+  width: 36px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--line);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.vs-cpi-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--scarcity);
+}
+
+.vs-cpi.under .vs-cpi-fill {
+  background: var(--abundance);
+}
+
+.vs-cpi-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ticker-spark {
   display: block;
-  width: 64px;
-  height: 36px;
+  width: 56px;
+  height: 32px;
 }
 
 .ticker-spark svg {
   display: block;
   width: 100%;
-  height: 36px;
+  height: 32px;
+}
+
+.ticker-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.08rem;
+  min-width: 4.6rem;
+  text-align: right;
+}
+
+.ticker-value {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ticker-value.pricier {
+  color: var(--scarcity);
+}
+
+.ticker-value.cheaper {
+  color: var(--abundance);
+}
+
+.ticker-index-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1.2;
 }
 
 .change-pill {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 28px;
-  padding: 0.12rem 0.4rem;
+  min-height: 22px;
+  padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1506,6 +1677,44 @@ body.board .section-nav a:hover {
   color: var(--abundance);
   background: var(--abundance-soft);
   border: 1px solid var(--abundance);
+}
+
+.studio-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin: 0 0 0.45rem;
+}
+
+.studio-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.board-share {
+  box-sizing: border-box;
+  min-height: 44px;
+  margin-left: auto;
+  padding: 0 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.drawer-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
 }
 
 .ticker-drawer {
@@ -1563,6 +1772,22 @@ body.board .board-legend .chart-legend {
 .drawer-more {
   margin: 0.15rem 0 0;
   font-weight: 750;
+}
+
+body.board .board-studio figure.chart {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--chart-surface);
+  overflow: hidden;
+}
+
+body.board .board-studio figure.chart svg {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
 }
 
 body.board footer {
@@ -1646,6 +1871,10 @@ body.board footer {
     gap: 0.45rem;
   }
 
+  .range-pills {
+    grid-column: auto;
+  }
+
   .board-filter-wrap {
     display: none;
   }
@@ -1703,23 +1932,87 @@ body.board footer {
   }
 
   .ticker-toggle {
-    grid-template-columns: minmax(0, 1fr) 160px auto;
-    gap: 0.75rem;
+    grid-template-columns: 3px minmax(0, 1fr) 88px auto;
+    gap: 0.55rem;
     min-height: 52px;
   }
 
   .ticker-spark {
-    width: 160px;
+    width: 88px;
+    height: 36px;
+  }
+
+  .ticker-spark svg {
+    height: 36px;
   }
 
   .change-pill {
-    font-size: 0.85rem;
-    min-height: 32px;
-    padding: 0.15rem 0.55rem;
+    font-size: 0.78rem;
+    min-height: 26px;
+    padding: 0.12rem 0.45rem;
   }
 
-  .drawer-headline {
+  .drawer-headline,
+  .studio-headline {
     font-size: 1.2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .board-inner,
+  .price-board,
+  .where-ai-inner,
+  body.board footer {
+    max-width: 1180px;
+  }
+
+  .board-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
+    gap: 1rem;
+    align-items: start;
+  }
+
+  .ticker.is-collapsed {
+    display: block;
+  }
+
+  .board-more {
+    display: none;
+  }
+
+  .ticker-drawer {
+    display: none !important;
+  }
+
+  .board-studio {
+    display: block;
+    position: sticky;
+    top: 16px;
+    align-self: start;
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 0.75rem 0.8rem 0.7rem;
+  }
+
+  .ticker-cat {
+    display: inline;
+  }
+
+  .ticker-toggle {
+    grid-template-columns: 3px minmax(0, 1fr) 120px auto;
+  }
+
+  .ticker-spark {
+    width: 120px;
+  }
+
+  .board-studio .chart-sizes .size-360 {
+    display: block;
+  }
+
+  .board-studio .chart-sizes .size-720 {
+    display: none;
   }
 }
 
@@ -1728,7 +2021,15 @@ body.board footer {
   .price-board,
   .where-ai-inner,
   body.board footer {
-    max-width: 1040px;
+    max-width: 1320px;
+  }
+
+  .board-studio .chart-sizes .size-360 {
+    display: none;
+  }
+
+  .board-studio .chart-sizes .size-720 {
+    display: block;
   }
 }
 
