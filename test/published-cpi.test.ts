@@ -187,7 +187,7 @@ describe("published series", () => {
     assert.match(home.html, /<meta property="og:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta property="og:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta name="twitter:card" content="summary_large_image">/);
-    assert.match(home.html, /<meta property="og:image" content="\/og.png">/);
+    assert.match(home.html, /<meta property="og:image" content="https:\/\/abundaince.com\/og.png">/);
     assert.match(home.html, /id="cheaper"/);
     assert.match(home.html, /id="pricier"/);
     for (const href of ["#hero", "#cheaper", "#pricier", "#housing", "#cpi", "#measure"]) {
