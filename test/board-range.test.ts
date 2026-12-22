@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
+import {
+  changeFromRange,
+  dataStartsNote,
+  eventsInWindow,
+  kpiSinceLabel,
+  parseRange,
+  parseView,
+  rangeFromDate,
+  rangeHeader,
+  yearOverYearBars,
+} from "../src/templates/board-range.ts";
+import { availableSeries } from "./support.ts";
+
+describe("board range helpers", () => {
+  it("parses range and view query values, defaulting to Since 2020 and total change", () => {
+    assert.equal(parseRange("1y"), "1y");
+    assert.equal(parseRange("chatgpt"), "chatgpt");
+    assert.equal(parseRange("max"), "max");
+    assert.equal(parseRange("nope"), "2020");
+    assert.equal(parseView("yearly"), "yearly");
+    assert.equal(parseView(""), "total");
+    assert.equal(rangeFromDate("chatgpt", "2026-11-01"), "2022-11-01");
+    assert.equal(rangeFromDate("2020", "2026-11-01"), "2020-01-01");
+    assert.equal(rangeFromDate("1y", "2026-11-01"), "2025-11-01");
+    assert.equal(rangeFromDate("max", "2026-11-01"), undefined);
+    assert.equal(rangeHeader("1y"), "LAST 12 MONTHS");
+    assert.equal(rangeHeader("chatgpt"), "SINCE NOV 2022");
+    assert.equal(rangeHeader("2020"), "SINCE JAN 2020");
+    assert.equal(rangeHeader("max"), "SINCE FIRST READING");
+    assert.equal(kpiSinceLabel("2021-11-20"), "since Nov '21");
+    assert.equal(kpiSinceLabel("2020-01-01"), "since Jan '20");
+  });
+
+  it("rebases from the first real reading after a preset instead of inventing a 0% lead-in", () => {
+    const series = availableSeries({
+      id: "tokens",
+      observations: [
+        { date: "2021-11-20", value: 60, provenance: "source" },
+        { date: "2023-04-01", value: 2, provenance: "source" },
+      ],
+    });
+    const change = changeFromRange(series, "2020-01-01");
+    assert.ok(change);
+    assert.equal(change.startDate, "2021-11-20");
+    assert.equal(change.start, 60);
+    assert.equal(Math.round(change.percent), -97);
+    assert.equal(dataStartsNote("2020-01-01", change.startDate), "Data starts Nov 2021");
+    assert.equal(firstPublished(series, "2022-11-01")?.date, "2023-04-01");
+  });
+
+  it("builds Dec-to-Dec yearly bars and marks an incomplete current year as partial", () => {
+    const bars = yearOverYearBars(
+      [
+        { date: "2019-12-01", value: 100 },
+        { date: "2020-12-01", value: 110 },
+        { date: "2021-12-01", value: 99 },
+        { date: "2025-12-01", value: 120 },
+        { date: "2026-11-01", value: 126 },
+      ],
+      "2020-01-01",
+      "2026-11-01",
+    );
+    const byYear = new Map(bars.map((bar) => [bar.year, bar]));
+    assert.equal(Math.round((byYear.get(2020)?.percent ?? 0) * 10) / 10, 10);
+    assert.equal(byYear.get(2020)?.partial, false);
+    assert.equal(Math.round((byYear.get(2021)?.percent ?? 0) * 10) / 10, -10);
+    assert.equal(byYear.get(2026)?.partial, true);
+    assert.equal(byYear.get(2026)?.label, "2026 YTD (partial)");
+    assert.ok(Math.abs((byYear.get(2026)?.percent ?? 0) - 5) < 0.01);
+  });
+
+  it("keeps factual event pins inside the active window only", () => {
+    const all = eventsInWindow("2020-01-01", "2026-11-01");
+    assert.deepEqual(all.map((event) => event.label), ["COVID '20", "ChatGPT '22"]);
+    const recent = eventsInWindow("2025-11-01", "2026-11-01");
+    assert.deepEqual(recent, []);
+    const afterCovid = eventsInWindow("2022-11-01", "2026-11-01");
+    assert.deepEqual(afterCovid.map((event) => event.label), ["ChatGPT '22"]);
+  });
+
+  it("starts the compared line at the first real reading when the series begins after the range", () => {
+    const item = availableSeries({
+      id: "tokens",
+      title: "AI tokens",
+      observations: [
+        { date: "2021-11-20", value: 60, provenance: "source" },
+        { date: "2023-04-01", value: 2, provenance: "source" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Official CPI",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2021-11-01", value: 110, provenance: "source" },
+        { date: "2023-04-01", value: 120, provenance: "source" },
+      ],
+    });
+    const svg = boardCompareChart(item, cpi, "2020-01-01", 360, [
+      { date: "2020-03-01", label: "COVID '20" },
+      { date: "2022-11-01", label: "ChatGPT '22" },
+    ]).svg;
+    assert.match(svg, /COVID '20/);
+    assert.match(svg, /ChatGPT '22/);
+    assert.match(svg, /class="event-mark"/);
+    assert.match(svg, /<path d="M/);
+  });
+});

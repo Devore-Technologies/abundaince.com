@@ -2,15 +2,480 @@
   const board = document.querySelector(".price-board");
   if (!board) return;
   const search = board.querySelector("#board-search");
-  const pills = [...board.querySelectorAll(".board-pill")];
+  const filterPills = [...board.querySelectorAll(".board-pill")];
+  const rangePills = [...board.querySelectorAll(".range-pill")];
   const rows = [...board.querySelectorAll(".ticker")];
+  const rangeLabel = board.querySelector(".board-range-label");
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const FONT = "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif";
+  const INK = "#1c2824";
+  const MUTED = "#3e4c47";
+  const GRID = "#ddd6c8";
+  const CPI = "#5c6770";
+  const UP = "#c2410c";
+  const DOWN = "#0f766e";
+  const EVENT = "#334155";
+  const ZERO = "#334155";
+  let data = null;
+  let range = "2020";
+  let view = "total";
+  let pending = null;
+  let raf = 0;
+
+  function parseRange(value) {
+    return value === "1y" || value === "chatgpt" || value === "2020" || value === "max" ? value : "2020";
+  }
+
+  function parseView(value) {
+    return value === "yearly" ? "yearly" : "total";
+  }
+
+  function addMonths(date, count) {
+    const index = Number(date.slice(0, 4)) * 12 + (Number(date.slice(5, 7)) - 1) + count;
+    const year = Math.floor(index / 12);
+    const month = ((index % 12) + 12) % 12;
+    return `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}-${date.slice(8, 10)}`;
+  }
+
+  function rangeFrom(latest) {
+    if (range === "1y") return addMonths(`${latest.slice(0, 7)}-01`, -12);
+    if (range === "chatgpt") return "2022-11-01";
+    if (range === "2020") return "2020-01-01";
+    return undefined;
+  }
+
+  function rangeHeader() {
+    if (range === "1y") return "LAST 12 MONTHS";
+    if (range === "chatgpt") return "SINCE NOV 2022";
+    if (range === "2020") return "SINCE JAN 2020";
+    return "SINCE FIRST READING";
+  }
+
+  function shortWhen(date) {
+    return `${MONTHS[Number(date.slice(5, 7)) - 1] || date} ${date.slice(0, 4)}`;
+  }
+
+  function formatMag(value) {
+    return `${(Math.round(Math.abs(value) * 10) / 10).toFixed(1)}%`;
+  }
+
+  function signed(value) {
+    return `${value < 0 ? "−" : "+"}${formatMag(value)}`;
+  }
+
+  function money(value) {
+    const sign = value < 0 ? "−" : "";
+    const abs = Math.abs(value);
+    if (abs >= 100) return `${sign}$${Math.round(abs).toLocaleString("en-US")}`;
+    const cents = Math.round(abs * 100) / 100;
+    if (Number.isInteger(cents)) return `${sign}$${cents.toFixed(0)}`;
+    return `${sign}$${cents.toFixed(2)}`;
+  }
+
+  function priceText(value, row) {
+    if (row.index) {
+      const rounded = Math.round(value * 100) / 100;
+      const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+      return `${text} on the price index`;
+    }
+    const unit = row.unit || "";
+    return unit ? `${money(value)}${unit}` : money(value);
+  }
+
+  function phrasePrice(value, row) {
+    if (row.index) return "";
+    const phrase = row.phrase;
+    return phrase ? `${money(value)} ${phrase}` : money(value);
+  }
+
+  function basePoint(points, from, frequency) {
+    const numbered = points.filter((point) => point.value !== null && Number.isFinite(point.value));
+    if (!from) return numbered[0] || null;
+    const month = from.slice(0, 7);
+    if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") {
+      const inMonth = numbered.filter((point) => point.date.startsWith(month));
+      if (inMonth.length) return inMonth[inMonth.length - 1];
+    } else {
+      const exact = numbered.find((point) => point.date === from);
+      if (exact) return exact;
+    }
+    return numbered.find((point) => point.date >= from) || null;
+  }
+
+  function lastPoint(points) {
+    return points.filter((point) => point.value !== null && Number.isFinite(point.value)).at(-1) || null;
+  }
+
+  function lastInYear(points, year) {
+    return points.filter((point) => point.value !== null && point.date.startsWith(`${year}-`)).at(-1) || null;
+  }
+
+  function yearlyBars(points, from, latest) {
+    const numbered = points.filter((point) => point.value !== null && Number.isFinite(point.value));
+    if (numbered.length < 2) return [];
+    const currentYear = Number(latest.slice(0, 4));
+    const currentMonth = Number(latest.slice(5, 7));
+    const startYear = from ? Number(from.slice(0, 4)) : Number(numbered[0].date.slice(0, 4));
+    const bars = [];
+    for (let year = startYear; year <= currentYear; year += 1) {
+      const prev = lastInYear(numbered, year - 1);
+      const curr = lastInYear(numbered, year);
+      if (!prev || !curr || curr.date <= prev.date || prev.value === 0) continue;
+      const completeDec = prev.date.startsWith(`${year - 1}-12`) && curr.date.startsWith(`${year}-12`);
+      const partial = !completeDec || (year === currentYear && currentMonth < 12);
+      bars.push({
+        year,
+        label: partial ? `${year} YTD (partial)` : String(year),
+        shortLabel: String(year),
+        partial,
+        percent: (curr.value / prev.value - 1) * 100,
+      });
+    }
+    return bars;
+  }
+
+  function dayNumber(date) {
+    return Math.floor(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86400000);
+  }
+
+  function escapeXml(value) {
+    return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+  }
+
+  function niceTicks(min, max) {
+    const span = max - min || 1;
+    const raw = span / 3;
+    const power = 10 ** Math.floor(Math.log10(raw));
+    const fraction = raw / power;
+    const step = (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power;
+    const ticks = [];
+    for (let value = Math.ceil((min - step * 1e-6) / step) * step; value <= max + step * 1e-6; value += step) {
+      ticks.push(Math.round(value / step) * step);
+    }
+    return ticks.length ? ticks : [min, max];
+  }
+
+  const MIN_X_LABEL_GAP = 44;
+
+  function monthIndex(date) {
+    return Number(date.slice(0, 4)) * 12 + (Number(date.slice(5, 7)) - 1);
+  }
+
+  function yearLabels(minDate, maxDate, xOf) {
+    const start = Number(minDate.slice(0, 4));
+    const end = Number(maxDate.slice(0, 4));
+    const labels = [];
+    for (let year = start; year <= end; year += 1) {
+      const january = `${year}-01-01`;
+      if (january >= minDate && january <= maxDate) labels.push({ date: january, label: String(year) });
+      else if (year === start && monthIndex(`${year + 1}-01-01`) - monthIndex(minDate) > 3) {
+        labels.push({ date: minDate, label: String(year) });
+      } else if (year === end && labels.at(-1)?.label !== String(year)) {
+        labels.push({ date: maxDate, label: String(year) });
+      }
+    }
+    const spaced = [];
+    for (const tick of labels) {
+      const x = xOf(tick.date);
+      const prev = spaced.at(-1);
+      if (prev && Math.abs(x - prev.x) < MIN_X_LABEL_GAP) continue;
+      spaced.push({ ...tick, x });
+    }
+    const last = labels.at(-1);
+    if (last && spaced.at(-1)?.date !== last.date) {
+      const x = xOf(last.date);
+      while (spaced.length && Math.abs(x - spaced.at(-1).x) < MIN_X_LABEL_GAP) spaced.pop();
+      if (!spaced.length || Math.abs(x - spaced.at(-1).x) >= MIN_X_LABEL_GAP) spaced.push({ ...last, x });
+    }
+    return spaced;
+  }
+
+  function sparkline(points, from, color) {
+    const width = 160;
+    const height = 36;
+    const windowed = points.filter((point) => !from || point.date >= from);
+    const numbered = windowed.filter((point) => point.value !== null);
+    if (!numbered.length) return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"></svg>`;
+    const values = numbered.map((point) => point.value);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const span = max - min || Math.abs(max) || 1;
+    const t0 = dayNumber(numbered[0].date);
+    const t1 = dayNumber(numbered[numbered.length - 1].date);
+    const xOf = (date) => 2 + ((dayNumber(date) - t0) / (t1 === t0 ? 1 : t1 - t0)) * (width - 4);
+    const yOf = (value) => 3 + ((max - value) / span) * (height - 6);
+    const commands = numbered.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
+    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  }
+
+  function lineChart(itemPoints, cpiPoints, from, size, events, name, frequency) {
+    const itemBase = basePoint(itemPoints, from, frequency);
+    const cpiBase = itemBase ? basePoint(cpiPoints, itemBase.date, "monthly") : basePoint(cpiPoints, from, "monthly");
+    const width = size;
+    const height = size === 720 ? 340 : 248;
+    const left = size === 720 ? 56 : 48;
+    const right = 102;
+    const top = 28;
+    const bottom = 46;
+    if (!itemBase || !cpiBase) {
+      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"></svg>`, points: [] };
+    }
+    const itemSeries = itemPoints.filter((point) => point.date >= itemBase.date).map((point) => ({
+      date: point.date,
+      raw: point.value,
+      value: point.value === null ? null : (point.value / itemBase.value - 1) * 100,
+    }));
+    const cpiSeries = cpiPoints.filter((point) => point.date >= cpiBase.date).map((point) => ({
+      date: point.date,
+      value: point.value === null ? null : (point.value / cpiBase.value - 1) * 100,
+    }));
+    const dates = [...itemSeries, ...cpiSeries].map((point) => point.date);
+    if (from) dates.push(from);
+    const last = lastPoint(itemPoints);
+    if (last) dates.push(last.date);
+    const xMin = Math.min(...dates.map(dayNumber));
+    const xMax = Math.max(...dates.map(dayNumber));
+    const values = [...itemSeries, ...cpiSeries].flatMap((point) => (point.value === null ? [] : [point.value]));
+    values.push(0);
+    let yMin = Math.min(...values);
+    let yMax = Math.max(...values);
+    if (yMin === yMax) {
+      yMin -= 1;
+      yMax += 1;
+    }
+    const pad = (yMax - yMin) * 0.08;
+    yMin -= pad;
+    yMax += pad;
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+    const xOf = (date) => (xMax === xMin ? left + plotWidth / 2 : left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
+    const yOf = (value) => top + ((yMax - value) / (yMax - yMin)) * plotHeight;
+    const ticks = niceTicks(yMin, yMax);
+    const grid = ticks.map((tick) => {
+      const y = yOf(tick);
+      const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
+      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(label)}</text>`;
+    }).join("");
+    const pathOf = (series) => {
+      const numbered = series.filter((point) => point.value !== null);
+      if (!numbered.length) return "";
+      const commands = numbered.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
+      return commands;
+    };
+    const itemEnd = itemSeries.filter((point) => point.value !== null).at(-1);
+    const color = itemEnd && itemEnd.value < 0 ? DOWN : UP;
+    const itemPath = pathOf(itemSeries);
+    const cpiPath = pathOf(cpiSeries);
+    const itemLast = itemSeries.filter((point) => point.value !== null).at(-1);
+    const cpiLast = cpiSeries.filter((point) => point.value !== null).at(-1);
+    const labels = [
+      itemLast ? `<text class="line-label" x="${(width - right + 6).toFixed(1)}" y="${(yOf(itemLast.value) + 4).toFixed(1)}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(name)}</text>` : "",
+      cpiLast ? `<text class="line-label" x="${(width - right + 6).toFixed(1)}" y="${(yOf(cpiLast.value) + 4).toFixed(1)}" fill="${CPI}" font-size="12" font-family="${FONT}">Official CPI</text>` : "",
+    ].join("");
+    const axisY = height - bottom;
+    const xTicks = yearLabels([...dates].sort()[0], [...dates].sort().at(-1), xOf).map((tick) => (
+      `<line class="x-tick" x1="${xOf(tick.date).toFixed(1)}" y1="${axisY.toFixed(1)}" x2="${xOf(tick.date).toFixed(1)}" y2="${(axisY + 5).toFixed(1)}" stroke="${GRID}"/><text class="x-label" x="${xOf(tick.date).toFixed(1)}" y="${(axisY + 16).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(tick.label)}</text>`
+    )).join("");
+    const minDate = [...dates].sort()[0];
+    const maxDate = [...dates].sort().at(-1);
+    const eventMarks = (events || []).filter((event) => event.date >= minDate && event.date <= maxDate).map((event) => {
+      const x = xOf(event.date);
+      return `<line class="event-mark" x1="${x.toFixed(1)}" y1="${top}" x2="${x.toFixed(1)}" y2="${axisY}" stroke="${EVENT}" stroke-width="1.25" stroke-dasharray="2 5" pointer-events="none"/><text class="event-label" x="${x.toFixed(1)}" y="${top - 4}" text-anchor="middle" fill="${EVENT}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(event.label)}</text>`;
+    }).join("");
+    const zero = yMin < 0 && yMax > 0 ? `<line class="zero" x1="${left}" y1="${yOf(0).toFixed(1)}" x2="${width - right}" y2="${yOf(0).toFixed(1)}" stroke="${MUTED}" stroke-width="1.25" stroke-dasharray="3 4"/>` : "";
+    const points = itemSeries.filter((point) => point.value !== null).map((point) => {
+      const cpi = cpiSeries.find((row) => row.date.slice(0, 7) === point.date.slice(0, 7));
+      return {
+        date: point.date,
+        raw: point.raw,
+        value: point.value,
+        cpi: cpi && cpi.value !== null ? cpi.value : null,
+        x: xOf(point.date),
+        y: yOf(point.value),
+      };
+    });
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"><line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${axisY}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${axisY}" x2="${width - right}" y2="${axisY}" stroke="${GRID}"/>${grid}${zero}${eventMarks}<path d="${itemPath}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="${cpiPath}" fill="none" stroke="${CPI}" stroke-width="1.25" stroke-dasharray="6 4" stroke-linejoin="round"/>${labels}${xTicks}</svg>`;
+    return { svg, points, color };
+  }
+
+  function yearlyChart(bars, size, key) {
+    const width = size;
+    const height = size === 720 ? 340 : 248;
+    const left = size === 720 ? 56 : 48;
+    const right = 16;
+    const top = 28;
+    const bottom = 58;
+    const hatchId = `yoy-hatch-${key}-${size}`;
+    const partialId = `yoy-partial-${key}-${size}`;
+    if (!bars.length) {
+      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="120" viewBox="0 0 ${width} 120"><text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published yearly change</text></svg>`, points: [] };
+    }
+    const values = bars.map((bar) => bar.percent);
+    let yMin = Math.min(0, ...values);
+    let yMax = Math.max(0, ...values);
+    const pad = (yMax - yMin || 1) * 0.12;
+    yMin -= pad;
+    yMax += pad;
+    const plotWidth = width - left - right;
+    const plotHeight = height - top - bottom;
+    const yOf = (value) => top + ((yMax - value) / (yMax - yMin)) * plotHeight;
+    const zeroY = yOf(0);
+    const slot = plotWidth / bars.length;
+    const barWidth = Math.min(36, Math.max(10, slot * 0.55));
+    const defs = `<defs><pattern id="${hatchId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f0fdfa"/><line x1="0" y1="0" x2="0" y2="6" stroke="${DOWN}" stroke-width="2"/></pattern><pattern id="${partialId}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#e2e8f0"/><line x1="0" y1="0" x2="6" y2="6" stroke="#64748b" stroke-width="1.25"/></pattern></defs>`;
+    const grid = niceTicks(yMin, yMax).map((tick) => {
+      const y = yOf(tick);
+      const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
+      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(label)}</text>`;
+    }).join("");
+    const points = [];
+    const columns = bars.map((bar, index) => {
+      const cx = left + slot * index + slot / 2;
+      const y = yOf(bar.percent);
+      const up = bar.percent >= 0;
+      const rectY = up ? y : zeroY;
+      const rectH = Math.max(1.5, Math.abs(y - zeroY));
+      const fill = bar.partial ? `url(#${partialId})` : up ? UP : `url(#${hatchId})`;
+      const stroke = bar.partial ? "#64748b" : up ? UP : DOWN;
+      const dash = bar.partial ? ` stroke-dasharray="3 2"` : "";
+      const label = `${up ? "+" : "−"}${Math.abs(bar.percent).toFixed(1)}%`;
+      const labelY = up ? y - 6 : y + 14;
+      const yearY = height - bottom + 16;
+      const extra = bar.partial ? `<text class="x-label" x="${cx.toFixed(1)}" y="${(yearY + 12).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="10" font-family="${FONT}">(partial)</text>` : "";
+      points.push({ date: `${bar.year}-12-01`, value: bar.percent, raw: bar.percent, cpi: null, x: cx, y, label: bar.label });
+      return `<rect class="yoy-bar${bar.partial ? " partial" : up ? " up" : " down"}" x="${(cx - barWidth / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${rectH.toFixed(1)}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text class="yoy-value" x="${cx.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${up ? UP : DOWN}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(label)}</text><text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(bar.shortLabel)}</text>${extra}`;
+    }).join("");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">${defs}<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" stroke="${GRID}"/>${grid}<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${ZERO}" stroke-width="1.5"/>${columns}</svg>`;
+    return { svg, points };
+  }
+
+  function rowMeta(node) {
+    const id = node.getAttribute("data-id");
+    const packed = data && data.rows.find((row) => row.id === id);
+    if (!packed) return null;
+    return {
+      ...packed,
+      index: packed.index,
+      node,
+    };
+  }
+
+  function readout(row, point, cpiPercent, startDate) {
+    if (view === "yearly") {
+      const label = point.label || shortWhen(point.date);
+      return `${escapeXml(label)} · ${escapeXml(signed(point.value))} from a year earlier`;
+    }
+    const when = shortWhen(point.date);
+    const price = priceText(point.raw, row);
+    const arrow = point.value < 0 ? "↓" : "↑";
+    const change = `${arrow} ${signed(point.value)} since ${shortWhen(startDate)}`;
+    const cpi = cpiPercent === null || cpiPercent === undefined || !Number.isFinite(cpiPercent)
+      ? "CPI no published value"
+      : `CPI ${signed(cpiPercent)}`;
+    return `${escapeXml(when)} · ${escapeXml(price)} · ${escapeXml(change)} · <span class="board-readout-cpi">${escapeXml(cpi)}</span>`;
+  }
+
+  function applyRow(node) {
+    const row = rowMeta(node);
+    if (!row) return;
+    const from = rangeFrom(data.latest);
+    const itemBase = basePoint(row.points, from, row.frequency);
+    const end = lastPoint(row.points);
+    const pill = node.querySelector(".change-pill");
+    const spark = node.querySelector(".ticker-spark");
+    const headline = node.querySelector(".drawer-headline");
+    const compare = node.querySelector(".drawer-compare");
+    const note = node.querySelector(".drawer-note");
+    const readoutNode = node.querySelector(".board-readout");
+    const legend = node.querySelector(".board-legend");
+    if (!itemBase || !end || itemBase.value === 0) return;
+    const percent = (end.value / itemBase.value - 1) * 100;
+    const cheaper = percent < 0;
+    const tone = cheaper ? "cheaper" : "pricier";
+    const arrow = cheaper ? "↓" : "↑";
+    node.setAttribute("data-tone", tone);
+    if (pill) {
+      pill.className = `change-pill ${tone}`;
+      pill.innerHTML = `<span aria-hidden="true">${arrow}</span> ${signed(percent)}`;
+    }
+    if (spark) spark.innerHTML = sparkline(row.points, from || itemBase.date, cheaper ? DOWN : UP);
+    const cpiBase = basePoint(data.cpi, itemBase.date, "monthly");
+    const cpiEnd = lastPoint(data.cpi);
+    const cpiPercent = cpiBase && cpiEnd && cpiBase.value ? (cpiEnd.value / cpiBase.value - 1) * 100 : null;
+    const priceBit = row.index ? "price index, " : `${priceText(end.value, row)}, `;
+    if (headline) headline.textContent = `${row.name} — ${priceBit}${arrow} ${signed(percent)}`;
+    const startBit = row.index ? `since ${shortWhen(itemBase.date)}` : `from ${phrasePrice(itemBase.value, row) || money(itemBase.value)} in ${shortWhen(itemBase.date)}`;
+    const cpiBit = cpiPercent === null ? "compared with official CPI." : `compared with ${cpiPercent < 0 ? "↓" : "↑"} ${signed(cpiPercent)} for official CPI.`;
+    if (compare) compare.textContent = `${cheaper ? "Down" : "Up"} ${startBit}, ${cpiBit}`;
+    const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date)}` : "";
+    if (note) {
+      note.textContent = starts;
+      note.hidden = !starts;
+    }
+    const events = (data.events || []).filter((event) => (!from || event.date >= from) && event.date <= data.latest);
+    const figures = [...node.querySelectorAll("figure.board-chart")];
+    const store = [];
+    for (const figure of figures) {
+      const size = figure.classList.contains("size-720") ? 720 : 360;
+      if (view === "yearly") {
+        const bars = yearlyBars(row.points, from, data.latest);
+        const drawn = yearlyChart(bars, size, row.id);
+        const svg = figure.querySelector("svg");
+        if (svg) svg.outerHTML = drawn.svg;
+        figure.dataset.kind = "yearly";
+        store.push(drawn.points);
+        if (legend) legend.innerHTML = `<ul class="chart-legend" aria-label="Chart legend"><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><rect x="2" y="2" width="24" height="8" fill="${UP}"/></svg><span>Up from a year earlier</span></li><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><rect x="2" y="2" width="24" height="8" fill="${DOWN}"/></svg><span>Down from a year earlier</span></li></ul>`;
+      } else {
+        const drawn = lineChart(row.points, data.cpi, from, size, events, row.name, row.frequency);
+        const svg = figure.querySelector("svg");
+        if (svg) svg.outerHTML = drawn.svg;
+        figure.dataset.kind = "total";
+        store.push(drawn.points);
+        if (legend) {
+          legend.innerHTML = `<ul class="chart-legend" aria-label="Chart legend"><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><line x1="1" y1="6" x2="27" y2="6" stroke="${drawn.color}" stroke-width="2.5"/></svg><span>${escapeXml(row.name)}</span></li><li><svg class="legend-swatch" width="28" height="12" aria-hidden="true"><line x1="1" y1="6" x2="27" y2="6" stroke="${CPI}" stroke-width="2.5" stroke-dasharray="6 4"/></svg><span>Official CPI</span></li></ul>`;
+        }
+      }
+    }
+    const visible = figures.find((figure) => figure.offsetParent !== null) || figures[0];
+    const slot = Math.max(0, figures.indexOf(visible));
+    node._boardPoints = store[slot] || store[0] || [];
+    node._boardStart = itemBase.date;
+    const lastScrub = node._boardPoints.at(-1);
+    if (readoutNode && lastScrub) readoutNode.innerHTML = readout(row, lastScrub, lastScrub.cpi, itemBase.date);
+  }
+
+  function applyAll() {
+    if (!data) return;
+    if (rangeLabel) rangeLabel.textContent = rangeHeader();
+    for (const pill of rangePills) pill.setAttribute("aria-pressed", pill.getAttribute("data-range") === range ? "true" : "false");
+    for (const node of rows) {
+      const pills = [...node.querySelectorAll(".view-pill")];
+      for (const pill of pills) pill.setAttribute("aria-pressed", pill.getAttribute("data-view") === view ? "true" : "false");
+      applyRow(node);
+    }
+    applyFilter();
+  }
+
+  function writeUrl() {
+    const url = new URL(location.href);
+    url.searchParams.set("range", range);
+    if (view === "yearly") url.searchParams.set("view", "yearly");
+    else url.searchParams.delete("view");
+    history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  function readUrl() {
+    const params = new URLSearchParams(location.search);
+    range = parseRange(params.get("range"));
+    view = parseView(params.get("view"));
+  }
 
   function activeFilter() {
-    const pressed = pills.find((pill) => pill.getAttribute("aria-pressed") === "true");
+    const pressed = filterPills.find((pill) => pill.getAttribute("aria-pressed") === "true");
     return pressed ? pressed.getAttribute("data-filter") || "all" : "all";
   }
 
-  function apply() {
+  function applyFilter() {
     const query = (search && "value" in search ? String(search.value) : "").trim().toLowerCase();
     const filter = activeFilter();
     for (const row of rows) {
@@ -27,18 +492,133 @@
     }
   }
 
-  if (search) search.addEventListener("input", apply);
-  for (const pill of pills) {
-    pill.addEventListener("click", () => {
-      for (const other of pills) other.setAttribute("aria-pressed", other === pill ? "true" : "false");
-      apply();
+  function nearestPoint(points, x) {
+    let best = -1;
+    let bestDist = Infinity;
+    for (let index = 0; index < points.length; index += 1) {
+      const dist = Math.abs(points[index].x - x);
+      if (dist < bestDist) {
+        best = index;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  function svgPoint(svg, clientX) {
+    const rect = svg.getBoundingClientRect();
+    const box = svg.viewBox.baseVal;
+    const width = box && box.width ? box.width : rect.width;
+    if (!rect.width) return 0;
+    return ((clientX - rect.left) / rect.width) * width;
+  }
+
+  function showScrub(node, index) {
+    const row = rowMeta(node);
+    const points = node._boardPoints || [];
+    const point = points[index];
+    const readoutNode = node.querySelector(".board-readout");
+    const cross = node.querySelector(".board-crosshair");
+    const figure = [...node.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || node.querySelector("figure.board-chart");
+    const svg = figure && figure.querySelector("svg");
+    if (!row || !point || !readoutNode || !svg) return;
+    readoutNode.innerHTML = readout(row, point, point.cpi, node._boardStart);
+    if (cross) {
+      const rect = svg.getBoundingClientRect();
+      const plot = node.querySelector(".board-plot").getBoundingClientRect();
+      const box = svg.viewBox.baseVal;
+      const px = rect.left + (point.x / box.width) * rect.width - plot.left;
+      cross.hidden = false;
+      cross.style.transform = `translate3d(${px.toFixed(1)}px,0,0)`;
+    }
+  }
+
+  function clearScrub(node) {
+    const points = node._boardPoints || [];
+    const last = points.at(-1);
+    const readoutNode = node.querySelector(".board-readout");
+    const cross = node.querySelector(".board-crosshair");
+    const row = rowMeta(node);
+    if (row && last && readoutNode) readoutNode.innerHTML = readout(row, last, last.cpi, node._boardStart);
+    if (cross) {
+      cross.hidden = true;
+      cross.style.transform = "translate3d(-999px,0,0)";
+    }
+  }
+
+  function bindPlot(node) {
+    const plot = node.querySelector(".board-plot");
+    if (!plot || plot.dataset.bound) return;
+    plot.dataset.bound = "true";
+    plot.addEventListener("pointermove", (event) => {
+      pending = { node, clientX: event.clientX, type: event.pointerType };
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          if (!pending) return;
+          const figure = [...pending.node.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || pending.node.querySelector("figure.board-chart");
+          const svg = figure && figure.querySelector("svg");
+          const points = pending.node._boardPoints || [];
+          if (!svg || !points.length) return;
+          const x = svgPoint(svg, pending.clientX);
+          const index = nearestPoint(points, x);
+          if (index >= 0) showScrub(pending.node, index);
+        });
+      }
+    });
+    plot.addEventListener("pointerleave", () => {
+      pending = null;
+      clearScrub(node);
+    });
+    plot.addEventListener("pointerup", () => {
+      pending = null;
+      clearScrub(node);
+    });
+    plot.addEventListener("keydown", (event) => {
+      const points = node._boardPoints || [];
+      if (!points.length) return;
+      if (!["ArrowRight", "ArrowLeft", "Home", "End", "Escape"].includes(event.key)) return;
+      event.preventDefault();
+      if (event.key === "Escape") {
+        clearScrub(node);
+        return;
+      }
+      const current = node._scrubIndex == null ? points.length - 1 : node._scrubIndex;
+      let index = current;
+      if (event.key === "Home") index = 0;
+      else if (event.key === "End") index = points.length - 1;
+      else if (event.key === "ArrowRight") index = Math.min(points.length - 1, current + 1);
+      else index = Math.max(0, current - 1);
+      node._scrubIndex = index;
+      showScrub(node, index);
     });
   }
 
+  if (search) search.addEventListener("input", applyFilter);
+  for (const pill of filterPills) {
+    pill.addEventListener("click", () => {
+      for (const other of filterPills) other.setAttribute("aria-pressed", other === pill ? "true" : "false");
+      applyFilter();
+    });
+  }
+  for (const pill of rangePills) {
+    pill.addEventListener("click", () => {
+      range = parseRange(pill.getAttribute("data-range"));
+      writeUrl();
+      applyAll();
+    });
+  }
   board.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest("a, .chart, .chart-legend")) return;
+    const viewPill = target.closest(".view-pill");
+    if (viewPill) {
+      view = parseView(viewPill.getAttribute("data-view"));
+      writeUrl();
+      applyAll();
+      return;
+    }
+    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout")) return;
     const button = target.closest(".ticker-toggle");
     if (!button) return;
     const controls = button.getAttribute("aria-controls");
@@ -48,4 +628,19 @@
     button.setAttribute("aria-expanded", expanded ? "false" : "true");
     drawer.hidden = expanded;
   });
+
+  for (const node of rows) bindPlot(node);
+
+  const src = board.getAttribute("data-board-src");
+  readUrl();
+  if (src) {
+    fetch(src)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((payload) => {
+        if (!payload) return;
+        data = payload;
+        applyAll();
+      })
+      .catch(() => {});
+  }
 })();

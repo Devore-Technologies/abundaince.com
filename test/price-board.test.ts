@@ -8,8 +8,9 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
-import { BOARD_IDS, formatBoardMoney } from "../src/templates/board.ts";
-import { boardScript, renderSite, stylesheet } from "../src/templates/index.ts";
+import { BOARD_IDS, boardDataFile, formatBoardMoney } from "../src/templates/board.ts";
+import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
+import { boardScript, chartScript, renderSite, stylesheet } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 import { validateSeries } from "../src/validate/index.ts";
@@ -151,16 +152,29 @@ describe("snappy price board", () => {
     assert.match(html, />Pricier ↑</);
     assert.match(html, />Housing</);
     assert.match(html, />AI</);
+    assert.match(html, />1Y</);
+    assert.match(html, />Since ChatGPT</);
+    assert.match(html, />Since 2020</);
+    assert.match(html, />Max</);
+    assert.match(html, />Total change</);
+    assert.match(html, />By year</);
+    assert.match(html, /SINCE JAN 2020/);
+    assert.match(html, /class="board-readout"/);
+    assert.match(html, /class="board-readout-cpi"/);
+    assert.match(html, /class="board-plot"/);
+    assert.match(html, /data-board-src="\/data\/board\.[a-f0-9]{16}\.json"/);
+    assert.equal(html.includes('class="chart-data"'), false);
     assert.match(html, /src="\/board\.js"/);
+    assert.ok(html.length < 450_000, `home HTML is ${html.length} bytes`);
 
     const kpis = html.slice(html.indexOf('class="kpis"'), html.indexOf("price-board"));
     assert.match(kpis, /AI tokens/);
     assert.match(kpis, /Official CPI/);
     assert.match(kpis, /Mortgage/);
     assert.match(kpis, new RegExp(`↓[\\s\\S]*−${formatMagnitude(hero.llmPercent).replace(".", "\\.")}`));
-    assert.match(kpis, /cheaper · from Nov 2021/);
+    assert.match(kpis, /since Nov &#39;21/);
     assert.match(kpis, new RegExp(`↑[\\s\\S]*\\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
-    assert.match(kpis, /pricier · from Jan 2020/);
+    assert.match(kpis, /since Jan &#39;20/);
     assert.match(kpis, new RegExp(`\\+${formatMagnitude(mortgageChange.percent).replace(".", "\\.")}`));
     assert.equal(kpis.includes("MORTGAGE30US"), false);
     assert.equal(/\bPercent\b/.test(kpis), false);
@@ -200,6 +214,12 @@ describe("snappy price board", () => {
     assert.match(beefRow, />2020</);
     assert.match(beefRow, />2026</);
     assert.match(beefRow, /stroke-dasharray="6 4"/);
+    assert.match(beefRow, /COVID '20/);
+    assert.match(beefRow, /ChatGPT '22/);
+    assert.match(beefRow, /stroke-dasharray="2 5"/);
+    assert.match(beefRow, /class="board-readout"/);
+    assert.match(beefRow, /Nov 2026 · \$6\.76\/lb · ↑ \+74\.0% since Jan 2020 · <span class="board-readout-cpi">CPI \+30\.3%<\/span>/);
+    assert.equal(beefRow.includes('class="chart-data"'), false);
     const beefLabelX = Number(beefRow.match(/<text class="line-label" x="([\d.]+)"[^>]*>Ground beef/)?.[1]);
     const plotRight = Number(beefRow.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
     assert.ok(beefLabelX >= plotRight, `Ground beef label x ${beefLabelX} should sit in the gutter past the plot ${plotRight}`);
@@ -218,6 +238,7 @@ describe("snappy price board", () => {
     assert.match(tokenRow, /AI tokens/);
     assert.match(tokenRow, /\$0\.20 per 1M tokens · cheaper/);
     assert.match(tokenRow, /\$60 per 1M tokens in November 2021/);
+    assert.match(tokenRow, /Data starts Nov 2021/);
     assert.equal(tokenRow.includes("(USD per 1M tokens)"), false);
 
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
@@ -228,7 +249,10 @@ describe("snappy price board", () => {
     assert.match(css, /#fff7ed/i);
     assert.match(css, /#f0fdfa/i);
     assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
-    assert.match(css, /@media \(min-width: 768px\) \{[\s\S]*body\.board \.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
+    assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
+    assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
+    assert.match(css, /touch-action:\s*pan-y/);
+    assert.match(css, /\.board-readout-cpi \{[\s\S]*white-space:\s*nowrap/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
 
     const sources = pages.find((page) => page.path === "sources/index.html");
@@ -249,6 +273,13 @@ describe("snappy price board", () => {
     assert.match(boardScript, /aria-pressed/);
     assert.match(boardScript, /row\.hidden/);
     assert.match(boardScript, /ticker-toggle/);
+    assert.match(boardScript, /replaceState/);
+    assert.match(boardScript, /requestAnimationFrame/);
+    assert.match(boardScript, /translate3d/);
+    assert.match(boardScript, /data-range/);
+    assert.match(boardScript, /data-view/);
+    assert.match(boardScript, /YTD \(partial\)/);
+    assert.match(boardScript, /MIN_X_LABEL_GAP/);
   });
 
   it("keeps the 390px board inside the viewport, with unclipped KPI cards and 44px tap targets", async (t) => {
@@ -273,6 +304,10 @@ describe("snappy price board", () => {
     for (const card of measured.kpis) {
       assert.ok(card.left >= 0, `${card.name} left ${card.left}`);
       assert.ok(card.right <= 390, `${card.name} clipped at ${card.right}`);
+      assert.ok(card.hintRight <= card.cardRight + 0.5, `${card.name} hint clips at ${card.hintRight} > ${card.cardRight}`);
+      assert.ok(card.hintBottom <= card.cardBottom + 0.5, `${card.name} hint clipped vertically ${card.hintBottom} > ${card.cardBottom}`);
+      assert.match(card.hint, /since (Nov '21|Jan '20)/);
+      assert.equal(card.hint.includes("/"), false, `${card.name} hint ${card.hint}`);
       assert.ok(card.overflow === "none" || card.overflow === "visible", `${card.name} overflow ${card.overflow}`);
     }
     assert.ok(measured.pills.length >= 5);
@@ -280,17 +315,289 @@ describe("snappy price board", () => {
       assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
       assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
     }
+    assert.equal(measured.rangePills.length, 4);
+    const rangeTop = measured.rangePills[0]?.top ?? 0;
+    for (const pill of measured.rangePills) {
+      assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
+      assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
+      assert.ok(Math.abs(pill.top - rangeTop) < 2, `${pill.text} wrapped to ${pill.top}`);
+    }
     assert.equal(measured.beefOpen, true);
     assert.match(measured.beefHeadline, /Ground beef/);
     assert.equal(measured.searchHidesBeef, true);
     assert.equal(measured.cheaperHidesBeef, true);
+    for (const width of [768, 1440]) {
+      const wide = await measureBoard(chrome, `file://${file}`, width);
+      assert.equal(wide.scrollWidth <= width, true, `${width}px scrollWidth ${wide.scrollWidth}`);
+      assert.equal(wide.rangePills.length, 4);
+      for (const pill of wide.rangePills) {
+        assert.ok(pill.height >= 44, `${width}px ${pill.text} height ${pill.height}`);
+        assert.ok(pill.right <= width, `${width}px ${pill.text} right ${pill.right}`);
+      }
+    }
+  });
+
+  it("rebases badges and the chart from 1Y and ChatGPT pills, toggles yearly bars, and scrubs the readout", async (t) => {
+    const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
+    if (!chrome) {
+      t.skip("google-chrome is not installed");
+      return;
+    }
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    const board = boardDataFile(byId);
+    const beef = byId.get("beef");
+    const cpi = byId.get("cpi-u-headline");
+    assert.ok(beef && cpi);
+    const payload = JSON.parse(board.json) as { latest: string };
+    const y1 = changeFromRange(beef, rangeFromDate("1y", payload.latest));
+    const chatgpt = changeFromRange(beef, rangeFromDate("chatgpt", payload.latest));
+    const since2020 = changeFromRange(beef, rangeFromDate("2020", payload.latest));
+    assert.ok(y1 && chatgpt && since2020);
+    assert.notEqual(formatMagnitude(y1.percent), formatMagnitude(since2020.percent));
+    const measured = await measureInteractive(chrome, {
+      html: home.html,
+      css: stylesheet,
+      board: boardScript,
+      chart: chartScript,
+      jsonPath: board.url,
+      json: board.json,
+    }, 390, {
+      y1: formatMagnitude(y1.percent),
+      chatgpt: formatMagnitude(chatgpt.percent),
+    });
+    assert.equal(measured.scrollWidth <= 390, true, `page scrollWidth ${measured.scrollWidth}`);
+    assert.equal(measured.errors.length, 0, measured.errors.join("\n"));
+    assert.match(measured.urlAfter1y, /[?&]range=1y/);
+    assert.match(measured.badgeAfter1y, new RegExp(formatMagnitude(y1.percent).replace(".", "\\.")));
+    assert.equal(measured.chartHas2020After1y, false);
+    assert.match(measured.urlAfterChatgpt, /[?&]range=chatgpt/);
+    assert.match(measured.badgeAfterChatgpt, new RegExp(formatMagnitude(chatgpt.percent).replace(".", "\\.")));
+    assert.ok(measured.chatgptLabels.length >= 1, "Since ChatGPT should keep at least one year tick");
+    assert.equal(measured.chatgptLabels.join("").includes("202223"), false, `colliding year ticks ${measured.chatgptLabels.join(",")}`);
+    assert.equal(measured.chatgptLabelOverlap, false, `Since ChatGPT x-labels overlap: ${JSON.stringify(measured.chatgptBoxes)}`);
+    for (let index = 1; index < measured.chatgptXs.length; index += 1) {
+      const gap = measured.chatgptXs[index] - measured.chatgptXs[index - 1];
+      assert.ok(gap >= 44, `Since ChatGPT SVG tick gap ${gap.toFixed(1)} between ${measured.chatgptLabels[index - 1]} and ${measured.chatgptLabels[index]}`);
+    }
+    assert.equal(measured.y1LabelOverlap, false, `1Y x-labels overlap: ${JSON.stringify(measured.y1Boxes)}`);
+    assert.match(measured.urlAfterYearly, /view=yearly/);
+    assert.equal(measured.yearlyHasUp, true);
+    assert.equal(measured.yearlyHasDown, true);
+    assert.match(measured.yearlyText, /\(partial\)/);
+    assert.match(measured.yearlyText, /\+/);
+    assert.match(measured.yearlyText, /−|-/);
+    assert.match(measured.yearlyReadout, /\(partial\)|from a year earlier/);
+    assert.equal(/NaN|undefined/.test(measured.yearlyReadout), false);
+    assert.match(measured.scrubText, /Ground beef|\$|%/);
+    assert.equal(/NaN|undefined/.test(measured.scrubText), false);
+    assert.match(measured.restText, /Nov 2026|\$6\.76/);
   });
 });
 
+async function measureInteractive(
+  chromePath: string,
+  files: { html: string; css: string; board: string; chart: string; jsonPath: string; json: string },
+  width: number,
+  expected: { y1: string; chatgpt: string },
+): Promise<{
+  scrollWidth: number;
+  errors: string[];
+  urlAfter1y: string;
+  badgeAfter1y: string;
+  chartHas2020After1y: boolean;
+  urlAfterChatgpt: string;
+  badgeAfterChatgpt: string;
+  chatgptLabels: string[];
+  chatgptBoxes: { text: string; left: number; right: number; x: number }[];
+  chatgptCenters: number[];
+  chatgptXs: number[];
+  chatgptLabelOverlap: boolean;
+  y1Boxes: { text: string; left: number; right: number }[];
+  y1LabelOverlap: boolean;
+  urlAfterYearly: string;
+  yearlyHasUp: boolean;
+  yearlyHasDown: boolean;
+  yearlyText: string;
+  yearlyReadout: string;
+  scrubText: string;
+  restText: string;
+}> {
+  const httpPort = await freePort();
+  const server = createServer((request, response) => {
+    const url = new URL(request.url || "/", `http://127.0.0.1:${httpPort}`);
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(files.html);
+      return;
+    }
+    if (url.pathname === "/styles.css") {
+      response.writeHead(200, { "content-type": "text/css; charset=utf-8" });
+      response.end(files.css);
+      return;
+    }
+    if (url.pathname === "/board.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(files.board);
+      return;
+    }
+    if (url.pathname === "/chart.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(files.chart);
+      return;
+    }
+    if (url.pathname === files.jsonPath) {
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      response.end(files.json);
+      return;
+    }
+    response.writeHead(404);
+    response.end("missing");
+  });
+  await new Promise<void>((resolve) => server.listen(httpPort, "127.0.0.1", resolve));
+  const debugPort = await freePort();
+  const userData = await mkdtemp(path.join(tmpdir(), "chrome-board-int-"));
+  const chrome = spawn(chromePath, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--hide-scrollbars",
+    "--remote-allow-origins=*",
+    `--remote-debugging-address=127.0.0.1`,
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userData}`,
+    `--window-size=${width},900`,
+    "about:blank",
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  chrome.stdout?.on("data", (chunk) => {
+    stdout += String(chunk);
+  });
+  chrome.stderr?.on("data", (chunk) => {
+    stderr += String(chunk);
+  });
+  try {
+    const page = await waitForPage(debugPort, () => {
+      if (chrome.exitCode !== null) {
+        throw new Error(`chrome exited early (code ${chrome.exitCode}): ${stderr.trim() || stdout.trim() || "no output"}`);
+      }
+    });
+    const cdp = await openCdp(page.webSocketDebuggerUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
+    await wait(400);
+    const result = await cdp.send("Runtime.evaluate", {
+      expression: `(async () => {
+        const errors = [];
+        window.addEventListener("error", (event) => errors.push(String(event.message || event.error)));
+        const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const beef = document.querySelector('[data-id="beef"]');
+        for (let step = 0; step < 25 && !(beef && beef._boardPoints && beef._boardPoints.length); step += 1) await pause(100);
+        const pill = (range) => [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === range);
+        const viewPill = (view) => [...document.querySelectorAll(".view-pill")].find((item) => item.getAttribute("data-view") === view);
+        function badge() {
+          return beef?.querySelector(".change-pill")?.textContent.replace(/\\s+/g, " ").trim() || "";
+        }
+        function labels() {
+          const figure = [...beef.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || beef.querySelector("figure.board-chart");
+          return [...(figure?.querySelectorAll(".x-label") || [])].map((item) => item.textContent).join(" ");
+        }
+        function xLabelBoxes() {
+          const figure = [...beef.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || beef.querySelector("figure.board-chart");
+          return [...(figure?.querySelectorAll("text.x-label") || [])].map((item) => {
+            const box = item.getBoundingClientRect();
+            return { text: item.textContent || "", left: box.left, right: box.right, x: Number(item.getAttribute("x")) };
+          });
+        }
+        function boxesOverlap(boxes) {
+          return boxes.some((box, index) => index > 0 && box.left < boxes[index - 1].right - 0.5);
+        }
+        pill("1y")?.click();
+        await pause(50);
+        const urlAfter1y = location.href;
+        const badgeAfter1y = badge();
+        const chartHas2020After1y = /\\b2020\\b/.test(labels());
+        const y1Boxes = xLabelBoxes();
+        pill("chatgpt")?.click();
+        await pause(50);
+        const urlAfterChatgpt = location.href;
+        const badgeAfterChatgpt = badge();
+        const chatgptBoxes = xLabelBoxes();
+        viewPill("yearly")?.click();
+        await pause(50);
+        const urlAfterYearly = location.href;
+        const yearlySvg = ([...beef.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || beef.querySelector("figure.board-chart"))?.innerHTML || "";
+        const yearlyReadout = beef.querySelector(".board-readout")?.textContent || "";
+        viewPill("total")?.click();
+        await pause(50);
+        const plot = beef.querySelector(".board-plot");
+        const svg = plot?.querySelector("svg");
+        const box = svg?.getBoundingClientRect();
+        if (plot && box) {
+          plot.dispatchEvent(new PointerEvent("pointermove", { clientX: box.left + box.width * 0.4, clientY: box.top + 40, bubbles: true, pointerType: "mouse" }));
+        }
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const scrubText = beef.querySelector(".board-readout")?.textContent || "";
+        plot?.dispatchEvent(new PointerEvent("pointerleave", { bubbles: true, pointerType: "mouse" }));
+        const restText = beef.querySelector(".board-readout")?.textContent || "";
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          errors,
+          urlAfter1y,
+          badgeAfter1y,
+          chartHas2020After1y,
+          urlAfterChatgpt,
+          badgeAfterChatgpt,
+          chatgptLabels: chatgptBoxes.map((box) => box.text),
+          chatgptBoxes,
+          chatgptCenters: chatgptBoxes.map((box) => (box.left + box.right) / 2),
+          chatgptXs: chatgptBoxes.map((box) => box.x),
+          chatgptLabelOverlap: boxesOverlap(chatgptBoxes),
+          y1Boxes,
+          y1LabelOverlap: boxesOverlap(y1Boxes),
+          urlAfterYearly,
+          yearlyHasUp: yearlySvg.includes("yoy-bar up") || yearlySvg.includes('fill="#C2410C"') || yearlySvg.includes('fill="#c2410c"'),
+          yearlyHasDown: yearlySvg.includes("yoy-bar down") || yearlySvg.includes("yoy-hatch") || yearlySvg.includes("#0F766E") || yearlySvg.includes("#0f766e"),
+          yearlyText: yearlySvg,
+          yearlyReadout,
+          scrubText,
+          restText,
+        };
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    cdp.close();
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    void expected;
+    return result.result.value;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const logs = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
+    throw new Error(`${reason}${logs ? ` Chrome output:\n${logs}` : ""}`);
+  } finally {
+    if (chrome.exitCode === null) chrome.kill("SIGTERM");
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
 async function measureBoard(chromePath: string, url: string, width: number): Promise<{
   scrollWidth: number;
-  kpis: { name: string; left: number; right: number; overflow: string }[];
+  kpis: { name: string; left: number; right: number; overflow: string; hint: string; hintRight: number; hintBottom: number; cardRight: number; cardBottom: number }[];
   pills: { text: string; height: number; right: number }[];
+  rangePills: { text: string; height: number; right: number; top: number }[];
   beefOpen: boolean;
   beefHeadline: string;
   searchHidesBeef: boolean;
@@ -340,11 +647,27 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
       expression: `(() => {
         const kpis = [...document.querySelectorAll(".kpi")].map((card) => {
           const b = card.getBoundingClientRect();
-          return { name: card.querySelector(".kpi-name")?.textContent.trim() || "", left: b.left, right: b.right, overflow: getComputedStyle(card).overflow };
+          const hint = card.querySelector(".kpi-hint");
+          const hb = hint?.getBoundingClientRect();
+          return {
+            name: card.querySelector(".kpi-name")?.textContent.trim() || "",
+            left: b.left,
+            right: b.right,
+            overflow: getComputedStyle(card).overflow,
+            hint: hint?.textContent.trim() || "",
+            hintRight: hb?.right ?? 0,
+            hintBottom: hb?.bottom ?? 0,
+            cardRight: b.right,
+            cardBottom: b.bottom,
+          };
         });
         const pills = [...document.querySelectorAll(".board-pill")].map((pill) => {
           const b = pill.getBoundingClientRect();
           return { text: pill.textContent.trim(), height: b.height, right: b.right };
+        });
+        const rangePills = [...document.querySelectorAll(".range-pill")].map((pill) => {
+          const b = pill.getBoundingClientRect();
+          return { text: pill.textContent.trim(), height: b.height, right: b.right, top: b.top };
         });
         const beef = document.querySelector('[data-id="beef"]');
         const beefButton = beef?.querySelector(".ticker-toggle");
@@ -367,6 +690,7 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
           scrollWidth: document.documentElement.scrollWidth,
           kpis,
           pills,
+          rangePills,
           beefOpen: beefButton?.getAttribute("aria-expanded") === "true",
           beefHeadline: beef?.querySelector(".drawer-headline")?.textContent.trim() || "",
           searchHidesBeef: hiddenAfterSearch,

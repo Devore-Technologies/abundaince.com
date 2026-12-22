@@ -1,0 +1,148 @@
+/** Timeframe presets and yearly bars for the Price Board. */
+
+import { firstPublished, publishedBase } from "../chart/index.ts";
+import type { Series } from "../schema/index.ts";
+import { addMonths } from "../schema/index.ts";
+import { formatMagnitude, percentChange, type SinceBase } from "./stats.ts";
+
+export const BOARD_RANGES = ["1y", "chatgpt", "2020", "max"] as const;
+export type BoardRangeId = (typeof BOARD_RANGES)[number];
+export type BoardViewId = "total" | "yearly";
+
+export const CHATGPT_START = "2022-11-01";
+export const SINCE_2020 = "2020-01-01";
+export const DEFAULT_RANGE: BoardRangeId = "2020";
+export const DEFAULT_VIEW: BoardViewId = "total";
+
+export const BOARD_EVENTS = [
+  { date: "2020-03-01", label: "COVID '20" },
+  { date: "2022-11-01", label: "ChatGPT '22" },
+] as const;
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export function parseRange(value: string | null | undefined): BoardRangeId {
+  if (value === "1y" || value === "chatgpt" || value === "2020" || value === "max") return value;
+  return DEFAULT_RANGE;
+}
+
+export function parseView(value: string | null | undefined): BoardViewId {
+  return value === "yearly" ? "yearly" : DEFAULT_VIEW;
+}
+
+export function rangeFromDate(range: BoardRangeId, latest: string): string | undefined {
+  if (range === "1y") {
+    const month = `${latest.slice(0, 7)}-01`;
+    return addMonths(month, -12);
+  }
+  if (range === "chatgpt") return CHATGPT_START;
+  if (range === "2020") return SINCE_2020;
+  return undefined;
+}
+
+export function rangeHeader(range: BoardRangeId): string {
+  if (range === "1y") return "LAST 12 MONTHS";
+  if (range === "chatgpt") return "SINCE NOV 2022";
+  if (range === "2020") return "SINCE JAN 2020";
+  return "SINCE FIRST READING";
+}
+
+export function kpiSinceLabel(date: string): string {
+  const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
+  return `since ${month} '${date.slice(2, 4)}`;
+}
+
+export function shortMonthYear(date: string): string {
+  const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
+  return `${month} ${date.slice(0, 4)}`;
+}
+
+export function dataStartsNote(rangeStart: string | undefined, firstDate: string): string {
+  if (!rangeStart) return "";
+  if (firstDate.slice(0, 7) <= rangeStart.slice(0, 7)) return "";
+  return `Data starts ${shortMonthYear(firstDate)}`;
+}
+
+export function boardAsOf(seriesList: readonly Series[]): string {
+  const dates = seriesList.flatMap((series) => {
+    const last = [...series.observations].reverse().find((observation) => observation.value !== null);
+    return last ? [last.date] : [];
+  }).sort();
+  return dates.at(-1) ?? "";
+}
+
+export function changeFromRange(series: Series, from: string | undefined): SinceBase | null {
+  const base = from ? firstPublished(series, from) : firstPublished(series);
+  if (!base) return null;
+  const end = [...series.observations].reverse().find((observation) => observation.value !== null && observation.date > base.date);
+  if (!end || end.value === null) return null;
+  return {
+    id: series.id,
+    label: series.title,
+    percent: percentChange(base.value, end.value),
+    startDate: base.date,
+    endDate: end.date,
+    start: base.value,
+    end: end.value,
+  };
+}
+
+export interface YearBar {
+  year: number;
+  label: string;
+  shortLabel: string;
+  partial: boolean;
+  percent: number;
+}
+
+export function yearOverYearBars(
+  observations: readonly { date: string; value: number | null }[],
+  from: string | undefined,
+  latest: string,
+): YearBar[] {
+  const published = observations.filter((observation): observation is { date: string; value: number } => observation.value !== null);
+  if (published.length < 2) return [];
+  const currentYear = Number(latest.slice(0, 4));
+  const currentMonth = Number(latest.slice(5, 7));
+  const startYear = from ? Number(from.slice(0, 4)) : Number(published[0].date.slice(0, 4));
+  const bars: YearBar[] = [];
+  for (let year = startYear; year <= currentYear; year += 1) {
+    const prev = lastInYear(published, year - 1);
+    const curr = lastInYear(published, year);
+    if (!prev || !curr || curr.date <= prev.date || prev.value === 0) continue;
+    const completeDec = prev.date.startsWith(`${year - 1}-12`) && curr.date.startsWith(`${year}-12`);
+    const partial = !completeDec || (year === currentYear && currentMonth < 12);
+    bars.push({
+      year,
+      label: partial ? `${year} YTD (partial)` : String(year),
+      shortLabel: String(year),
+      partial,
+      percent: percentChange(prev.value, curr.value),
+    });
+  }
+  return bars;
+}
+
+function lastInYear(published: readonly { date: string; value: number }[], year: number): { date: string; value: number } | undefined {
+  const prefix = `${year}-`;
+  return published.filter((observation) => observation.date.startsWith(prefix)).at(-1);
+}
+
+export function formatSignedPercent(value: number): string {
+  const sign = value < 0 ? "−" : "+";
+  return `${sign}${formatMagnitude(value)}`;
+}
+
+export function eventsInWindow(from: string | undefined, to: string): { date: string; label: string }[] {
+  return BOARD_EVENTS.filter((event) => (!from || event.date >= from) && event.date <= to).map((event) => ({
+    date: event.date,
+    label: event.label,
+  }));
+}
+
+export function cpiChangeAt(cpi: Series, fromDate: string, atDate: string): number | null {
+  const base = publishedBase(cpi, `${fromDate.slice(0, 7)}-01`) ?? firstPublished(cpi, fromDate);
+  const point = publishedBase(cpi, `${atDate.slice(0, 7)}-01`) ?? firstPublished(cpi, atDate);
+  if (!base || !point || base.value === 0) return null;
+  return percentChange(base.value, point.value);
+}
