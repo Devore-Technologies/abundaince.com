@@ -10,6 +10,7 @@ import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
 import { DEEP_NAV, boardDataFile, renderPriceBoard, renderSources } from "./board.ts";
 import { SECTION_PAGES } from "./sections.ts";
+import { renderWhereAi } from "./where-ai.ts";
 import { changeSince, EPOCH_LLM_ID, formatMagnitude, isStale, positiveDomain, type SinceBase } from "./stats.ts";
 
 export { DEEP_NAV, boardDataFile } from "./board.ts";
@@ -24,6 +25,7 @@ const templateDir = dirname(fileURLToPath(import.meta.url));
 export const stylesheet = readFileSync(join(templateDir, "site.css"), "utf8");
 export const chartScript = readFileSync(join(templateDir, "chart.js"), "utf8");
 export const boardScript = readFileSync(join(templateDir, "board.js"), "utf8");
+export const whereAiScript = readFileSync(join(templateDir, "where-ai.js"), "utf8");
 
 export interface SitePage {
   path: string;
@@ -124,7 +126,8 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null): Si
 }
 
 function renderHome(byId: Map<string, Series>): string {
-  return renderPriceBoard(byId, boardDataFile(byId).url);
+  const board = renderPriceBoard(byId, boardDataFile(byId).url);
+  return board.replace("</main>", `${renderWhereAi()}</main>`);
 }
 
 function isInterestRate(series: Series): boolean {
@@ -982,7 +985,7 @@ function document(options: { title: string; current: string; body: string; path:
   const canonical = pageUrl(options.path);
   const ogImage = `${SITE_ORIGIN}/og.png`;
   const scripts = home
-    ? `<script src="/chart.js" defer></script><script src="/board.js" defer></script>`
+    ? `<script src="/chart.js" defer></script><script src="/board.js" defer></script><script src="/where-ai.js" defer></script>`
     : `<script src="/chart.js" defer></script>`;
   const head = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><link rel="canonical" href="${escapeHtml(canonical)}"><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${socialTitle}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"></head>`;
   if (home) {
