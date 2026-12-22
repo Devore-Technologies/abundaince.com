@@ -313,7 +313,8 @@
   }
 
   if (addBtn) {
-    addBtn.addEventListener("click", () => {
+    addBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
       const open = addBtn.getAttribute("aria-expanded") === "true";
       addBtn.setAttribute("aria-expanded", open ? "false" : "true");
       if (picker) picker.hidden = open;
@@ -339,6 +340,7 @@
       const pick = target.closest(".basket-pick");
       if (!pick) return;
       event.preventDefault();
+      event.stopPropagation();
       addItem(pick.getAttribute("data-item"));
     });
   }

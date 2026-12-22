@@ -376,7 +376,7 @@ async function measureBasket(chromePath: string, files: {
     await cdp.send("Runtime.enable");
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
-    await waitFor(cdp, `document.querySelectorAll(".basket-row").length >= 5 && Boolean(document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim())`);
+    await waitFor(cdp, `document.readyState === "complete" && Boolean(document.querySelector(".ticker")?._boardPoints?.length) && document.querySelectorAll(".basket-row").length >= 5 && Boolean(document.querySelector(".basket-add"))`);
     const snapshot = await evalPage(cdp, `(() => {
       const card = document.querySelector("#real-inflation");
       const rows = [...document.querySelectorAll(".basket-row")];
@@ -389,16 +389,17 @@ async function measureBasket(chromePath: string, files: {
       const names = rows.filter((row) => !row.hidden).map((row) => row.querySelector(".basket-row-name")?.textContent.trim());
       document.querySelector(".basket-share")?.click();
       const sharedUrl = location.search;
-      document.querySelector(".basket-add")?.click();
-      const pickerOpen = document.querySelector(".basket-add")?.getAttribute("aria-expanded") === "true"
-        && document.querySelector(".basket-picker")?.hidden === false;
+      const add = document.querySelector(".basket-add");
+      const picker = document.querySelector(".basket-picker");
+      if (add?.getAttribute("aria-expanded") !== "true") add?.click();
+      const pickerOpen = add?.getAttribute("aria-expanded") === "true" && picker?.hidden === false;
       document.querySelector('.basket-pick[data-item="renting"]')?.click();
       const toggledRate = document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim() || "";
       const toggledUrl = location.search;
       const addHiddenWhenFull = (() => {
-        document.querySelector(".basket-add")?.click();
+        if (add?.getAttribute("aria-expanded") !== "true") add?.click();
         document.querySelector('.basket-pick[data-item="childcare"]')?.click();
-        return document.querySelector(".basket-add")?.hidden === true;
+        return add?.hidden === true;
       })();
       for (const row of [...document.querySelectorAll(".basket-row")].filter((item) => !item.hidden)) {
         row.querySelector(".basket-row-remove")?.click();
@@ -434,7 +435,7 @@ async function measureBasket(chromePath: string, files: {
       };
     })()`);
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/?range=max&basket=renting` });
-    await waitFor(cdp, `document.querySelector('.basket-row[data-item="renting"]')?.getAttribute("aria-pressed") === "true" && document.querySelector('.basket-row[data-item="renting"]')?.hidden === false`);
+    await waitFor(cdp, `document.readyState === "complete" && Boolean(document.querySelector(".ticker")?._boardPoints?.length) && document.querySelector('.basket-row[data-item="renting"]')?.getAttribute("aria-pressed") === "true" && document.querySelector('.basket-row[data-item="renting"]')?.hidden === false`);
     const restored = await evalPage(cdp, `(() => {
       const rows = [...document.querySelectorAll(".basket-row")];
       const pressed = rows.filter((row) => row.getAttribute("aria-pressed") === "true" && !row.hidden).map((row) => row.getAttribute("data-item"));
