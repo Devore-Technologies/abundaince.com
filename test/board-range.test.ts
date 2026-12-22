@@ -24,6 +24,8 @@ import {
   publishedStartYear,
   rangeFromDate,
   rangeHeader,
+  rangeMenuLabel,
+  rangeSinceLabel,
   sortBoardItems,
   spanYears,
   yearOverYearBars,
@@ -34,6 +36,7 @@ describe("board range helpers", () => {
   it("parses range and view query values, defaulting to Since 2020 and total change", () => {
     assert.equal(parseRange("1y"), "1y");
     assert.equal(parseRange("chatgpt"), "chatgpt");
+    assert.equal(parseRange("2000"), "2000");
     assert.equal(parseRange("max"), "max");
     assert.equal(parseRange("nope"), "2020");
     assert.equal(parseView("yearly"), "yearly");
@@ -46,14 +49,27 @@ describe("board range helpers", () => {
     assert.equal(parseSort("nope"), "increase");
     assert.equal(rangeFromDate("chatgpt", "2026-11-01"), "2022-11-01");
     assert.equal(rangeFromDate("2020", "2026-11-01"), "2020-01-01");
+    assert.equal(rangeFromDate("2000", "2026-11-01"), "2000-01-01");
     assert.equal(rangeFromDate("1y", "2026-11-01"), "2025-11-01");
     assert.equal(rangeFromDate("max", "2026-11-01"), undefined);
     assert.equal(rangeHeader("1y"), "LAST 12 MONTHS");
     assert.equal(rangeHeader("chatgpt"), "SINCE NOV 2022");
     assert.equal(rangeHeader("2020"), "SINCE JAN 2020");
+    assert.equal(rangeHeader("2000"), "SINCE JAN 2000");
     assert.equal(rangeHeader("max"), "SINCE FIRST READING");
     assert.equal(kpiSinceLabel("2021-11-20"), "since Nov '21");
     assert.equal(kpiSinceLabel("2020-01-01"), "since Jan '20");
+    assert.equal(rangeMenuLabel("2020"), "Since 2020 · COVID");
+    assert.equal(rangeMenuLabel("1y", "2026-11-01"), "Since 2025 · Past year");
+    assert.equal(rangeMenuLabel("chatgpt"), "Since 2022 · ChatGPT");
+    assert.equal(rangeMenuLabel("2000"), "Since 2000 · This century");
+    assert.equal(rangeMenuLabel("max"), "All history · Max");
+    assert.equal(rangeMenuLabel("max", "", "1963+"), "All history · Max (1963+)");
+    assert.equal(rangeSinceLabel("1y"), "over past year");
+    assert.equal(rangeSinceLabel("chatgpt"), "since Nov 2022");
+    assert.equal(rangeSinceLabel("2020"), "since Jan 2020");
+    assert.equal(rangeSinceLabel("2000"), "since Jan 2000");
+    assert.equal(rangeSinceLabel("max"), "since first reading");
   });
 
   it("rebases from the first real reading after a preset instead of inventing a 0% lead-in", () => {
@@ -71,6 +87,11 @@ describe("board range helpers", () => {
     assert.equal(Math.round(change.percent), -97);
     assert.equal(dataStartsNote("2020-01-01", change.startDate), "Data starts Nov 2021");
     assert.equal(firstPublished(series, "2022-11-01")?.date, "2023-04-01");
+    const century = changeFromRange(series, "2000-01-01");
+    assert.ok(century);
+    assert.equal(century.startDate, "2021-11-20");
+    assert.equal(century.start, 60);
+    assert.equal(dataStartsNote("2000-01-01", century.startDate), "Data starts Nov 2021");
   });
 
   it("builds Dec-to-Dec yearly bars and marks an incomplete current year as partial", () => {
@@ -105,11 +126,19 @@ describe("board range helpers", () => {
     assert.deepEqual(afterCovid.map((event) => event.label), ["ChatGPT '22", "Tariffs '25"]);
   });
 
-  it("uses short-window markers for 1Y, ChatGPT, and Since 2020, and Max markers for long series", () => {
+  it("uses short-window markers for 1Y, ChatGPT, and Since 2020, century markers for 2000, and Max markers for long series", () => {
     const to = "2026-11-01";
     assert.deepEqual(
       eventsForBoard("2020", "2020-01-01", to, "1984-01-01").map((event) => event.label),
       ["COVID '20", "Ukraine '22", "ChatGPT '22", "Tariffs '25"],
+    );
+    assert.deepEqual(
+      eventsForBoard("2000", "2000-01-01", to, "1963-01-01").map((event) => event.label),
+      ["Crash '08", "COVID '20", "ChatGPT '22"],
+    );
+    assert.equal(
+      eventsForBoard("2000", "2000-01-01", to, "1963-01-01").some((event) => event.label.startsWith("Ukraine")),
+      false,
     );
     assert.deepEqual(
       eventsForBoard("chatgpt", "2022-11-01", to, "1984-01-01").map((event) => event.label),
@@ -234,6 +263,14 @@ describe("board annualized percent", () => {
     assert.ok(years2020 > 6);
     assert.ok(since2020 !== null);
     assert.ok(Math.abs((since2020 ?? 0) - ((1.303 ** (1 / years2020) - 1) * 100)) < 1e-12);
+
+    const start2000 = "2000-01-01";
+    const end2000 = "2026-11-01";
+    const years2000 = (monthIndex(end2000) - monthIndex(start2000)) / 12;
+    const since2000 = annualizedPercent(100, 180, start2000, end2000);
+    assert.ok(years2000 > 26);
+    assert.ok(since2000 !== null);
+    assert.ok(Math.abs((since2000 ?? 0) - ((1.8 ** (1 / years2000) - 1) * 100)) < 1e-12);
 
     const startMax = "1963-01-01";
     const endMax = "2026-10-01";

@@ -5,15 +5,19 @@ import type { Series } from "../schema/index.ts";
 import { addMonths, monthIndex } from "../schema/index.ts";
 import { formatMagnitude, percentChange, type SinceBase } from "./stats.ts";
 
-export const BOARD_RANGES = ["1y", "chatgpt", "2020", "max"] as const;
+export const BOARD_RANGES = ["1y", "chatgpt", "2020", "2000", "max"] as const;
 export type BoardRangeId = (typeof BOARD_RANGES)[number];
 export type BoardViewId = "total" | "yearly";
 
 export const BOARD_SORTS = ["increase", "drop", "move", "az"] as const;
 export type BoardSortId = (typeof BOARD_SORTS)[number];
 
+/** Display order for the site-wide Since … dropdown. */
+export const BOARD_RANGE_MENU: readonly BoardRangeId[] = ["2020", "1y", "chatgpt", "2000", "max"];
+
 export const CHATGPT_START = "2022-11-01";
 export const SINCE_2020 = "2020-01-01";
+export const SINCE_2000 = "2000-01-01";
 export const DEFAULT_RANGE: BoardRangeId = "2020";
 export const DEFAULT_VIEW: BoardViewId = "total";
 export const DEFAULT_SORT: BoardSortId = "increase";
@@ -39,13 +43,19 @@ export const MAX_BOARD_EVENTS = [
   { date: "2020-03-01", label: "COVID '20" },
 ] as const;
 
+/** This-century window: spaced pins, no Ukraine/ChatGPT collision. */
+export const CENTURY_BOARD_EVENTS = [
+  { date: "2008-09-01", label: "Crash '08" },
+  { date: "2020-03-01", label: "COVID '20" },
+  { date: "2022-11-01", label: "ChatGPT '22" },
+] as const;
+
 export const BOARD_EVENTS = SHORT_BOARD_EVENTS;
 
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function parseRange(value: string | null | undefined): BoardRangeId {
-  if (value === "1y" || value === "chatgpt" || value === "2020" || value === "max") return value;
-  return DEFAULT_RANGE;
+  return (BOARD_RANGES as readonly string[]).includes(value ?? "") ? value as BoardRangeId : DEFAULT_RANGE;
 }
 
 export function parseView(value: string | null | undefined): BoardViewId {
@@ -93,6 +103,7 @@ export function rangeFromDate(range: BoardRangeId, latest: string): string | und
   }
   if (range === "chatgpt") return CHATGPT_START;
   if (range === "2020") return SINCE_2020;
+  if (range === "2000") return SINCE_2000;
   return undefined;
 }
 
@@ -100,7 +111,29 @@ export function rangeHeader(range: BoardRangeId): string {
   if (range === "1y") return "LAST 12 MONTHS";
   if (range === "chatgpt") return "SINCE NOV 2022";
   if (range === "2020") return "SINCE JAN 2020";
+  if (range === "2000") return "SINCE JAN 2000";
   return "SINCE FIRST READING";
+}
+
+/** Visible label for the site-wide Since … dropdown. */
+export function rangeMenuLabel(range: BoardRangeId, latest = "", maxStart = ""): string {
+  if (range === "2020") return "Since 2020 · COVID";
+  if (range === "1y") {
+    const from = latest ? rangeFromDate("1y", latest) : undefined;
+    const year = from?.slice(0, 4);
+    return year ? `Since ${year} · Past year` : "Past year";
+  }
+  if (range === "chatgpt") return "Since 2022 · ChatGPT";
+  if (range === "2000") return "Since 2000 · This century";
+  return maxStart ? `All history · Max (${maxStart})` : "All history · Max";
+}
+
+export function rangeSinceLabel(range: BoardRangeId): string {
+  if (range === "1y") return "over past year";
+  if (range === "chatgpt") return "since Nov 2022";
+  if (range === "2020") return "since Jan 2020";
+  if (range === "2000") return "since Jan 2000";
+  return "since first reading";
 }
 
 export function kpiSinceLabel(date: string): string {
@@ -240,7 +273,7 @@ export function eventsInWindow(
   }));
 }
 
-/** Short windows use recent markers. Max uses three multi-decade pins, unless the series starts in 2020 or later. */
+/** Short windows use recent markers. 2000 uses this-century pins. Max uses three multi-decade pins, unless the series starts in 2020 or later. */
 export function eventsForBoard(
   range: BoardRangeId,
   from: string | undefined,
@@ -248,7 +281,11 @@ export function eventsForBoard(
   seriesStart: string,
 ): { date: string; label: string }[] {
   const useMax = range === "max" && seriesStart.slice(0, 4) < "2020";
-  const catalog = useMax ? MAX_BOARD_EVENTS : SHORT_BOARD_EVENTS;
+  const catalog = useMax
+    ? MAX_BOARD_EVENTS
+    : range === "2000"
+      ? CENTURY_BOARD_EVENTS
+      : SHORT_BOARD_EVENTS;
   const windowFrom = range === "max" ? seriesStart : from;
   return eventsInWindow(windowFrom, to, catalog);
 }

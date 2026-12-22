@@ -12,14 +12,17 @@ import {
   formatAnnualRate,
   formatSignedPercent,
   rangeFromDate,
+  rangeSinceLabel,
   spanYears,
   type BoardRangeId,
 } from "./board-range.ts";
 
+export { rangeSinceLabel } from "./board-range.ts";
+
 export const BASKET_ITEMS = [
-  { id: "mortgage", seriesId: "mortgage-payment-median-home", label: "Bought home after 2020", weight: 40 },
+  { id: "mortgage", seriesId: "mortgage-payment-median-home", label: "New mortgage", weight: 40 },
   { id: "groceries", seriesId: "groceries", label: "Family groceries", weight: 25 },
-  { id: "car_insurance", seriesId: "car-insurance", label: "2 cars & insurance", weight: 20 },
+  { id: "car_insurance", seriesId: "car-insurance", label: "Car insurance", weight: 20 },
   { id: "childcare", seriesId: "childcare", label: "Childcare", weight: 20 },
   { id: "renting", seriesId: "rents", label: "Renting", weight: 35 },
 ] as const;
@@ -121,13 +124,6 @@ export function signedPercentLabel(value: number | null): string {
   return `${arrow} ${formatSignedPercent(value)}`;
 }
 
-export function rangeSinceLabel(range: BoardRangeId): string {
-  if (range === "1y") return "last 12 months";
-  if (range === "chatgpt") return "since ChatGPT";
-  if (range === "2020") return "since Jan 2020";
-  return "since first reading";
-}
-
 export interface BasketItemView {
   id: BasketItemId;
   seriesId: string;
@@ -213,7 +209,10 @@ export function renderRealInflation(byId: Map<string, Series>): string {
   const empty = data.selected.length === 0 || basket == null;
   const basketAnnual = empty ? null : basketAnnualRate(basket, years);
   const widths = barWidths(empty ? null : basket, empty ? null : cpi);
-  const chips = data.items.map((item) => chipHtml(item, range, data.selected.includes(item.id))).join("");
+  const selectedSet = new Set(data.selected);
+  const rows = data.items.map((item) => rowHtml(item, range, selectedSet.has(item.id))).join("");
+  const picks = data.items.map((item) => pickHtml(item, selectedSet.has(item.id))).join("");
+  const allOn = data.items.every((item) => selectedSet.has(item.id));
   const cpiAttrs = BOARD_RANGES.map((id) => ` data-cpi-${id}="${attrNumber(data.cpi[id])}"`).join("");
   const annualAttrs = BOARD_RANGES.map((id) => ` data-cpi-annual-${id}="${attrNumber(data.cpiAnnual[id])}"`).join("");
   const yearAttrs = BOARD_RANGES.map((id) => ` data-years-${id}="${attrNumber(data.years[id])}"`).join("");
@@ -225,19 +224,23 @@ export function renderRealInflation(byId: Map<string, Series>): string {
   const basketTone = basket != null && basket < 0 ? "cheaper" : "pricier";
   const sources = uniqueSources(data.items);
   const weightLine = BASKET_ITEMS.map((item) => `${item.label} ${item.weight}`).join(", ");
-  return `<section class="real-inflation" id="real-inflation" data-range="${escapeHtml(range)}"${cpiAttrs}${annualAttrs}${yearAttrs}><div class="real-inflation-inner"><article class="real-inflation-card"><p class="basket-kicker">YOUR HOUSEHOLD BILLS</p><h2>What's your real inflation?</h2><p class="basket-lede">Pick the bills you pay to compare your yearly pace against official inflation.</p><div class="basket-chips" role="group" aria-label="Household bills">${chips}</div><div class="basket-readout"${empty ? " hidden" : ""}><div class="basket-figure ${basketTone}"><p class="basket-figure-name">Your basket</p><p class="basket-figure-value">${escapeHtml(basketLabel)}</p><p class="basket-figure-pace">${escapeHtml(basketPace)}</p><p class="basket-figure-hint">${escapeHtml(rangeSinceLabel(range))}</p></div><div class="basket-figure cpi"><p class="basket-figure-name">Official inflation (CPI)</p><p class="basket-figure-value">${escapeHtml(cpiLabel)}</p><p class="basket-figure-pace">${escapeHtml(cpiPace)}</p></div></div><p class="basket-gap"${empty ? " hidden" : ""}>${escapeHtml(gap)}</p><p class="basket-empty"${empty ? "" : " hidden"}>Pick at least one household bill.</p><div class="basket-bars" aria-hidden="true"><div class="basket-bar-row"><span class="basket-bar-name">Your basket</span><div class="basket-bar-track"><span class="basket-bar-fill basket" style="width: ${widths.basket.toFixed(1)}%"></span></div></div><div class="basket-bar-row"><span class="basket-bar-name">Official inflation</span><div class="basket-bar-track"><span class="basket-bar-fill cpi" style="width: ${widths.cpi.toFixed(1)}%"></span></div></div></div><details class="basket-notes"><summary>How this is weighted</summary><p>Illustrative household weights, scaled to the bills you pick: ${escapeHtml(weightLine)}. 2 cars &amp; insurance uses the BLS motor vehicle insurance index, not a two-car price. Not a forecast, and not a claim that AI moved a household bill.</p></details><p class="basket-source">Source: ${escapeHtml(sources)}. Updated ${escapeHtml(formatShortDate(data.updated))}. <a href="/methodology/">How we measure</a>.</p><span class="basket-share-wrap"><button type="button" class="basket-share">Share my card</button><span class="basket-share-status" role="status"></span></span></article></div></section>`;
+  return `<section class="real-inflation" id="real-inflation" data-range="${escapeHtml(range)}"${cpiAttrs}${annualAttrs}${yearAttrs}><div class="real-inflation-inner"><article class="real-inflation-card"><p class="basket-kicker">YOUR HOUSEHOLD BILLS</p><h2>What's your real inflation?</h2><p class="basket-lede">Pick the bills you pay to compare your yearly pace against official inflation.</p><div class="basket-list" role="list" aria-label="Bills in your basket">${rows}</div><div class="basket-add-wrap"><button type="button" class="basket-add" aria-expanded="false" aria-controls="basket-picker"${allOn ? " hidden" : ""}>+ Add a bill</button><div id="basket-picker" class="basket-picker" hidden role="listbox" aria-label="Add a household bill">${picks}</div></div><div class="basket-readout"${empty ? " hidden" : ""}><div class="basket-figure ${basketTone}"><p class="basket-figure-name">Your basket</p><p class="basket-figure-value">${escapeHtml(basketLabel)}</p><p class="basket-figure-pace">${escapeHtml(basketPace)}</p><p class="basket-figure-hint">${escapeHtml(rangeSinceLabel(range))}</p></div><div class="basket-figure cpi"><p class="basket-figure-name">Official inflation (CPI)</p><p class="basket-figure-value">${escapeHtml(cpiLabel)}</p><p class="basket-figure-pace">${escapeHtml(cpiPace)}</p></div></div><p class="basket-gap"${empty ? " hidden" : ""}>${escapeHtml(gap)}</p><p class="basket-empty"${empty ? "" : " hidden"}>Pick at least one household bill.</p><div class="basket-bars" aria-hidden="true"><div class="basket-bar-row"><span class="basket-bar-name">Your basket</span><div class="basket-bar-track"><span class="basket-bar-fill basket" style="width: ${widths.basket.toFixed(1)}%"></span></div></div><div class="basket-bar-row"><span class="basket-bar-name">Official inflation</span><div class="basket-bar-track"><span class="basket-bar-fill cpi" style="width: ${widths.cpi.toFixed(1)}%"></span></div></div></div><details class="basket-notes"><summary>How this is weighted</summary><p>Illustrative household weights, scaled to the bills you pick: ${escapeHtml(weightLine)}. Car insurance uses the BLS motor vehicle insurance index. Not a forecast, and not a claim that AI moved a household bill.</p></details><p class="basket-source">Source: ${escapeHtml(sources)}. Updated ${escapeHtml(formatShortDate(data.updated))}. <a href="/methodology/">How we measure</a>.</p><span class="basket-share-wrap"><button type="button" class="basket-share">Share my card</button><span class="basket-share-status" role="status"></span></span></article></div></section>`;
 }
 
-function chipHtml(item: BasketItemView, range: BoardRangeId, on: boolean): string {
+function rowHtml(item: BasketItemView, range: BoardRangeId, on: boolean): string {
   const percent = item.percents[range];
   const tone = percent != null && percent < 0 ? "cheaper" : "pricier";
   const label = signedPercentLabel(percent) || "no published value";
   const attrs = BOARD_RANGES.map((id) => ` data-p-${id}="${attrNumber(item.percents[id])}"`).join("");
-  return `<button type="button" class="basket-chip" data-item="${escapeHtml(item.id)}" data-weight="${item.weight}" aria-pressed="${on ? "true" : "false"}"${attrs}><span class="basket-chip-mark" aria-hidden="true"></span><span class="basket-chip-name">${escapeHtml(item.label)}</span><span class="basket-chip-pct ${tone}">${escapeHtml(label)}</span></button>`;
+  return `<div class="basket-row" role="listitem" data-item="${escapeHtml(item.id)}" data-weight="${item.weight}" data-label="${escapeHtml(item.label)}" aria-pressed="${on ? "true" : "false"}"${on ? "" : " hidden"}${attrs}><span class="basket-row-name">${escapeHtml(item.label)}</span><span class="basket-row-pct ${tone}">${escapeHtml(label)}</span><button type="button" class="basket-row-remove" aria-label="Remove ${escapeHtml(item.label)}">×</button></div>`;
+}
+
+function pickHtml(item: BasketItemView, on: boolean): string {
+  return `<button type="button" class="basket-pick" data-item="${escapeHtml(item.id)}" role="option"${on ? " hidden" : ""}>${escapeHtml(item.label)}</button>`;
 }
 
 function emptyRangePercents(): Record<BoardRangeId, number | null> {
-  return { "1y": null, chatgpt: null, "2020": null, max: null };
+  return { "1y": null, chatgpt: null, "2020": null, "2000": null, max: null };
 }
 
 function finiteOrNull(value: number | undefined): number | null {
