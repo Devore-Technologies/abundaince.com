@@ -140,7 +140,8 @@
         : `<p class="tip-kicker">${escapeHtml(series.name || "")}</p><p class="tip-value">${escapeHtml(formatValue(point.value))}</p><p class="tip-date">${escapeHtml(point.date)}</p>`;
     const pointNote = point.lead ? "" : point.note ? `<p class="tip-note">${withLinks(point.note)}</p>` : "";
     const shownLinks = point.lead && point.lead.kind === "token" ? "" : pointLinks;
-    tip.innerHTML = `${head}${stale}${pointNote}${shownLinks}<p>Units: ${escapeHtml(series.units || "")}</p><p>Series ID: ${escapeHtml(series.id || "none")}</p><p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${seriesNotes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}`;
+    const seriesIdLine = series.id ? `<p>Series ID: ${escapeHtml(series.id)}</p>` : "";
+    tip.innerHTML = `${head}${stale}${pointNote}${shownLinks}<p>Units: ${escapeHtml(series.units || "")}</p>${seriesIdLine}<p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${seriesNotes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}`;
     tip.hidden = false;
     const rect = svg.getBoundingClientRect();
     const box = svg.viewBox.baseVal;

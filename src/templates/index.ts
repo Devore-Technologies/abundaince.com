@@ -3,14 +3,16 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { benchmarkWindow, longRunInflation, type LongRunInflation } from "../benchmark.ts";
+import { longRunInflation, type LongRunInflation } from "../benchmark.ts";
 import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, frontierToChart, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
 import type { FrontierFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
+import { DEEP_NAV, renderPriceBoard, renderSources } from "./board.ts";
 import { SECTION_PAGES } from "./sections.ts";
-import { changeSince, EPOCH_LLM_ID, formatMagnitude, heroComparison, HERO_LLM_ID, isStale, positiveDomain, type HeroComparison, type SinceBase } from "./stats.ts";
+import { changeSince, EPOCH_LLM_ID, formatMagnitude, isStale, positiveDomain, type SinceBase } from "./stats.ts";
 
+export { DEEP_NAV } from "./board.ts";
 export { SECTION_PAGES } from "./sections.ts";
 
 /** TODO(web-analytics): POST /accounts/{account_id}/rum/site_info returned 403 Authentication error (Account Settings Write). The site token is public; embed the beacon once a site exists. */
@@ -21,6 +23,7 @@ const templateDir = dirname(fileURLToPath(import.meta.url));
 
 export const stylesheet = readFileSync(join(templateDir, "site.css"), "utf8");
 export const chartScript = readFileSync(join(templateDir, "chart.js"), "utf8");
+export const boardScript = readFileSync(join(templateDir, "board.js"), "utf8");
 
 export interface SitePage {
   path: string;
@@ -88,6 +91,7 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null): Si
     { path: "index.html", html: document({ title: "abundAInce", current: "home", path: "index.html", body: renderHome(byId) }) },
     { path: "methodology/index.html", html: document({ title: "Methodology", current: "methodology", path: "methodology/index.html", body: renderMethod(reference) }) },
     { path: "method/index.html", html: document({ title: "Methodology", current: "methodology", path: "method/index.html", body: renderMethod(reference) }) },
+    { path: "sources/index.html", html: document({ title: "Sources", current: "sources", path: "sources/index.html", body: renderSources(byId) }) },
     { path: "404.html", html: document({ title: "Page not found", current: "", path: "404.html", body: `<h1>Page not found</h1><p>This page is not on the tracker.</p><p><a href="/">Back to the home page</a></p>` }) },
   ];
 
@@ -120,125 +124,11 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null): Si
 }
 
 function renderHome(byId: Map<string, Series>): string {
-  const reference = byId.get("cpi-u-headline");
-  return `${renderAnswers(byId)}${renderHero(byId)}${renderCheaper(byId, reference)}${renderSinceGrid(byId)}${renderHousingGlance(byId)}${renderCpiGlance(byId)}${renderMeasure()}`;
-}
-
-function renderAnswers(byId: Map<string, Series>): string {
-  const cpi = byId.get("cpi-u-headline");
-  const llm = byId.get(HERO_LLM_ID);
-  if (!cpi || cpi.status !== "available" || !llm || llm.status !== "available") return "";
-  const hero = heroComparison(llm, cpi);
-  const inflation = changeSince(cpi);
-  if (!hero || !inflation) return "";
-  const household = SECTION_PAGES.find((section) => section.id === "realflation");
-  const rises = (household?.seriesIds ?? [])
-    .map((id) => byId.get(id))
-    .filter((series): series is Series => series !== undefined && series.status === "available" && !isInterestRate(series))
-    .flatMap((series) => {
-      const change = changeSince(series);
-      if (!change || change.percent <= 0) return [];
-      return [{ series, change }];
-    });
-  const top = rises.reduce((best, item) => (item.change.percent > best.change.percent ? item : best), rises[0]);
-  const cards = [
-    answerCard("Biggest drop", {
-      name: "GPT-3 level token price",
-      percent: hero.llmPercent,
-      caption: plainSpan(hero.llmStart, hero.llmEnd, llm.units, hero.llmStartDate),
-      series: llm,
-    }),
-    top
-      ? answerCard("Biggest rise", {
-        name: barName(top.series, top.series.title),
-        percent: top.change.percent,
-        caption: plainSpan(top.change.start, top.change.end, top.series.units, top.change.startDate),
-        series: top.series,
-      })
-      : "",
-    answerCard("Inflation", {
-      name: "Headline CPI since January 2020",
-      percent: inflation.percent,
-      annual: benchmarkWindow(inflation.startDate, inflation.endDate, inflation.start, inflation.end, longRunInflation(cpi)?.usedRate ?? 0).actualAnnual,
-      caption: `All consumer prices (CPI), ${shortWhen(inflation.startDate)} to ${shortWhen(inflation.endDate)}.`,
-      series: cpi,
-      comparison: benchmarkMarkup(inflation.startDate, inflation.endDate, inflation.start, inflation.end, longRunInflation(cpi)),
-      extra: indexTip(inflation.start, inflation.end, inflation.startDate, inflation.endDate, cpi),
-    }),
-  ];
-  return `<section class="answers" aria-label="Biggest drop, biggest rise, and inflation">${cards.join("")}</section>`;
-}
-
-function answerCard(label: string, item: { name: string; percent: number; annual?: number; caption: string; series: Series; comparison?: string; extra?: string }): string {
-  const tone = item.percent < 0 ? "down" : "up";
-  const arrow = item.percent < 0 ? "↓" : "↑";
-  const sign = item.percent < 0 ? "−" : "+";
-  const annual = item.annual === undefined ? "" : ` <span class="per-year">(${formatMagnitude(item.annual)} a year)</span>`;
-  return `<article class="answer ${tone}"><p class="dir">${escapeHtml(label)}</p><p class="answer-name">${escapeHtml(item.name)}</p><p class="answer-number"><span class="arrow" aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(item.percent)}${annual}</p><p class="caption">${escapeHtml(item.caption)}</p>${item.comparison ?? ""}${sourceCite(item.series, item.extra ?? "")}</article>`;
+  return renderPriceBoard(byId);
 }
 
 function isInterestRate(series: Series): boolean {
   return /^percent$/i.test(series.units.trim()) || /\brate\b/i.test(series.title);
-}
-
-function renderHero(byId: Map<string, Series>): string {
-  const llm = byId.get(HERO_LLM_ID);
-  const cpi = byId.get("cpi-u-headline");
-  if (!llm || llm.status !== "available" || !cpi || cpi.status !== "available") {
-    return `<section class="hero"><h2>Prices</h2><p class="unavailable">Series not available yet</p></section>`;
-  }
-  const hero = heroComparison(llm, cpi);
-  if (!hero) return `<section class="hero"><h2>Prices</h2><p class="unavailable">Series not available yet</p></section>`;
-  const epoch = byId.get(EPOCH_LLM_ID);
-  const epochSeries = epoch && epoch.status === "available"
-    ? { ...epoch, title: "Epoch AI estimate" }
-    : undefined;
-  const drawn = [ { ...llm, title: "GPT-3 level" }, ...(epochSeries ? [epochSeries] : []) ];
-  const fell = formatMagnitude(hero.llmPercent);
-  const rose = formatMagnitude(hero.cpiPercent);
-  const later = [...llm.observations].reverse().find((observation) => observation.value !== null);
-  const laterNote = later && later.date.slice(0, 7) > hero.llmEndDate.slice(0, 7)
-    ? ` A later dot, ${formatDay(later.date)}, sits past the last CPI month and is not in the percent.`
-    : "";
-  return `<section class="hero" id="hero"><p class="kicker">Since ${escapeHtml(formatDay(hero.llmStartDate))}</p><h2>AI prices fell ${fell}. Consumer prices rose ${rose}.</h2><div class="hero-stats"><article class="hero-stat down"><p class="dir">Down</p><p class="hero-number"><span class="arrow" aria-hidden="true">↓</span> −${fell}</p><p class="caption">Lowest price to match GPT-3 on MMLU: ${escapeHtml(plainSpan(hero.llmStart, hero.llmEnd, llm.units, hero.llmStartDate))}.</p></article>${upCard(hero, cpi, rose)}</div>${responsiveFigure(drawn, { scale: "log", title: "Price per 1M tokens", unconnectedIds: [llm.id], faintIds: epochSeries ? [epochSeries.id] : [], dashIds: epochSeries ? [epochSeries.id] : [], lineLabels: true, labelEnds: true, tickPrefix: "$" }, drawn, "level", cpi, `Log scale, dollars per 1M tokens. Dots are days a price was read and are not connected. Epoch AI estimate is the dashed line.${laterNote} The percent uses the last price in a month that also has headline CPI.`, true)}${cpiNowPanel(hero, cpi)}</section>`;
-}
-
-function upCard(hero: HeroComparison, cpi: Series, rose: string): string {
-  const run = longRunInflation(cpi);
-  const span = benchmarkWindow(hero.cpiStartDate, hero.cpiEndDate, hero.cpiStart, hero.cpiEnd, run?.usedRate ?? 0);
-  const caption = `All consumer prices (CPI), ${shortWhen(hero.cpiStartDate)} to ${shortWhen(hero.cpiEndDate)}.`;
-  const annual = ` <span class="per-year">(${formatMagnitude(span.actualAnnual)} a year)</span>`;
-  return `<article class="hero-stat up"><p class="dir">Up</p><p class="hero-number"><span class="arrow" aria-hidden="true">↑</span> +${rose}${annual}</p><p class="caption">${escapeHtml(caption)}</p>${benchmarkMarkup(hero.cpiStartDate, hero.cpiEndDate, hero.cpiStart, hero.cpiEnd, run)}${sourceCite(cpi, indexTip(hero.cpiStart, hero.cpiEnd, hero.cpiStartDate, hero.cpiEndDate, cpi))}</article>`;
-}
-
-function indexTip(start: number, end: number, startDate: string, endDate: string, cpi: Series): string {
-  const run = longRunInflation(cpi);
-  const indexes = `${formatFull(start)} in ${shortWhen(startDate)} and ${formatFull(end)} in ${shortWhen(endDate)}.`;
-  return run ? `${indexes} ${run.note}` : indexes;
-}
-
-function atRate(label: string): string {
-  return `At ${label.replace(" a year", "/yr")}`;
-}
-
-function benchmarkMarkup(startDate: string, endDate: string, start: number, end: number, run: LongRunInflation | null): string {
-  if (!run) return "";
-  const span = benchmarkWindow(startDate, endDate, start, end, run.usedRate);
-  const rows = [
-    { name: "Actual", value: span.actual, kind: "actual" },
-    { name: atRate(run.label), value: span.longPercent, kind: "long" },
-    { name: "At 2%/yr (Fed target)", value: span.fedPercent, kind: "fed" },
-  ];
-  const baseline = span.actual > 0 ? span.actual : 0.0001;
-  const items = rows.map((row) => {
-    const width = Math.max(0, row.value) / baseline * 100;
-    const sign = row.value < 0 ? "−" : "+";
-    const annual = row.kind === "actual" ? ` (${formatMagnitude(span.actualAnnual)}/yr)` : "";
-    const bar = `<span class="bench-track" aria-hidden="true"><svg viewBox="0 0 100 1" preserveAspectRatio="none" focusable="false"><rect class="bench-fill" x="0" y="0" width="${width.toFixed(1)}" height="1"></rect></svg></span>`;
-    return `<li class="bench-${row.kind}"><span class="bench-name">${escapeHtml(row.name)}</span><span class="bench-num">${sign}${formatMagnitude(row.value)}${annual}</span>${bar}</li>`;
-  }).join("");
-  const money = `$100 of stuff in ${shortWhen(startDate)} costs $${span.nowDollars.toFixed(2)} now. At the Fed's 2% target it would be $${span.fedDollars.toFixed(2)}.`;
-  return `<ul class="bench">${items}</ul><p class="bench-line">${escapeHtml(money)}</p><p class="bench-note">${escapeHtml(run.label)} is ${escapeHtml(run.about)}.</p>`;
 }
 
 function longRunOption(cpi: Series | undefined): ChartOptions["longRun"] {
@@ -246,41 +136,6 @@ function longRunOption(cpi: Series | undefined): ChartOptions["longRun"] {
   const run = longRunInflation(cpi);
   if (!run) return undefined;
   return { rate: run.usedRate, label: run.label, note: run.note };
-}
-
-function cpiNowPanel(hero: { cpiStart: number; cpiEnd: number; cpiStartDate: string; cpiEndDate: string }, cpi: Series): string {
-  const dollars = (100 * hero.cpiEnd) / hero.cpiStart;
-  const text = `$${dollars.toFixed(2)}`;
-  return `<aside class="cost-panel"><h3>What $100 of 2021 stuff costs now</h3><p class="hero-number">${text}</p><p class="caption">Headline CPI was ${escapeHtml(formatFull(hero.cpiStart))} in ${escapeHtml(formatMonth(hero.cpiStartDate))} and ${escapeHtml(formatFull(hero.cpiEnd))} in ${escapeHtml(formatMonth(hero.cpiEndDate))}. $100 of that basket is ${text}.</p>${sourceLine(cpi)}</aside>`;
-}
-
-function renderCheaper(byId: Map<string, Series>, reference: Series | undefined): string {
-  return `<section class="section home-section" id="cheaper"><h2>Getting cheaper</h2><p class="lede">The cheapest published token price at a fixed score. A dot is a day a price was read.</p>${featuredTokenChart(byId, reference)}<p class="more"><a href="/ai-deflation/">All AI prices</a></p></section>`;
-}
-
-function renderHousingGlance(byId: Map<string, Series>): string {
-  const chart = renderChangeSection(
-    byId,
-    "housing",
-    "Since January 2020",
-    "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.",
-    { embed: true, caption: "Percent change since January 2020." },
-  );
-  return `<section class="section home-section" id="housing"><h2>Housing</h2><p class="lede">Home prices, rents, and the mortgage payment since January 2020.</p>${chart}<p class="more"><a href="/housing/">Housing charts</a></p></section>`;
-}
-
-function renderCpiGlance(byId: Map<string, Series>): string {
-  const headline = byId.get("cpi-u-headline");
-  const core = byId.get("cpi-u-core");
-  const chart = headline && core && headline.status === "available" && core.status === "available"
-    ? responsiveFigure([headline, core], { transform: "level", from: "2000-01-01", title: "Headline and core CPI", fedTarget: "level", longRun: longRunOption(headline) }, [headline, core], "level", headline, "Since 2000. Earlier values are in the data file. The long dash is the Fed 2% target. The dash-dot line compounds the long-run CPI average from headline CPI in January 2000.")
-    : "";
-  const lines = [headline, core].filter((series): series is Series => series !== undefined && series.status === "available").map((series) => latestLine(series)).join("");
-  return `<section class="section home-section" id="cpi"><h2>Official CPI</h2><p class="lede">The Bureau of Labor Statistics index for city prices, copied as published.</p>${chart}${lines}<p class="more"><a href="/cpi/">CPI groups</a></p></section>`;
-}
-
-function renderMeasure(): string {
-  return `<section class="section home-section" id="measure"><details class="notes"><summary>How we measure</summary><p>Every figure is copied from a public source, and a month with no source value is left blank.</p><p><a href="/methodology/">Methodology and sources</a></p></details></section>`;
 }
 
 function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined, frontier?: FrontierFile | null): string {
@@ -1117,28 +972,23 @@ const SITE_TITLE = `abundAInce: ${TAGLINE}`;
 const MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="24" cy="7" r="3" fill="var(--scarcity)"/><path d="M4 8h8l4 6 4-2.5 7 10.5" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 22v-5M27 22l-4.2-2.2" fill="none" stroke="var(--abundance)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const WORD = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
 
-const SECTION_NAV = [
-  ["hero", "Overview"],
-  ["cheaper", "Cheaper"],
-  ["pricier", "Pricier"],
-  ["housing", "Housing"],
-  ["cpi", "CPI"],
-  ["measure", "Measure"],
-] as const;
-
 function document(options: { title: string; current: string; body: string; path: string }): string {
   const home = options.current === "home";
-  const name = home
-    ? `<h1 class="wordmark">${MARK}${WORD}</h1>`
-    : `<p class="wordmark"><a href="/">${MARK}${WORD}</a></p>`;
-  const prefix = home ? "" : "/";
-  const nav = SECTION_NAV.map(([id, label]) => `<a href="${prefix}#${id}">${label}</a>`).join("");
+  const name = `<p class="wordmark"><a href="/">${MARK}${WORD}</a></p>`;
+  const nav = DEEP_NAV.map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("");
   const pageTitle = home ? SITE_TITLE : `${options.title} | abundAInce`;
   const description = escapeHtml(TAGLINE);
   const socialTitle = escapeHtml(SITE_TITLE);
   const canonical = pageUrl(options.path);
   const ogImage = `${SITE_ORIGIN}/og.png`;
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><link rel="canonical" href="${escapeHtml(canonical)}"><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${socialTitle}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"></head><body><a class="skip" href="#content">Skip to content</a><header class="mast"><div class="brand">${name}<p class="dek">${escapeHtml(TAGLINE)}</p></div></header><nav class="section-nav" aria-label="Sections">${nav}</nav><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a></p></footer><script src="/chart.js" defer></script><!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
+  const scripts = home
+    ? `<script src="/chart.js" defer></script><script src="/board.js" defer></script>`
+    : `<script src="/chart.js" defer></script>`;
+  const head = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><link rel="canonical" href="${escapeHtml(canonical)}"><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${socialTitle}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"></head>`;
+  if (home) {
+    return `${head}<body class="board"><a class="skip" href="#content">Skip to content</a>${options.body}<footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a> · <a href="/sources/">Sources</a></p></footer>${scripts}<!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
+  }
+  return `${head}<body><a class="skip" href="#content">Skip to content</a><header class="mast"><div class="brand">${name}<p class="dek">${escapeHtml(TAGLINE)}</p></div></header><nav class="section-nav" aria-label="Sections">${nav}</nav><main id="content">${options.body}</main><footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a> · <a href="/sources/">Sources</a></p></footer>${scripts}<!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
 }
 
 function jsonForScript(value: unknown): string {
