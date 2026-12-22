@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FrontierFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
-import { boardDataFile, boardScript, chartScript, renderSite, renderSitemap, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
+import { basketScript, boardDataFile, boardScript, chartScript, renderSite, renderSitemap, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const root = process.cwd();
@@ -41,6 +41,7 @@ await mkdir(path.join(dist, "data"), { recursive: true });
 await writeFile(path.join(dist, "styles.css"), stylesheet);
 await writeFile(path.join(dist, "chart.js"), chartScript);
 await writeFile(path.join(dist, "board.js"), boardScript);
+await writeFile(path.join(dist, "basket.js"), basketScript);
 await writeFile(path.join(dist, "where-ai.js"), whereAiScript);
 await writeFile(path.join(dist, "theme.js"), themeScript);
 await writeFile(path.join(dist, board.path), board.json);

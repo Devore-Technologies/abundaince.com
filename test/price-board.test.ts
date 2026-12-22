@@ -10,7 +10,7 @@ import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
 import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
-import { boardScript, chartScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
+import { basketScript, boardScript, chartScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 import { validateSeries } from "../src/validate/index.ts";
@@ -184,6 +184,7 @@ describe("snappy price board", () => {
     assert.match(html, /data-board-src="\/data\/board\.[a-f0-9]{16}\.json"/);
     assert.equal(html.includes('class="chart-data"'), false);
     assert.match(html, /src="\/board\.js"/);
+    assert.match(html, /src="\/basket\.js"/);
     assert.ok(html.length < 450_000, `home HTML is ${html.length} bytes`);
 
     const economies = html.slice(html.indexOf('class="economies"'), html.indexOf("price-board"));
@@ -335,6 +336,7 @@ describe("snappy price board", () => {
     assert.match(boardScript, /placeEventLabels/);
     assert.match(boardScript, /alignedCpiPercent/);
     assert.match(boardScript, /data-plot-top/);
+    assert.match(boardScript, /abundaince:range/);
   });
 
   it("renders default Since 2020 rows in highest percent-change order with no load-time sort jump", async () => {
@@ -356,8 +358,9 @@ describe("snappy price board", () => {
     assert.equal(expected[0]?.id, "mortgage-payment-median-home");
     assert.equal(expected.at(-1)?.id, "llm-token-mmlu-gpt3-blend");
     const boardAt = home.html.indexOf('class="price-board"');
+    const basketAt = home.html.indexOf('id="real-inflation"');
     const helpsAt = home.html.indexOf('id="where-ai-helps"');
-    assert.ok(boardAt >= 0 && helpsAt > boardAt);
+    assert.ok(boardAt >= 0 && basketAt > boardAt && helpsAt > basketAt);
   });
 
   it("keeps the 390px board inside the viewport, with unclipped KPI cards and 44px tap targets", async (t) => {
@@ -374,7 +377,8 @@ describe("snappy price board", () => {
     const html = home.html
       .replace('<link rel="stylesheet" href="/styles.css">', `<style>${stylesheet}</style>`)
       .replace('<script src="/chart.js" defer></script>', "")
-      .replace('<script src="/board.js" defer></script>', `<script>${boardScript}</script>`);
+      .replace('<script src="/board.js" defer></script>', `<script>${boardScript}</script>`)
+      .replace('<script src="/basket.js" defer></script>', `<script>${basketScript}</script>`);
     await writeFile(file, html);
     const measured = await measureBoard(chrome, `file://${file}`, 390);
     assert.equal(measured.scrollWidth <= 390, true, `page scrollWidth ${measured.scrollWidth}`);
@@ -625,6 +629,11 @@ async function measureInteractive(
       response.end(files.chart);
       return;
     }
+    if (url.pathname === "/basket.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(basketScript);
+      return;
+    }
     if (url.pathname === "/where-ai.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(whereAiScript);
@@ -829,6 +838,11 @@ async function measureSort(
     if (url.pathname === "/chart.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(files.chart);
+      return;
+    }
+    if (url.pathname === "/basket.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(basketScript);
       return;
     }
     if (url.pathname === "/where-ai.js") {
@@ -1098,6 +1112,11 @@ async function measureHomeChart(
     if (url.pathname === "/chart.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(files.chart);
+      return;
+    }
+    if (url.pathname === "/basket.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(basketScript);
       return;
     }
     if (url.pathname === "/where-ai.js") {
