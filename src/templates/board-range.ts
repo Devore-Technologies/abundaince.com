@@ -206,8 +206,18 @@ export function isRateSeries(series: { units: string; title?: string }): boolean
 export function annualizedPercent(start: number, end: number, startDate: string, endDate: string): number | null {
   if (!(start > 0) || !(end > 0)) return null;
   const years = spanYears(startDate, endDate);
-  if (!(years >= CAGR_MIN_YEARS)) return null;
-  return ((end / start) ** (1 / years) - 1) * 100;
+  return annualizedFromPercent(((end / start) - 1) * 100, years);
+}
+
+/**
+ * Compound annual rate from a total percent change over exact elapsed years.
+ * Returns null when the span is shorter than ~9 months or the ending level is not positive.
+ */
+export function annualizedFromPercent(percent: number, years: number): number | null {
+  if (!Number.isFinite(percent) || !(years >= CAGR_MIN_YEARS)) return null;
+  const end = 1 + percent / 100;
+  if (!(end > 0)) return null;
+  return (end ** (1 / years) - 1) * 100;
 }
 
 export function formatAnnualRate(value: number | null | undefined): string {

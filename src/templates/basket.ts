@@ -3,10 +3,16 @@
 import type { Series } from "../schema/index.ts";
 import {
   BOARD_RANGES,
+  CAGR_MIN_YEARS,
+  annualizedFromPercent,
+  annualizedPercent,
   boardAsOf,
   changeFromRange,
+  fedTargetPace,
+  formatAnnualRate,
   formatSignedPercent,
   rangeFromDate,
+  spanYears,
   type BoardRangeId,
 } from "./board-range.ts";
 
@@ -68,12 +74,35 @@ export function basketGap(basket: number | null, cpi: number | null): number | n
   return basket - cpi;
 }
 
-export function gapCopy(gap: number | null): string {
+export function gapCopy(gap: number | null, annualized = true): string {
   if (gap == null || !Number.isFinite(gap)) return "";
   const rounded = Math.round(gap * 10) / 10;
-  if (Math.abs(rounded) < 0.05) return "in line with official CPI";
-  if (rounded > 0) return `▲ +${rounded.toFixed(1)} pts above official CPI`;
-  return `▼ −${Math.abs(rounded).toFixed(1)} pts below official CPI`;
+  if (Math.abs(rounded) < 0.05) return "in line with official inflation";
+  const unit = annualized ? "%/yr" : "%";
+  if (rounded > 0) return `▲ +${rounded.toFixed(1)}${unit} faster than official inflation`;
+  return `▼ −${Math.abs(rounded).toFixed(1)}${unit} slower than official inflation`;
+}
+
+export function basketAnnualRate(basketPct: number | null, years: number | null): number | null {
+  if (basketPct == null || years == null || !Number.isFinite(basketPct) || !Number.isFinite(years)) return null;
+  return annualizedFromPercent(basketPct, years);
+}
+
+export function paceGapCopy(
+  basketPct: number | null,
+  cpiPct: number | null,
+  years: number | null,
+  basketAnnual: number | null,
+  cpiAnnual: number | null,
+): string {
+  const useAnnual = years != null
+    && years >= CAGR_MIN_YEARS
+    && basketAnnual != null
+    && cpiAnnual != null
+    && Number.isFinite(basketAnnual)
+    && Number.isFinite(cpiAnnual);
+  if (useAnnual) return gapCopy(basketAnnual - cpiAnnual, true);
+  return gapCopy(basketGap(basketPct, cpiPct), false);
 }
 
 export function barWidths(basket: number | null, cpi: number | null): { basket: number; cpi: number } {
@@ -95,7 +124,7 @@ export function signedPercentLabel(value: number | null): string {
 export function rangeSinceLabel(range: BoardRangeId): string {
   if (range === "1y") return "last 12 months";
   if (range === "chatgpt") return "since ChatGPT";
-  if (range === "2020") return "since 2020";
+  if (range === "2020") return "since Jan 2020";
   return "since first reading";
 }
 
@@ -112,6 +141,8 @@ export interface BasketItemView {
 export interface BasketCardData {
   items: BasketItemView[];
   cpi: Record<BoardRangeId, number | null>;
+  cpiAnnual: Record<BoardRangeId, number | null>;
+  years: Record<BoardRangeId, number | null>;
   updated: string;
   selected: BasketItemId[];
   range: BoardRangeId;
@@ -141,9 +172,17 @@ export function basketCardData(
   const listed = [cpi, ...items.map((item) => byId.get(item.seriesId)).filter((series): series is Series => series !== undefined)];
   const latest = boardAsOf(listed);
   const cpiPercents = emptyRangePercents();
+  const cpiAnnual = emptyRangePercents();
+  const years = emptyRangePercents();
   for (const range of BOARD_RANGES) {
     const from = rangeFromDate(range, latest);
-    cpiPercents[range] = finiteOrNull(changeFromRange(cpi, from)?.percent);
+    const change = changeFromRange(cpi, from);
+    cpiPercents[range] = finiteOrNull(change?.percent);
+    if (change) {
+      const span = spanYears(change.startDate, change.endDate);
+      years[range] = Number.isFinite(span) ? span : null;
+      cpiAnnual[range] = annualizedPercent(change.start, change.end, change.startDate, change.endDate);
+    }
     for (const item of items) {
       const series = byId.get(item.seriesId);
       item.percents[range] = series ? finiteOrNull(changeFromRange(series, from)?.percent) : null;
@@ -154,6 +193,8 @@ export function basketCardData(
   return {
     items,
     cpi: cpiPercents,
+    cpiAnnual,
+    years,
     updated: latestUpdated(items, cpi),
     selected,
     range: options.range ?? "2020",
@@ -167,17 +208,24 @@ export function renderRealInflation(byId: Map<string, Series>): string {
   const percents = new Map(data.items.map((item) => [item.id, item.percents[range]] as const));
   const basket = weightedBasketRate(percents, data.selected);
   const cpi = data.cpi[range];
-  const gap = basketGap(basket, cpi);
+  const years = data.years[range];
+  const cpiAnnual = data.cpiAnnual[range];
   const empty = data.selected.length === 0 || basket == null;
+  const basketAnnual = empty ? null : basketAnnualRate(basket, years);
   const widths = barWidths(empty ? null : basket, empty ? null : cpi);
   const chips = data.items.map((item) => chipHtml(item, range, data.selected.includes(item.id))).join("");
   const cpiAttrs = BOARD_RANGES.map((id) => ` data-cpi-${id}="${attrNumber(data.cpi[id])}"`).join("");
+  const annualAttrs = BOARD_RANGES.map((id) => ` data-cpi-annual-${id}="${attrNumber(data.cpiAnnual[id])}"`).join("");
+  const yearAttrs = BOARD_RANGES.map((id) => ` data-years-${id}="${attrNumber(data.years[id])}"`).join("");
   const basketLabel = empty ? "" : signedPercentLabel(basket);
   const cpiLabel = cpi == null ? "" : formatSignedPercent(cpi);
+  const basketPace = empty || basketAnnual == null ? "" : formatAnnualRate(basketAnnual);
+  const cpiPace = cpiAnnual == null ? "" : fedTargetPace(cpiAnnual);
+  const gap = empty ? "" : paceGapCopy(basket, cpi, years, basketAnnual, cpiAnnual);
   const basketTone = basket != null && basket < 0 ? "cheaper" : "pricier";
   const sources = uniqueSources(data.items);
   const weightLine = BASKET_ITEMS.map((item) => `${item.label} ${item.weight}`).join(", ");
-  return `<section class="real-inflation" id="real-inflation" data-range="${escapeHtml(range)}"${cpiAttrs}><div class="real-inflation-inner"><article class="real-inflation-card"><p class="basket-kicker">YOUR HOUSEHOLD BILLS</p><h2>What's your real inflation?</h2><p class="basket-lede">Pick the household bills you pay. The rate is a weighted average of those published prices, next to official CPI. AI token prices are not in this basket.</p><div class="basket-chips" role="group" aria-label="Household bills">${chips}</div><div class="basket-readout"${empty ? " hidden" : ""}><div class="basket-figure ${basketTone}"><p class="basket-figure-name">Your basket</p><p class="basket-figure-value">${escapeHtml(basketLabel)}</p><p class="basket-figure-hint">${escapeHtml(rangeSinceLabel(range))}</p></div><div class="basket-figure cpi"><p class="basket-figure-name">Official CPI</p><p class="basket-figure-value">${escapeHtml(cpiLabel)}</p><p class="basket-figure-hint">${escapeHtml(rangeSinceLabel(range))}</p></div></div><p class="basket-gap"${empty ? " hidden" : ""}>${escapeHtml(gapCopy(gap))}</p><p class="basket-empty"${empty ? "" : " hidden"}>Pick at least one household bill.</p><div class="basket-bars" aria-hidden="true"><div class="basket-bar-row"><span class="basket-bar-name">Your basket</span><div class="basket-bar-track"><span class="basket-bar-fill basket" style="width: ${widths.basket.toFixed(1)}%"></span></div></div><div class="basket-bar-row"><span class="basket-bar-name">Official CPI</span><div class="basket-bar-track"><span class="basket-bar-fill cpi" style="width: ${widths.cpi.toFixed(1)}%"></span></div></div></div><p class="basket-note">Illustrative household weights, scaled to the bills you pick: ${escapeHtml(weightLine)}. 2 cars &amp; insurance uses the BLS motor vehicle insurance index, not a two-car price. Not a forecast, and not a claim that AI moved a household bill.</p><p class="basket-source">Source: ${escapeHtml(sources)}. Updated ${escapeHtml(formatShortDate(data.updated))}. <a href="/methodology/">How we measure</a>.</p><span class="basket-share-wrap"><button type="button" class="basket-share">Share my card</button><span class="basket-share-status" role="status"></span></span></article></div></section>`;
+  return `<section class="real-inflation" id="real-inflation" data-range="${escapeHtml(range)}"${cpiAttrs}${annualAttrs}${yearAttrs}><div class="real-inflation-inner"><article class="real-inflation-card"><p class="basket-kicker">YOUR HOUSEHOLD BILLS</p><h2>What's your real inflation?</h2><p class="basket-lede">Pick the bills you pay to compare your yearly pace against official inflation.</p><div class="basket-chips" role="group" aria-label="Household bills">${chips}</div><div class="basket-readout"${empty ? " hidden" : ""}><div class="basket-figure ${basketTone}"><p class="basket-figure-name">Your basket</p><p class="basket-figure-value">${escapeHtml(basketLabel)}</p><p class="basket-figure-pace">${escapeHtml(basketPace)}</p><p class="basket-figure-hint">${escapeHtml(rangeSinceLabel(range))}</p></div><div class="basket-figure cpi"><p class="basket-figure-name">Official inflation (CPI)</p><p class="basket-figure-value">${escapeHtml(cpiLabel)}</p><p class="basket-figure-pace">${escapeHtml(cpiPace)}</p></div></div><p class="basket-gap"${empty ? " hidden" : ""}>${escapeHtml(gap)}</p><p class="basket-empty"${empty ? "" : " hidden"}>Pick at least one household bill.</p><div class="basket-bars" aria-hidden="true"><div class="basket-bar-row"><span class="basket-bar-name">Your basket</span><div class="basket-bar-track"><span class="basket-bar-fill basket" style="width: ${widths.basket.toFixed(1)}%"></span></div></div><div class="basket-bar-row"><span class="basket-bar-name">Official inflation</span><div class="basket-bar-track"><span class="basket-bar-fill cpi" style="width: ${widths.cpi.toFixed(1)}%"></span></div></div></div><details class="basket-notes"><summary>How this is weighted</summary><p>Illustrative household weights, scaled to the bills you pick: ${escapeHtml(weightLine)}. 2 cars &amp; insurance uses the BLS motor vehicle insurance index, not a two-car price. Not a forecast, and not a claim that AI moved a household bill.</p></details><p class="basket-source">Source: ${escapeHtml(sources)}. Updated ${escapeHtml(formatShortDate(data.updated))}. <a href="/methodology/">How we measure</a>.</p><span class="basket-share-wrap"><button type="button" class="basket-share">Share my card</button><span class="basket-share-status" role="status"></span></span></article></div></section>`;
 }
 
 function chipHtml(item: BasketItemView, range: BoardRangeId, on: boolean): string {
@@ -185,7 +233,7 @@ function chipHtml(item: BasketItemView, range: BoardRangeId, on: boolean): strin
   const tone = percent != null && percent < 0 ? "cheaper" : "pricier";
   const label = signedPercentLabel(percent) || "no published value";
   const attrs = BOARD_RANGES.map((id) => ` data-p-${id}="${attrNumber(item.percents[id])}"`).join("");
-  return `<button type="button" class="basket-chip" data-item="${escapeHtml(item.id)}" data-weight="${item.weight}" aria-pressed="${on ? "true" : "false"}"${attrs}><span class="basket-chip-name">${escapeHtml(item.label)}</span><span class="basket-chip-pct ${tone}">${escapeHtml(label)}</span></button>`;
+  return `<button type="button" class="basket-chip" data-item="${escapeHtml(item.id)}" data-weight="${item.weight}" aria-pressed="${on ? "true" : "false"}"${attrs}><span class="basket-chip-mark" aria-hidden="true"></span><span class="basket-chip-name">${escapeHtml(item.label)}</span><span class="basket-chip-pct ${tone}">${escapeHtml(label)}</span></button>`;
 }
 
 function emptyRangePercents(): Record<BoardRangeId, number | null> {

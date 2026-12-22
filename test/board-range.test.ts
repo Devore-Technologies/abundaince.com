@@ -4,6 +4,7 @@ import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
 import { monthIndex } from "../src/schema/index.ts";
 import {
   alignedItemCpi,
+  annualizedFromPercent,
   annualizedPercent,
   CAGR_MIN_YEARS,
   changeFromRange,
@@ -210,6 +211,8 @@ describe("board annualized percent", () => {
     assert.ok(up !== null);
     assert.ok(Math.abs((up ?? 0) - 10) < 1e-10);
     assert.equal(formatAnnualRate(up), "+10.0%/yr");
+    assert.ok(Math.abs((annualizedFromPercent(21, 2) ?? 0) - 10) < 1e-10);
+    assert.equal(annualizedFromPercent(10, 0.5), null);
     const down = annualizedPercent(100, 81, "2020-01-01", "2022-01-01");
     assert.ok(down !== null);
     assert.ok(Math.abs((down ?? 0) - -10) < 1e-10);
