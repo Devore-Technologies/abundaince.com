@@ -11,17 +11,17 @@ import {
   SINCE_2020,
   alignedItemCpi,
   boardAsOf,
+  changeFromRange,
   compareBoardSort,
   dataStartsNote,
   eventsInWindow,
   formatSignedPercent,
-  kpiSinceLabel,
   rangeHeader,
   shortMonthYear,
   sortablePercent,
   type BoardSortId,
 } from "./board-range.ts";
-import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID, type SinceBase } from "./stats.ts";
+import { changeSince, formatMagnitude, heroComparison, HERO_AI_ID, HERO_LLM_ID, type SinceBase } from "./stats.ts";
 
 export const BOARD_IDS = [
   "beef",
@@ -51,12 +51,15 @@ export const DEEP_NAV = [
   ["/sources/", "Sources"],
 ] as const;
 
+export function themeToggle(): string {
+  return `<div class="theme-toggle" role="group" aria-label="Color theme"><button type="button" class="theme-btn" data-theme-set="light" aria-pressed="true">Light</button><button type="button" class="theme-btn" data-theme-set="dark" aria-pressed="false">Dark</button></div>`;
+}
+
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const HOUSEHOLD_BASE = "2020-01-01";
 const AI_BASE = "2021-11-01";
-const DEFAULT_OPEN = "beef";
-const SPARK_CHEAPER = "#0F766E";
-const SPARK_PRICIER = "#C2410C";
+const SPARK_CHEAPER = "var(--abundance)";
+const SPARK_PRICIER = "var(--scarcity)";
 
 const PLAIN_NAMES: Record<string, string> = {
   beef: "Ground beef",
@@ -172,28 +175,17 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   const rows = sortBoardRows(boardRows(byId));
   const llm = byId.get(HERO_LLM_ID);
   const mortgage = rows.find((row) => row.id === "mortgage-payment-median-home");
+  const beef = rows.find((row) => row.id === "beef");
   const hero = llm && cpi && llm.status === "available" && cpi.status === "available" ? heroComparison(llm, cpi) : null;
   const cpiChange = cpi && cpi.status === "available" ? changeSince(cpi, HOUSEHOLD_BASE) : null;
   const updated = latestUpdated(rows, cpi);
-  const openId = rows.some((row) => row.id === DEFAULT_OPEN) ? DEFAULT_OPEN : rows[0]?.id;
   const src = boardSrc ?? boardDataFile(byId).url;
-  const kpis = [
-    hero && llm
-      ? kpiCard("AI tokens", hero.llmPercent, kpiSinceLabel(hero.llmStartDate))
-      : "",
-    cpiChange
-      ? kpiCard("Official CPI", cpiChange.percent, kpiSinceLabel(cpiChange.startDate))
-      : "",
-    mortgage
-      ? kpiCard("Mortgage", mortgage.change.percent, kpiSinceLabel(mortgage.change.startDate))
-      : "",
-  ].join("");
   const word = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
   const nav = DEEP_NAV.map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("");
   const ranges = [
     ["1y", "1Y", "Last 12 months"],
-    ["chatgpt", "Since ChatGPT", "Since ChatGPT"],
-    ["2020", "Since 2020", "Since 2020"],
+    ["chatgpt", "ChatGPT", "Since ChatGPT"],
+    ["2020", "2020", "Since 2020"],
     ["max", "Max", "Since first reading"],
   ] as const;
   const rangePills = ranges.map(([id, label, full]) => {
@@ -210,8 +202,28 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
     const on = id === DEFAULT_SORT;
     return `<option value="${id}"${on ? " selected" : ""}>${escapeHtml(label)}</option>`;
   }).join("");
-  const listHead = `<div class="board-list-head"><div class="board-sort"><label class="sr-only" for="board-sort">Sort prices</label><select id="board-sort" class="board-sort-select">${sortOptions}</select></div><button type="button" class="board-range-label" aria-label="Percent change, biggest increase first. Activate for biggest drop">${escapeHtml(rangeHeader(DEFAULT_RANGE))}</button></div>`;
-  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><h1 class="wordmark">${word}</h1><p class="board-updated">Price Board · updated ${escapeHtml(formatShortDate(updated))}</p></div><nav class="section-nav" aria-label="Sections">${nav}</nav><section class="kpis" aria-label="Headline prices">${kpis}</section><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div></header><main id="content"><section class="price-board" aria-label="Price board" data-board-src="${escapeHtml(src)}"><div class="board-card"><div class="range-pills" role="group" aria-label="Timeframe">${rangePills}</div><label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off"><div class="board-filters" role="group" aria-label="Price filters"><button type="button" class="board-pill" data-filter="all" aria-pressed="true">All</button><button type="button" class="board-pill" data-filter="cheaper" aria-pressed="false">Cheaper ↓</button><button type="button" class="board-pill" data-filter="pricier" aria-pressed="false">Pricier ↑</button><button type="button" class="board-pill" data-filter="housing" aria-pressed="false">Housing</button><button type="button" class="board-pill" data-filter="ai" aria-pressed="false">AI</button></div>${listHead}<div class="tickers">${rows.map((row) => tickerRow(row, cpi, openId === row.id)).join("")}</div></div></section></main>`;
+  const filters = [
+    ["all", "All"],
+    ["wallet", "Wallet"],
+    ["housing", "Housing"],
+    ["ai", "AI"],
+  ] as const;
+  const filterPills = filters.map(([id, label], index) => {
+    const on = index === 0;
+    return `<button type="button" class="board-pill" data-filter="${id}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(label)}</button>`;
+  }).join("");
+  const filterOptions = filters.map(([id, label], index) => `<option value="${id}"${index === 0 ? " selected" : ""}>${escapeHtml(label)}</option>`).join("");
+  const controls = `<div class="board-controls"><div class="range-pills" role="group" aria-label="Timeframe">${rangePills}</div><div class="board-filter-wrap"><label class="sr-only" for="board-filter">Price category</label><select id="board-filter" class="board-filter-select">${filterOptions}</select></div><div class="board-filters" role="group" aria-label="Price category">${filterPills}</div><div class="board-sort"><label class="sr-only" for="board-sort">Sort prices</label><select id="board-sort" class="board-sort-select">${sortOptions}</select></div></div>`;
+  const listHead = `<div class="board-list-head"><h2 class="board-heading">Price Board</h2><button type="button" class="board-range-label" aria-label="Percent change, biggest increase first. Activate for biggest drop">${escapeHtml(rangeHeader(DEFAULT_RANGE))}</button></div>`;
+  const aiSeries = byId.get(HERO_AI_ID);
+  const aiChange = aiSeries && aiSeries.status === "available" ? changeFromRange(aiSeries, undefined) : null;
+  const cheaperFloor = Math.floor(Math.abs((aiChange ?? (hero ? { percent: hero.llmPercent } : { percent: 99 })).percent) + 1e-9);
+  const headline = `<h1 class="board-headline">AI got ${cheaperFloor}% cheaper. Your bills didn't.</h1>`;
+  const cpiLine = cpiChange
+    ? `Official CPI is up +${formatMagnitude(cpiChange.percent)}.`
+    : "Official CPI is the comparison line on every chart.";
+  const subhead = `<p class="board-subhead">Verified U.S. public data since Jan 2020. ${escapeHtml(cpiLine)} Every chart lists its source, units, and date.</p>`;
+  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><div class="board-brand-copy"><p class="wordmark">${word}</p><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div><div class="board-brand-meta"><p class="board-updated">Updated ${escapeHtml(formatShortDate(updated))}</p>${themeToggle()}</div></div><nav class="section-nav" aria-label="Sections">${nav}</nav>${headline}${subhead}${twoEconomies({ aiSeries, aiChange, mortgage, beef, hero, cpiChange })}</div></header><main id="content"><section class="price-board" aria-label="Price board" data-board-src="${escapeHtml(src)}"><div class="board-card">${controls}<label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off">${listHead}<div class="tickers">${rows.map((row) => tickerRow(row, cpi, false)).join("")}</div></div></section></main>`;
 }
 
 export interface BoardPoint {
@@ -304,16 +316,54 @@ export function renderSources(byId: Map<string, Series>): string {
   return `<article class="method-page"><h1>Sources</h1><p class="lede">Every number is copied from a public source. A month with no source value is left blank.</p>${blocks}<p><a href="/methodology/">How we measure</a></p></article>`;
 }
 
-function kpiCard(name: string, percent: number, fromLabel: string): string {
-  const cheaper = percent < 0;
-  const arrow = cheaper ? "↓" : "↑";
-  const sign = cheaper ? "−" : "+";
-  return `<article class="kpi ${cheaper ? "cheaper" : "pricier"}"><p class="kpi-name">${escapeHtml(name)}</p><p class="kpi-change"><span aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(percent)}</p><p class="kpi-hint">${escapeHtml(fromLabel)}</p></article>`;
+function twoEconomies(input: {
+  aiSeries: Series | undefined;
+  aiChange: SinceBase | null;
+  mortgage: BoardRow | undefined;
+  beef: BoardRow | undefined;
+  hero: ReturnType<typeof heroComparison>;
+  cpiChange: SinceBase | null;
+}): string {
+  const left = economyAi(input.aiSeries, input.aiChange, input.hero);
+  const right = economyWallet(input.mortgage, input.beef, input.cpiChange);
+  if (!left && !right) return "";
+  return `<section class="economies" aria-label="Two economies">${left}${right}</section>`;
+}
+
+function economyAi(aiSeries: Series | undefined, aiChange: SinceBase | null, hero: ReturnType<typeof heroComparison>): string {
+  if (!aiSeries || !aiChange) return "";
+  const spark = miniSparkline(aiSeries, aiChange.startDate, { width: 88, height: 26, color: SPARK_CHEAPER });
+  const units = `${formatHeroPrice(aiChange.start)} → ${formatHeroPrice(aiChange.end)} / 1M tok`;
+  const more = hero
+    ? `<p class="economy-more"><span aria-hidden="true">▼</span> −${formatMagnitude(hero.llmPercent)} AI tokens: ${formatHeroPrice(hero.llmStart)} → ${formatHeroPrice(hero.llmEnd)} / 1M tok</p>`
+    : "";
+  return `<article class="economy cheaper"><p class="economy-kicker"><span aria-hidden="true">▼</span> What AI touches</p><p class="economy-stat"><span aria-hidden="true">▼</span> −${formatMagnitude(aiChange.percent)}</p><p class="economy-name">AI intelligence</p><div class="economy-spark">${spark}</div><p class="economy-units">${escapeHtml(units)}</p>${more}</article>`;
+}
+
+function economyWallet(mortgage: BoardRow | undefined, beef: BoardRow | undefined, cpiChange: SinceBase | null): string {
+  if (!mortgage) return "";
+  const spark = miniSparkline(mortgage.series, mortgage.change.startDate, { width: 88, height: 26, color: SPARK_PRICIER });
+  const units = `${formatHeroPrice(mortgage.change.start)} → ${formatHeroPrice(mortgage.change.end)} / mo`;
+  const beefBit = beef ? `${formatSignedPercent(beef.change.percent)} Ground beef ${beef.headlinePrice}` : "";
+  const cpiBit = cpiChange ? `Official CPI +${formatMagnitude(cpiChange.percent)}` : "";
+  const more = beefBit || cpiBit
+    ? `<p class="economy-more"><span aria-hidden="true">▲</span> ${escapeHtml([beefBit, cpiBit].filter(Boolean).join(" · "))}</p>`
+    : "";
+  return `<article class="economy pricier"><p class="economy-kicker"><span aria-hidden="true">▲</span> What hits your wallet</p><p class="economy-stat"><span aria-hidden="true">▲</span> +${formatMagnitude(mortgage.change.percent)}</p><p class="economy-name">Mortgage payment</p><div class="economy-spark">${spark}</div><p class="economy-units">${escapeHtml(units)}</p>${more}</article>`;
+}
+
+function formatHeroPrice(value: number): string {
+  if (Math.abs(value) >= 100) return formatBoardMoney(value);
+  const rounded = Math.round(value * 1_000_000) / 1_000_000;
+  const trimmed = rounded.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+  const fraction = trimmed.split(".")[1] ?? "";
+  if (fraction.length === 0) return `$${trimmed}`;
+  return `$${rounded.toFixed(Math.max(2, fraction.length))}`;
 }
 
 function tickerRow(row: BoardRow, cpi: Series | undefined, open: boolean): string {
   const tone = row.cheaper ? "cheaper" : "pricier";
-  const arrow = row.cheaper ? "↓" : "↑";
+  const arrow = row.cheaper ? "▼" : "▲";
   const sign = row.cheaper ? "−" : "+";
   const word = row.cheaper ? "cheaper" : "pricier";
   const sparkColor = row.cheaper ? SPARK_CHEAPER : SPARK_PRICIER;
@@ -331,14 +381,14 @@ function tickerRow(row: BoardRow, cpi: Series | undefined, open: boolean): strin
 }
 
 function drawerBody(row: BoardRow, cpi: Series | undefined): string {
-  const arrow = row.cheaper ? "↓" : "↑";
+  const arrow = row.cheaper ? "▼" : "▲";
   const sign = row.cheaper ? "−" : "+";
   const priceBit = row.headlinePrice ? `${row.headlinePrice}, ` : "";
-  const headline = `${row.name} — ${priceBit}${arrow} ${sign}${formatMagnitude(row.change.percent)}`;
+  const headline = `${row.name}: ${priceBit}${arrow} ${sign}${formatMagnitude(row.change.percent)}`;
   const aligned = cpi && cpi.status === "available" ? alignedItemCpi(row.series, cpi, row.from) : null;
   const cpiPercent = aligned?.cpiPercent ?? null;
   const cpiBit = cpiPercent !== null
-    ? `compared with ${cpiPercent < 0 ? "↓ −" : "↑ +"}${formatMagnitude(cpiPercent)} for official CPI.`
+    ? `compared with ${cpiPercent < 0 ? "▼ −" : "▲ +"}${formatMagnitude(cpiPercent)} for official CPI.`
     : "compared with official CPI.";
   const startPhrase = startCopy(row);
   const direction = row.cheaper ? "Down" : "Up";
@@ -371,7 +421,7 @@ function boardFigure(row: BoardRow, cpi: Series, size: 360 | 720, events: readon
 function readoutLine(row: BoardRow, cpiPercent: number | null): string {
   const when = shortMonthYear(row.change.endDate);
   const price = row.headlinePrice || "price index";
-  const arrow = row.cheaper ? "↓" : "↑";
+  const arrow = row.cheaper ? "▼" : "▲";
   const change = `${arrow} ${formatSignedPercent(row.change.percent)} since ${shortMonthYear(row.change.startDate)}`;
   const cpi = cpiPercent !== null && Number.isFinite(cpiPercent) ? `CPI ${formatSignedPercent(cpiPercent)}` : "CPI";
   return `${escapeHtml(when)} · ${escapeHtml(price)} · ${escapeHtml(change)} · <span class="board-readout-cpi">${escapeHtml(cpi)}</span>`;

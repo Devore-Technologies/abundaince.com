@@ -49,7 +49,7 @@ function svgEventLabels(svg: string): PlacedEvent[] {
 }
 
 function cpiFromDrawer(rowHtml: string): { subtitle: string; readout: string } {
-  const subtitle = rowHtml.match(/compared with [↑↓] ([+\−]\d+\.\d%) for official CPI/)?.[1] ?? "";
+  const subtitle = rowHtml.match(/compared with [↑↓▲▼] ([+\−]\d+\.\d%) for official CPI/)?.[1] ?? "";
   const readout = rowHtml.match(/board-readout-cpi">CPI ([+\−]\d+\.\d%)/)?.[1] ?? "";
   return { subtitle, readout };
 }
@@ -138,9 +138,10 @@ describe("subtitle CPI matches default readout CPI", () => {
 
 describe("expanded chart CSS and script guards", () => {
   it("pins board theme tokens, clips the crosshair, and uses :focus-visible instead of :focus rings", () => {
-    assert.match(stylesheet, /body\.board \{[\s\S]*--chart-surface:\s*#faf8f3/);
-    assert.match(stylesheet, /body\.board \{[\s\S]*--ink:\s*#1c2824/);
-    assert.match(stylesheet, /body\.board \{[\s\S]*--muted:\s*#3e4c47/);
+    assert.match(stylesheet, /:root \{[\s\S]*--chart-surface:\s*#FFFFFF/);
+    assert.match(stylesheet, /:root \{[\s\S]*--ink:\s*#141413/);
+    assert.match(stylesheet, /:root \{[\s\S]*--muted:\s*#57534E/);
+    assert.match(stylesheet, /html\[data-theme="dark"\] \{[\s\S]*--chart-surface:\s*#1C1B19/);
     assert.match(stylesheet, /\.board-chart-card \.chart-sizes \{[\s\S]*overflow:\s*hidden/);
     assert.match(stylesheet, /body\.board \.ticker-drawer figure\.chart \{[\s\S]*overflow:\s*hidden/);
     assert.match(stylesheet, /body\.board \.board-legend[\s\S]*color:\s*var\(--ink\)/);

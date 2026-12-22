@@ -3,19 +3,22 @@
   if (!board) return;
   const search = board.querySelector("#board-search");
   const filterPills = [...board.querySelectorAll(".board-pill")];
+  const filterSelect = board.querySelector("#board-filter");
   const rangePills = [...board.querySelectorAll(".range-pill")];
   const rows = [...board.querySelectorAll(".ticker")];
   const tickers = board.querySelector(".tickers");
   const rangeLabel = board.querySelector(".board-range-label");
   const sortSelect = board.querySelector("#board-sort");
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const FONT = "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif";
+  const FONT = "ui-sans-serif, system-ui, \"Segoe UI\", sans-serif";
   const INK = "var(--ink)";
   const MUTED = "var(--muted)";
   const GRID = "var(--grid)";
   const CPI = "var(--cpi-line)";
-  const UP = "#c2410c";
-  const DOWN = "#0f766e";
+  const UP = "var(--scarcity)";
+  const DOWN = "var(--abundance)";
+  const UP_SOFT = "var(--scarcity-soft)";
+  const DOWN_SOFT = "var(--abundance-soft)";
   const EVENT = "var(--muted)";
   const ZERO = "var(--muted)";
   const EVENT_TOP = 44;
@@ -457,7 +460,7 @@
     const zeroY = yOf(0);
     const slot = plotWidth / bars.length;
     const barWidth = Math.min(36, Math.max(10, slot * 0.55));
-    const defs = `<defs><pattern id="${hatchId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f0fdfa"/><line x1="0" y1="0" x2="0" y2="6" stroke="${DOWN}" stroke-width="2"/></pattern><pattern id="${partialId}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#e2e8f0"/><line x1="0" y1="0" x2="6" y2="6" stroke="#64748b" stroke-width="1.25"/></pattern></defs>`;
+    const defs = `<defs><pattern id="${hatchId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="${DOWN_SOFT}"/><line x1="0" y1="0" x2="0" y2="6" stroke="${DOWN}" stroke-width="2"/></pattern><pattern id="${partialId}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="var(--grid)"/><line x1="0" y1="0" x2="6" y2="6" stroke="${MUTED}" stroke-width="1.25"/></pattern></defs>`;
     const grid = niceTicks(yMin, yMax).map((tick) => {
       const y = yOf(tick);
       const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
@@ -471,7 +474,7 @@
       const rectY = up ? y : zeroY;
       const rectH = Math.max(1.5, Math.abs(y - zeroY));
       const fill = bar.partial ? `url(#${partialId})` : up ? UP : `url(#${hatchId})`;
-      const stroke = bar.partial ? "#64748b" : up ? UP : DOWN;
+      const stroke = bar.partial ? MUTED : up ? UP : DOWN;
       const dash = bar.partial ? ` stroke-dasharray="3 2"` : "";
       const label = `${up ? "+" : "−"}${Math.abs(bar.percent).toFixed(1)}%`;
       const labelY = up ? y - 6 : y + 14;
@@ -502,7 +505,7 @@
     }
     const when = shortWhen(point.date);
     const price = priceText(point.raw, row);
-    const arrow = point.value < 0 ? "↓" : "↑";
+    const arrow = point.value < 0 ? "▼" : "▲";
     const change = `${arrow} ${signed(point.value)} since ${shortWhen(startDate)}`;
     const cpi = cpiPercent === null || cpiPercent === undefined || !Number.isFinite(cpiPercent)
       ? "CPI no published value"
@@ -532,7 +535,7 @@
     else node.removeAttribute("data-change");
     const cheaper = percent < 0;
     const tone = cheaper ? "cheaper" : "pricier";
-    const arrow = cheaper ? "↓" : "↑";
+    const arrow = cheaper ? "▼" : "▲";
     node.setAttribute("data-tone", tone);
     if (pill) {
       pill.className = `change-pill ${tone}`;
@@ -541,9 +544,9 @@
     if (spark) spark.innerHTML = sparkline(row.points, from || itemBase.date, cheaper ? DOWN : UP);
     const cpiPercent = alignedCpiPercent(data.cpi, itemBase.date, end.date, row.points);
     const priceBit = row.index ? "price index, " : `${priceText(end.value, row)}, `;
-    if (headline) headline.textContent = `${row.name} — ${priceBit}${arrow} ${signed(percent)}`;
+    if (headline) headline.textContent = `${row.name}: ${priceBit}${arrow} ${signed(percent)}`;
     const startBit = row.index ? `since ${shortWhen(itemBase.date)}` : `from ${phrasePrice(itemBase.value, row) || money(itemBase.value)} in ${shortWhen(itemBase.date)}`;
-    const cpiBit = cpiPercent === null ? "compared with official CPI." : `compared with ${cpiPercent < 0 ? "↓" : "↑"} ${signed(cpiPercent)} for official CPI.`;
+    const cpiBit = cpiPercent === null ? "compared with official CPI." : `compared with ${cpiPercent < 0 ? "▼" : "▲"} ${signed(cpiPercent)} for official CPI.`;
     if (compare) compare.textContent = `${cheaper ? "Down" : "Up"} ${startBit}, ${cpiBit}`;
     const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date)}` : "";
     if (note) {
@@ -614,21 +617,30 @@
   }
 
   function activeFilter() {
+    if (filterSelect && filterSelect.offsetParent !== null && "value" in filterSelect) {
+      return String(filterSelect.value) || "all";
+    }
     const pressed = filterPills.find((pill) => pill.getAttribute("aria-pressed") === "true");
     return pressed ? pressed.getAttribute("data-filter") || "all" : "all";
+  }
+
+  function syncFilterUi(filter) {
+    if (filterSelect && "value" in filterSelect) filterSelect.value = filter;
+    for (const pill of filterPills) {
+      pill.setAttribute("aria-pressed", pill.getAttribute("data-filter") === filter ? "true" : "false");
+    }
   }
 
   function applyFilter() {
     const query = (search && "value" in search ? String(search.value) : "").trim().toLowerCase();
     const filter = activeFilter();
+    syncFilterUi(filter);
     for (const row of rows) {
       const name = row.getAttribute("data-name") || "";
-      const tone = row.getAttribute("data-tone") || "";
       const group = row.getAttribute("data-group") || "";
       const matchesQuery = !query || name.includes(query);
       const matchesFilter = filter === "all"
-        || (filter === "cheaper" && tone === "cheaper")
-        || (filter === "pricier" && tone === "pricier")
+        || (filter === "wallet" && group === "household")
         || (filter === "housing" && group === "housing")
         || (filter === "ai" && group === "ai");
       row.hidden = !(matchesQuery && matchesFilter);
@@ -754,7 +766,13 @@
   if (search) search.addEventListener("input", resortVisible);
   for (const pill of filterPills) {
     pill.addEventListener("click", () => {
-      for (const other of filterPills) other.setAttribute("aria-pressed", other === pill ? "true" : "false");
+      syncFilterUi(pill.getAttribute("data-filter") || "all");
+      resortVisible();
+    });
+  }
+  if (filterSelect) {
+    filterSelect.addEventListener("change", () => {
+      syncFilterUi(String(filterSelect.value) || "all");
       resortVisible();
     });
   }

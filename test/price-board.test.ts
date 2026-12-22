@@ -10,7 +10,7 @@ import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
 import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
-import { boardScript, chartScript, renderSite, stylesheet, whereAiScript } from "../src/templates/index.ts";
+import { boardScript, chartScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 import { validateSeries } from "../src/validate/index.ts";
@@ -147,18 +147,22 @@ describe("snappy price board", () => {
     assert.ok(hero && cpiChange && mortgageChange && beefChange);
 
     assert.match(html, /<body class="board">/);
-    assert.match(html, /Price Board · updated/);
+    assert.match(html, /data-theme="light"/);
+    assert.match(html, /Updated /);
+    assert.match(html, /AI got 99% cheaper\. Your bills didn't\./);
     assert.match(html, /Tracking the Cost of Goods and Services in the Age of Abundance/);
+    assert.match(html, /data-theme-set="light"/);
+    assert.match(html, /data-theme-set="dark"/);
+    assert.match(html, /src="\/theme\.js"/);
     assert.match(html, /<input id="board-search"/);
     assert.match(html, /placeholder="Search eggs, rent, insurance\.\.\."/);
     assert.match(html, />All</);
-    assert.match(html, />Cheaper ↓</);
-    assert.match(html, />Pricier ↑</);
+    assert.match(html, />Wallet</);
     assert.match(html, />Housing</);
     assert.match(html, />AI</);
     assert.match(html, />1Y</);
-    assert.match(html, />Since ChatGPT</);
-    assert.match(html, />Since 2020</);
+    assert.match(html, />ChatGPT</);
+    assert.match(html, />2020</);
     assert.match(html, />Max</);
     assert.match(html, />Total change</);
     assert.match(html, />By year</);
@@ -177,17 +181,17 @@ describe("snappy price board", () => {
     assert.match(html, /src="\/board\.js"/);
     assert.ok(html.length < 450_000, `home HTML is ${html.length} bytes`);
 
-    const kpis = html.slice(html.indexOf('class="kpis"'), html.indexOf("price-board"));
-    assert.match(kpis, /AI tokens/);
-    assert.match(kpis, /Official CPI/);
-    assert.match(kpis, /Mortgage/);
-    assert.match(kpis, new RegExp(`↓[\\s\\S]*−${formatMagnitude(hero.llmPercent).replace(".", "\\.")}`));
-    assert.match(kpis, /since Nov &#39;21/);
-    assert.match(kpis, new RegExp(`↑[\\s\\S]*\\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
-    assert.match(kpis, /since Jan &#39;20/);
-    assert.match(kpis, new RegExp(`\\+${formatMagnitude(mortgageChange.percent).replace(".", "\\.")}`));
-    assert.equal(kpis.includes("MORTGAGE30US"), false);
-    assert.equal(/\bPercent\b/.test(kpis), false);
+    const economies = html.slice(html.indexOf('class="economies"'), html.indexOf("price-board"));
+    assert.match(economies, /What AI touches/);
+    assert.match(economies, /AI intelligence/);
+    assert.match(economies, /What hits your wallet/);
+    assert.match(economies, /Mortgage payment/);
+    assert.match(economies, new RegExp(`▼[\\s\\S]*−${formatMagnitude(hero.llmPercent).replace(".", "\\.")}`));
+    assert.match(economies, new RegExp(`▲[\\s\\S]*\\+${formatMagnitude(mortgageChange.percent).replace(".", "\\.")}`));
+    assert.match(economies, new RegExp(`Official CPI \\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
+    assert.equal(economies.includes("MORTGAGE30US"), false);
+    assert.equal(/\bPercent\b/.test(economies), false);
+    assert.equal(economies.includes("\u2014"), false);
 
     const nav = html.match(/<nav class="section-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
     const labels = [...nav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((match) => [match[1], match[2]]);
@@ -215,7 +219,7 @@ describe("snappy price board", () => {
     assert.match(beefRow, new RegExp(`\\+${formatMagnitude(beefChange.percent).replace(".", "\\.")}`));
     assert.match(beefRow, /class="sparkline"/);
     assert.match(beefRow, /<path d="/);
-    assert.match(beefRow, /aria-expanded="true"/);
+    assert.match(beefRow, /aria-expanded="false"/);
     assert.match(beefRow, /<button type="button" class="ticker-toggle"/);
     assert.match(beefRow, /Official CPI/);
     assert.match(beefRow, /class="chart-legend"/);
@@ -228,7 +232,7 @@ describe("snappy price board", () => {
     assert.match(beefRow, /ChatGPT '22/);
     assert.match(beefRow, /stroke-dasharray="2 5"/);
     assert.match(beefRow, /class="board-readout"/);
-    assert.match(beefRow, /Nov 2026 · \$6\.76\/lb · ↑ \+74\.0% since Jan 2020 · <span class="board-readout-cpi">CPI \+30\.3%<\/span>/);
+    assert.match(beefRow, /Nov 2026 · \$6\.76\/lb · ▲ \+74\.0% since Jan 2020 · <span class="board-readout-cpi">CPI \+30\.3%<\/span>/);
     assert.equal(beefRow.includes('class="chart-data"'), false);
     const beefLabelX = Number(beefRow.match(/<text class="line-label" x="([\d.]+)"[^>]*>Ground beef/)?.[1]);
     const plotRight = Number(beefRow.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
@@ -238,7 +242,7 @@ describe("snappy price board", () => {
     assert.match(beefRow, /Updated /);
     assert.match(beefRow, /lapse in appropriations/);
     assert.match(beefRow, /href="\/realflation\/"/);
-    assert.match(beefRow, new RegExp(`Up from \\$3\\.89 a pound in January 2020, compared with ↑ \\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")} for official CPI`));
+    assert.match(beefRow, new RegExp(`Up from \\$3\\.89 a pound in January 2020, compared with ▲ \\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")} for official CPI`));
 
     const eggsRow = ticker(html, "eggs");
     assert.match(eggsRow, /aria-expanded="false"/);
@@ -252,12 +256,13 @@ describe("snappy price board", () => {
     assert.equal(tokenRow.includes("(USD per 1M tokens)"), false);
 
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
-    assert.match(css, /\.kpis \{[\s\S]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(css, /\.economies \{[\s\S]*grid-template-columns:\s*1fr 1fr/);
+    assert.match(css, /\.board-controls \{[\s\S]*grid-template-columns:/);
     assert.match(css, /\.board-pill \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /#c2410c/i);
-    assert.match(css, /#0f766e/i);
-    assert.match(css, /#fff7ed/i);
-    assert.match(css, /#f0fdfa/i);
+    assert.match(css, /#0369a1/i);
+    assert.match(css, /#faf8f4/i);
+    assert.equal(/prefers-color-scheme:\s*dark/.test(css), false);
     assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
     assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
     assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
@@ -266,7 +271,7 @@ describe("snappy price board", () => {
     assert.match(css, /touch-action:\s*pan-y/);
     assert.match(css, /\.board-readout-cpi \{[\s\S]*white-space:\s*nowrap/);
     assert.match(css, /figure\.chart:focus-visible/);
-    assert.match(css, /--chart-surface:\s*#faf8f3/);
+    assert.match(css, /--chart-surface:\s*#FFFFFF/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
 
     const sources = pages.find((page) => page.path === "sources/index.html");
@@ -283,6 +288,8 @@ describe("snappy price board", () => {
   it("filters ticker rows from the board script as you type and press filter pills", () => {
     assert.match(boardScript, /board-search/);
     assert.match(boardScript, /data-filter/);
+    assert.match(boardScript, /board-filter/);
+    assert.match(boardScript, /wallet/);
     assert.match(boardScript, /aria-expanded/);
     assert.match(boardScript, /aria-pressed/);
     assert.match(boardScript, /row\.hidden/);
@@ -343,20 +350,23 @@ describe("snappy price board", () => {
     await writeFile(file, html);
     const measured = await measureBoard(chrome, `file://${file}`, 390);
     assert.equal(measured.scrollWidth <= 390, true, `page scrollWidth ${measured.scrollWidth}`);
-    assert.equal(measured.kpis.length, 3);
+    assert.equal(measured.kpis.length, 2);
     for (const card of measured.kpis) {
       assert.ok(card.left >= 0, `${card.name} left ${card.left}`);
       assert.ok(card.right <= 390, `${card.name} clipped at ${card.right}`);
-      assert.ok(card.hintRight <= card.cardRight + 0.5, `${card.name} hint clips at ${card.hintRight} > ${card.cardRight}`);
-      assert.ok(card.hintBottom <= card.cardBottom + 0.5, `${card.name} hint clipped vertically ${card.hintBottom} > ${card.cardBottom}`);
-      assert.match(card.hint, /since (Nov '21|Jan '20)/);
-      assert.equal(card.hint.includes("/"), false, `${card.name} hint ${card.hint}`);
+      assert.ok(card.hintRight <= card.cardRight + 0.5, `${card.name} units clip at ${card.hintRight} > ${card.cardRight}`);
+      assert.ok(card.hintBottom <= card.cardBottom + 1, `${card.name} units clipped vertically ${card.hintBottom} > ${card.cardBottom}`);
+      assert.match(card.hint, /\/ (1M tok|mo)/);
       assert.ok(card.overflow === "none" || card.overflow === "visible", `${card.name} overflow ${card.overflow}`);
     }
-    assert.ok(measured.pills.length >= 5);
-    for (const pill of measured.pills) {
-      assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
-      assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
+    if (measured.pills.length > 0) {
+      for (const pill of measured.pills) {
+        assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
+        assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
+      }
+    } else {
+      assert.ok(measured.filterHeight >= 44, `filter height ${measured.filterHeight}`);
+      assert.ok(measured.filterRight <= 390, `filter right ${measured.filterRight}`);
     }
     assert.ok(measured.sortHeight >= 44, `sort height ${measured.sortHeight}`);
     assert.ok(measured.sortRight <= 390, `sort right ${measured.sortRight}`);
@@ -369,10 +379,15 @@ describe("snappy price board", () => {
       assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
       assert.ok(Math.abs(pill.top - rangeTop) < 2, `${pill.text} wrapped to ${pill.top}`);
     }
-    assert.equal(measured.beefOpen, true);
+    assert.equal(measured.beefOpen, false);
     assert.match(measured.beefHeadline, /Ground beef/);
     assert.equal(measured.searchHidesBeef, true);
     assert.equal(measured.cheaperHidesBeef, true);
+    assert.equal(measured.scrollWidth, 390, `fold scrollWidth ${measured.scrollWidth}`);
+    assert.ok(measured.rowsAboveFold >= 4, `only ${measured.rowsAboveFold} ticker rows above 844px`);
+    assert.ok(measured.headlineBottom > 0 && measured.headlineBottom < 844, `headline ${measured.headlineBottom}`);
+    assert.ok(measured.heroBottom > 0 && measured.heroBottom < 844, `hero ${measured.heroBottom}`);
+    assert.ok(measured.controlsBottom > 0 && measured.controlsBottom < 844, `controls ${measured.controlsBottom}`);
     for (const width of [768, 1440]) {
       const wide = await measureBoard(chrome, `file://${file}`, width);
       assert.equal(wide.scrollWidth <= width, true, `${width}px scrollWidth ${wide.scrollWidth}`);
@@ -580,6 +595,11 @@ async function measureInteractive(
       response.end(whereAiScript);
       return;
     }
+    if (url.pathname === "/theme.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(themeScript);
+      return;
+    }
     if (url.pathname === files.jsonPath) {
       response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
       response.end(files.json);
@@ -778,6 +798,11 @@ async function measureSort(
     if (url.pathname === "/where-ai.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(whereAiScript);
+      return;
+    }
+    if (url.pathname === "/theme.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(themeScript);
       return;
     }
     if (url.pathname === files.jsonPath) {
@@ -1044,6 +1069,11 @@ async function measureHomeChart(
       response.end(whereAiScript);
       return;
     }
+    if (url.pathname === "/theme.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(themeScript);
+      return;
+    }
     if (url.pathname === files.jsonPath) {
       response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
       response.end(files.json);
@@ -1191,8 +1221,8 @@ async function measureHomeChart(
     });
     if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
     const light = result.result.value;
-    await cdp.send("Emulation.setEmulatedMedia", {
-      features: [{ name: "prefers-color-scheme", value: "dark" }],
+    await cdp.send("Runtime.evaluate", {
+      expression: `document.documentElement.setAttribute("data-theme", "dark");`,
     });
     await wait(200);
     const darkResult = await cdp.send("Runtime.evaluate", {
@@ -1247,14 +1277,21 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
   rangePills: { text: string; height: number; right: number; top: number }[];
   sortHeight: number;
   sortRight: number;
+  filterHeight: number;
+  filterRight: number;
   rangeLabelHeight: number;
   rangeLabelRight: number;
   beefOpen: boolean;
   beefHeadline: string;
   searchHidesBeef: boolean;
   cheaperHidesBeef: boolean;
+  rowsAboveFold: number;
+  headlineBottom: number;
+  heroBottom: number;
+  controlsBottom: number;
 }> {
   const port = await freePort();
+  const height = width <= 390 ? 844 : 900;
   const userData = await mkdtemp(path.join(tmpdir(), "chrome-board-"));
   const chrome = spawn(chromePath, [
     "--headless=new",
@@ -1266,7 +1303,7 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
     `--remote-debugging-address=127.0.0.1`,
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${userData}`,
-    `--window-size=${width},900`,
+    `--window-size=${width},${height}`,
     "about:blank",
   ], { stdio: ["ignore", "pipe", "pipe"] });
   let stdout = "";
@@ -1288,7 +1325,7 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
     await cdp.send("Runtime.enable");
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width,
-      height: 900,
+      height,
       deviceScaleFactor: 1,
       mobile: true,
     });
@@ -1296,12 +1333,12 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
     await wait(600);
     const result = await cdp.send("Runtime.evaluate", {
       expression: `(() => {
-        const kpis = [...document.querySelectorAll(".kpi")].map((card) => {
+        const kpis = [...document.querySelectorAll(".economy")].map((card) => {
           const b = card.getBoundingClientRect();
-          const hint = card.querySelector(".kpi-hint");
+          const hint = card.querySelector(".economy-units");
           const hb = hint?.getBoundingClientRect();
           return {
-            name: card.querySelector(".kpi-name")?.textContent.trim() || "",
+            name: card.querySelector(".economy-name")?.textContent.trim() || "",
             left: b.left,
             right: b.right,
             overflow: getComputedStyle(card).overflow,
@@ -1312,7 +1349,7 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
             cardBottom: b.bottom,
           };
         });
-        const pills = [...document.querySelectorAll(".board-pill")].map((pill) => {
+        const pills = [...document.querySelectorAll(".board-pill")].filter((pill) => pill.offsetParent !== null).map((pill) => {
           const b = pill.getBoundingClientRect();
           return { text: pill.textContent.trim(), height: b.height, right: b.right };
         });
@@ -1323,8 +1360,9 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
         const beef = document.querySelector('[data-id="beef"]');
         const beefButton = beef?.querySelector(".ticker-toggle");
         const search = document.querySelector("#board-search");
-        const cheaper = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "cheaper");
-        const all = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "all");
+        const filter = document.querySelector("#board-filter");
+        const aiPill = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "ai");
+        const allPill = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "all");
         if (search) {
           search.value = "eggs";
           search.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1334,10 +1372,21 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
           search.value = "";
           search.dispatchEvent(new Event("input", { bubbles: true }));
         }
-        cheaper?.click();
+        if (filter && filter.offsetParent !== null) {
+          filter.value = "ai";
+          filter.dispatchEvent(new Event("change", { bubbles: true }));
+        } else {
+          aiPill?.click();
+        }
         const hiddenAfterCheaper = beef?.hidden === true;
-        all?.click();
+        if (filter && filter.offsetParent !== null) {
+          filter.value = "all";
+          filter.dispatchEvent(new Event("change", { bubbles: true }));
+        } else {
+          allPill?.click();
+        }
         const sortBox = document.querySelector("#board-sort")?.getBoundingClientRect();
+        const filterBox = document.querySelector("#board-filter")?.getBoundingClientRect();
         const rangeBox = document.querySelector(".board-range-label")?.getBoundingClientRect();
         return {
           scrollWidth: document.documentElement.scrollWidth,
@@ -1346,8 +1395,17 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
           rangePills,
           sortHeight: sortBox?.height ?? 0,
           sortRight: sortBox?.right ?? 0,
+          filterHeight: filterBox?.height ?? 0,
+          filterRight: filterBox?.right ?? 0,
           rangeLabelHeight: rangeBox?.height ?? 0,
           rangeLabelRight: rangeBox?.right ?? 0,
+          rowsAboveFold: [...document.querySelectorAll(".ticker")].filter((row) => {
+            const box = row.getBoundingClientRect();
+            return box.top >= 0 && box.bottom <= 844 && box.height > 0;
+          }).length,
+          headlineBottom: document.querySelector(".board-headline")?.getBoundingClientRect().bottom ?? 0,
+          heroBottom: document.querySelector(".economies")?.getBoundingClientRect().bottom ?? 0,
+          controlsBottom: document.querySelector(".board-controls")?.getBoundingClientRect().bottom ?? 0,
           beefOpen: beefButton?.getAttribute("aria-expanded") === "true",
           beefHeadline: beef?.querySelector(".drawer-headline")?.textContent.trim() || "",
           searchHidesBeef: hiddenAfterSearch,
