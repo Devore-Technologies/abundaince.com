@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
+import { monthIndex } from "../src/schema/index.ts";
 import {
   alignedItemCpi,
+  annualizedPercent,
+  CAGR_MIN_YEARS,
   changeFromRange,
   compareBoardSort,
   cpiChangeAt,
   dataStartsNote,
   eventsForBoard,
   eventsInWindow,
+  fedTargetPace,
+  formatAnnualRate,
+  isRateSeries,
   kpiSinceLabel,
   maxStartCaption,
   parseRange,
@@ -18,6 +24,7 @@ import {
   rangeFromDate,
   rangeHeader,
   sortBoardItems,
+  spanYears,
   yearOverYearBars,
 } from "../src/templates/board-range.ts";
 import { availableSeries } from "./support.ts";
@@ -192,6 +199,61 @@ describe("board range helpers", () => {
     assert.equal(svg.includes("Tariffs"), false);
     assert.match(svg, /class="event-mark"/);
     assert.match(svg, /<path d="M/);
+  });
+});
+
+describe("board annualized percent", () => {
+  it("compounds from the first and last published points and prints +/−%/yr", () => {
+    assert.equal(CAGR_MIN_YEARS, 0.75);
+    assert.equal(spanYears("2020-01-01", "2022-01-01"), 2);
+    const up = annualizedPercent(100, 121, "2020-01-01", "2022-01-01");
+    assert.ok(up !== null);
+    assert.ok(Math.abs((up ?? 0) - 10) < 1e-10);
+    assert.equal(formatAnnualRate(up), "+10.0%/yr");
+    const down = annualizedPercent(100, 81, "2020-01-01", "2022-01-01");
+    assert.ok(down !== null);
+    assert.ok(Math.abs((down ?? 0) - -10) < 1e-10);
+    assert.equal(formatAnnualRate(down), "−10.0%/yr");
+    assert.equal(fedTargetPace(3.9), "+3.9%/yr · Fed target 2%");
+  });
+
+  it("annualizes 1Y, 2020, and Max windows from exact month spans", () => {
+    const y1 = annualizedPercent(100, 103, "2025-11-01", "2026-11-01");
+    assert.equal(spanYears("2025-11-01", "2026-11-01"), 1);
+    assert.ok(y1 !== null);
+    assert.ok(Math.abs((y1 ?? 0) - 3) < 1e-12);
+    assert.equal(formatAnnualRate(y1), "+3.0%/yr");
+
+    const start2020 = "2020-01-01";
+    const end2020 = "2026-11-01";
+    const years2020 = (monthIndex(end2020) - monthIndex(start2020)) / 12;
+    const since2020 = annualizedPercent(100, 130.3, start2020, end2020);
+    assert.ok(years2020 > 6);
+    assert.ok(since2020 !== null);
+    assert.ok(Math.abs((since2020 ?? 0) - ((1.303 ** (1 / years2020) - 1) * 100)) < 1e-12);
+
+    const startMax = "1963-01-01";
+    const endMax = "2026-10-01";
+    const yearsMax = (monthIndex(endMax) - monthIndex(startMax)) / 12;
+    const max = annualizedPercent(30.4, 337.5, startMax, endMax);
+    assert.ok(yearsMax > 60);
+    assert.ok(max !== null);
+    assert.ok(Math.abs((max ?? 0) - ((337.5 / 30.4) ** (1 / yearsMax) - 1) * 100) < 1e-12);
+  });
+
+  it("refuses short spans, non-positive values, and rate series", () => {
+    assert.equal(annualizedPercent(100, 110, "2026-05-01", "2026-11-01"), null);
+    assert.equal(spanYears("2026-05-01", "2026-11-01"), 0.5);
+    const nineMonths = annualizedPercent(100, 110, "2026-02-01", "2026-11-01");
+    assert.equal(spanYears("2026-02-01", "2026-11-01"), 0.75);
+    assert.ok(nineMonths !== null);
+    assert.equal(annualizedPercent(0, 110, "2020-01-01", "2022-01-01"), null);
+    assert.equal(annualizedPercent(-10, 110, "2020-01-01", "2022-01-01"), null);
+    assert.equal(annualizedPercent(100, 0, "2020-01-01", "2022-01-01"), null);
+    assert.equal(formatAnnualRate(null), "n/a");
+    assert.equal(isRateSeries({ units: "Percent", title: "30-year fixed mortgage rate" }), true);
+    assert.equal(isRateSeries({ units: "U.S. dollars per month", title: "Mortgage payment" }), false);
+    assert.equal(isRateSeries({ units: "Index 1982-84=100", title: "Official CPI" }), false);
   });
 });
 

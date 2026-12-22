@@ -2,7 +2,7 @@
 
 import { firstPublished, publishedBase } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
-import { addMonths } from "../schema/index.ts";
+import { addMonths, monthIndex } from "../schema/index.ts";
 import { formatMagnitude, percentChange, type SinceBase } from "./stats.ts";
 
 export const BOARD_RANGES = ["1y", "chatgpt", "2020", "max"] as const;
@@ -17,6 +17,9 @@ export const SINCE_2020 = "2020-01-01";
 export const DEFAULT_RANGE: BoardRangeId = "2020";
 export const DEFAULT_VIEW: BoardViewId = "total";
 export const DEFAULT_SORT: BoardSortId = "increase";
+/** Skip annualizing a span shorter than about 9 months. */
+export const CAGR_MIN_YEARS = 0.75;
+export const FED_TARGET_PACE = "Fed target 2%";
 
 export interface BoardSortable {
   name: string;
@@ -184,6 +187,36 @@ function lastInYear(published: readonly { date: string; value: number }[], year:
 export function formatSignedPercent(value: number): string {
   const sign = value < 0 ? "−" : "+";
   return `${sign}${formatMagnitude(value)}`;
+}
+
+/** Exact elapsed years between two ISO dates, using published month indexes. */
+export function spanYears(startDate: string, endDate: string): number {
+  return (monthIndex(endDate) - monthIndex(startDate)) / 12;
+}
+
+/** A percent change applies to a price or an index, never to a rate. */
+export function isRateSeries(series: { units: string; title?: string }): boolean {
+  return /^percent$/i.test(series.units.trim()) || /\brate\b/i.test(series.title ?? "");
+}
+
+/**
+ * Compound annual growth rate from two published points.
+ * Returns null when values are not positive or the span is shorter than ~9 months.
+ */
+export function annualizedPercent(start: number, end: number, startDate: string, endDate: string): number | null {
+  if (!(start > 0) || !(end > 0)) return null;
+  const years = spanYears(startDate, endDate);
+  if (!(years >= CAGR_MIN_YEARS)) return null;
+  return ((end / start) ** (1 / years) - 1) * 100;
+}
+
+export function formatAnnualRate(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "n/a";
+  return `${formatSignedPercent(value)}/yr`;
+}
+
+export function fedTargetPace(annual: number | null | undefined): string {
+  return `${formatAnnualRate(annual)} · ${FED_TARGET_PACE}`;
 }
 
 export function eventsInWindow(

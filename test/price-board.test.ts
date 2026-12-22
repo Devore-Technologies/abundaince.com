@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
-import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
+import { annualizedPercent, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate } from "../src/templates/board-range.ts";
 import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
@@ -111,6 +111,8 @@ describe("mini sparkline", () => {
     assert.ok(mildSpan >= 28, `mild span ${mildSpan}`);
     const steepPath = [...steepSvg.matchAll(/<path d="([^"]*)"/g)].map((match) => match[1]).join(" ");
     assert.equal(/[CSTQ]/.test(steepPath), false);
+    const dashed = miniSparkline(steep, "2020-01-01", { width: 100, height: 36, color: "var(--cpi-line)", dash: "6 4" });
+    assert.match(dashed, /stroke-dasharray="6 4"/);
   });
 
   it("breaks the line across a missing month instead of filling it in", () => {
@@ -225,7 +227,10 @@ describe("snappy price board", () => {
     assert.match(beefRow, /Ground beef/);
     assert.match(beefRow, /\$6\.76\/lb/);
     assert.match(beefRow, /class="change-pill pricier"/);
-    assert.match(beefRow, /pts vs CPI/);
+    const beefAnnual = annualizedPercent(beefChange.start, beefChange.end, beefChange.startDate, beefChange.endDate);
+    assert.ok(beefRow.includes(formatAnnualRate(beefAnnual)));
+    assert.match(beefRow, /class="annual-rate"/);
+    assert.equal(beefRow.includes("pts vs CPI"), false);
     assert.match(beefRow, new RegExp(`\\+${formatMagnitude(beefChange.percent).replace(".", "\\.")}`));
     assert.match(beefRow, /class="sparkline"/);
     assert.match(beefRow, /<path d="/);
@@ -281,6 +286,21 @@ describe("snappy price board", () => {
     assert.match(groceriesRow, /BLS CPI/);
     assert.equal(groceriesRow.includes("change-pill"), false);
 
+    const benchStart = html.indexOf('class="board-bench"');
+    const tickersStart = html.indexOf('class="tickers"');
+    const firstTicker = html.indexOf('<article class="ticker');
+    assert.ok(benchStart > tickersStart && benchStart < firstTicker, `bench ${benchStart} ticker ${firstTicker}`);
+    const bench = html.slice(benchStart, html.indexOf("</article>", benchStart) + "</article>".length);
+    assert.match(bench, /Official inflation \(CPI\)/);
+    const cpiAnnual = annualizedPercent(cpiChange.start, cpiChange.end, cpiChange.startDate, cpiChange.endDate);
+    assert.ok(bench.includes(fedTargetPace(cpiAnnual)));
+    assert.match(bench, /BLS CPI-U/);
+    assert.match(bench, /stroke-dasharray="6 4"/);
+    assert.match(bench, /class="ticker-value pricier"/);
+    assert.ok(bench.includes(`+${formatMagnitude(cpiChange.percent)}`));
+    assert.equal(html.includes("pts vs CPI"), false);
+    assert.equal(tickerIds(html).includes("cpi-u-headline"), false);
+
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /\.economies \{[\s\S]*grid-template-columns:\s*1fr 1fr/);
     assert.match(css, /\.board-controls \{[\s\S]*flex-direction:\s*column/);
@@ -302,7 +322,10 @@ describe("snappy price board", () => {
     assert.match(css, /\.board-sort-select[\s\S]*min-height:\s*36px/);
     assert.match(css, /\.board-range-label \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.change-pill \{[\s\S]*border:\s*0/);
-    assert.match(css, /\.vs-cpi-track \{[\s\S]*display:\s*none/);
+    assert.match(css, /\.annual-rate[\s\S]*font-variant-numeric:\s*tabular-nums/);
+    assert.match(css, /\.board-bench \{[\s\S]*background:\s*var\(--surface-subtle\)/);
+    assert.match(css, /\.ticker-cat \+ \.annual-rate::before[\s\S]*content:\s*" · "/);
+    assert.equal(/\.vs-cpi/.test(css), false);
     assert.match(css, /\.board-caret/);
     assert.match(css, /\.board-search-toggle/);
     assert.match(css, /touch-action:\s*pan-y/);
@@ -349,6 +372,10 @@ describe("snappy price board", () => {
     assert.match(boardScript, /data-max-start/);
     assert.match(boardScript, /maxEvents/);
     assert.match(boardScript, /alignedCpiPercent/);
+    assert.match(boardScript, /annualizedPercent/);
+    assert.match(boardScript, /paintBench/);
+    assert.match(boardScript, /Fed target 2%/);
+    assert.match(boardScript, /board-bench-pace/);
     assert.match(boardScript, /data-plot-top/);
     assert.match(boardScript, /abundaince:range/);
   });
@@ -497,6 +524,10 @@ describe("snappy price board", () => {
     assert.match(measured.hydratedUrl, /[?&]range=max/);
     assert.equal(measured.missingLast, true);
     assert.equal(measured.helpsUntouched, true);
+    assert.equal(measured.benchPinned, true);
+    assert.equal(measured.benchPinnedAfterMax, true);
+    assert.match(measured.benchName, /Official inflation \(CPI\)/);
+    assert.match(measured.benchPace, /%\/yr · Fed target 2%/);
   });
 
   it("rebases badges and the chart from 1Y and ChatGPT pills, toggles yearly bars, and scrubs the readout", async (t) => {
@@ -558,6 +589,11 @@ describe("snappy price board", () => {
     assert.match(measured.scrubText, /Ground beef|\$|%/);
     assert.equal(/NaN|undefined/.test(measured.scrubText), false);
     assert.match(measured.restText, /Nov 2026|\$6\.76/);
+    assert.match(measured.annualAfter1y, /%\/yr|n\/a/);
+    assert.equal(measured.annualAfter1y.includes("pts vs CPI"), false);
+    assert.match(measured.benchAfter1y, /Official inflation \(CPI\)/);
+    assert.match(measured.benchAfter1y, /Fed target 2%/);
+    assert.match(measured.benchAfter1y, /BLS CPI-U/);
   });
 
   it("keeps expanded New-home price Max CPI percents equal, event labels apart, and the scrub line in the plot", async (t) => {
@@ -680,6 +716,8 @@ async function measureInteractive(
   yearlyReadout: string;
   scrubText: string;
   restText: string;
+  annualAfter1y: string;
+  benchAfter1y: string;
 }> {
   const httpPort = await freePort();
   const server = createServer((request, response) => {
@@ -808,6 +846,8 @@ async function measureInteractive(
         await pause(50);
         const urlAfter1y = location.href;
         const badgeAfter1y = badge();
+        const annualAfter1y = beef.querySelector(".annual-rate")?.textContent.replace(/\\s+/g, " ").trim() || "";
+        const benchAfter1y = document.querySelector(".board-bench")?.textContent.replace(/\\s+/g, " ").trim() || "";
         const chartHas2020After1y = /\\b2020\\b/.test(labels());
         const y1Boxes = xLabelBoxes();
         pill("chatgpt")?.click();
@@ -855,6 +895,8 @@ async function measureInteractive(
           yearlyReadout,
           scrubText,
           restText,
+          annualAfter1y,
+          benchAfter1y,
         };
       })()`,
       awaitPromise: true,
@@ -901,6 +943,10 @@ async function measureSort(
   hydratedUrl: string;
   missingLast: boolean;
   helpsUntouched: boolean;
+  benchPinned: boolean;
+  benchPinnedAfterMax: boolean;
+  benchName: string;
+  benchPace: string;
 }> {
   const httpPort = await freePort();
   const server = createServer((request, response) => {
@@ -1051,6 +1097,7 @@ async function measureSort(
         };
         const defaultIds = ids();
         const expectedIncrease = expected("increase");
+        const benchPinned = document.querySelector(".tickers")?.firstElementChild?.classList.contains("board-bench") === true;
         await setSort("drop");
         const dropIds = ids();
         const expectedDrop = expected("drop");
@@ -1082,6 +1129,8 @@ async function measureSort(
         const boardEl = document.querySelector(".price-board");
         const helpsEl = document.querySelector("#where-ai-helps");
         const helpsUntouched = Boolean(boardEl && helpsEl && (boardEl.compareDocumentPosition(helpsEl) & Node.DOCUMENT_POSITION_FOLLOWING));
+        const benchName = document.querySelector(".board-bench .ticker-name")?.textContent.trim() || "";
+        const benchPace = document.querySelector(".board-bench-pace")?.textContent.replace(/\\s+/g, " ").trim() || "";
         return {
           scrollWidth: document.documentElement.scrollWidth,
           errors,
@@ -1105,6 +1154,10 @@ async function measureSort(
           hydratedUrl: "",
           missingLast,
           helpsUntouched,
+          benchPinned,
+          benchPinnedAfterMax: document.querySelector(".tickers")?.firstElementChild?.classList.contains("board-bench") === true,
+          benchName,
+          benchPace,
         };
       })()`,
       awaitPromise: true,
