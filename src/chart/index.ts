@@ -262,7 +262,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     return frame.top + ((y.max - value) / (y.max - y.min)) * plotHeight;
   };
 
-  const grid = (scale === "log" ? logTicks(y.min, y.max) : niceTicks(y.min, y.max, 4))
+  const grid = (scale === "log" ? logTicks(y.min, y.max) : rangeTicks(y.min, y.max, 4))
     .map((tick) => {
       const yPosition = yOf(tick);
       const rawLabel = options.tickSuffix === "%" ? `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%` : formatTick(tick, scale);
@@ -1017,6 +1017,15 @@ function domain(values: number[], scale: "linear" | "log"): { min: number; max: 
   }
   const pad = (max - min) * 0.08;
   return { min: min - pad, max: max + pad };
+}
+
+function rangeTicks(min: number, max: number, count: number): number[] {
+  const ticks = niceTicks(min, max, count);
+  const span = max - min;
+  if (!(span > 0) || ticks.length === 0) return ticks;
+  if (ticks[0] > min + span * 0.12) ticks.unshift(min);
+  if (ticks[ticks.length - 1] < max - span * 0.12) ticks.push(max);
+  return ticks;
 }
 
 function niceTicks(min: number, max: number, count: number): number[] {

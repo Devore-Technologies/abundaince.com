@@ -4,7 +4,7 @@ Use this for abundAInce. The wordmark, palette, and voice in `docs/brand.md` sti
 
 ## Phone first
 
-Design the 360px chart and the 390px page first. A second layout at 720px appears only when the viewport is at least 800px wide, so a chart is never scaled below the size it was drawn. Body padding is 12px under 800px. Tap targets are at least 44px. The section nav scrolls sideways, with a fade at the edge, and every link can scroll fully into view.
+Design the 360px chart and the 390px page first. A second layout at 720px appears only when the viewport is at least 800px wide, so a chart is never scaled below the size it was drawn. Body padding is 12px under 800px. Tap targets are at least 44px. At 390px the section nav keeps all six links in view, wrapping to two rows of three. Wider viewports keep a single row. Do not hide overflow behind a scrollbar with no cue.
 
 ## Answer first
 
@@ -77,7 +77,8 @@ The long-run CPI line uses `--bench`: `#C8A898` on light paper and `#FFF6EE` on 
 - A percent change applies to a price or an index, never to a rate. The Fed 2% line is a reference path from the FOMC longer-run goal, compounded from the chart's base month. It is not a data series and not a forecast. On a percent chart it is `(1.02 ^ years) - 1`. On an indexed chart it is `100 * 1.02 ^ years`. On a CPI level chart it is the base month's headline CPI times `1.02 ^ years`. Its long dash is its own style. The citation names the FOMC Statement on Longer-Run Goals.
 - The long-run line is the compound annual rate from the published December 1913 CPI-U to the latest published December, rounded to 0.1 percentage point. If that rounding is 3.0, the legend says `3% a year`. Otherwise it says the rounded rate, such as `3.2% a year`. The line compounds that rounded rate from the chart's base month. On a percent chart it is `((1 + rate) ^ years) - 1`. On an indexed chart it is `100 * (1 + rate) ^ years`. On a CPI level chart it is the base month's headline CPI times `(1 + rate) ^ years`. It is a reference path computed from BLS CPI-U (`CPIAUCNS`, which mirrors `CUUR0000SA0`). Do not call it a target. Its dash-dot stroke is its own style. The citation names the two December indexes, the unrounded rate, and the BLS source. The CSV note says the same.
 - One shared note sits above a grid of small charts. Each card has a one-line source.
-- Small charts in one grid share a y scale. If one series is more than three times the next, say so, and do not clip the line.
+- Token-price small multiples in one grid share a y scale. If one series is more than three times the next, say so, and do not clip the line.
+- Home household spark cards each use their own y-axis, fitted to that card's series and any reference lines on it. Print the range on the axis. If one series is more than three times the next, say so.
 - A log axis labels its ends with the real first and last values.
 - A CSV download on each chart is built from the points already on the page.
 
