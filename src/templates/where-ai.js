@@ -1,11 +1,6 @@
 (() => {
   const root = document.querySelector(".where-ai");
   if (!root) return;
-  const AUDIO = {
-    10: { human: "$19.90", ai: "$0.05–$0.06" },
-    60: { human: "$119.40", ai: "$0.27–$0.36" },
-    600: { human: "$1,194.00", ai: "$2.70–$3.60" },
-  };
   const timers = new WeakMap();
   let pending = null;
   let raf = 0;
@@ -28,6 +23,16 @@
 
   function read(figure) {
     const node = figure && figure.querySelector(".helps-data");
+    if (!node || !node.textContent) return null;
+    try {
+      return JSON.parse(node.textContent);
+    } catch {
+      return null;
+    }
+  }
+
+  function readAudio(card) {
+    const node = card.querySelector(".helps-audio-data");
     if (!node || !node.textContent) return null;
     try {
       return JSON.parse(node.textContent);
@@ -64,9 +69,6 @@
     if (card.id === "fda-ai-devices") {
       return `${point.label} · ${point.total} authorizations · ${point.radiology} radiology`;
     }
-    if (card.id === "alphafold-biology") {
-      return `${point.when} · ${point.label}`;
-    }
     return "";
   }
 
@@ -80,7 +82,10 @@
       return;
     }
     const last = points.at(-1);
-    if (last) card.querySelector(".helps-readout").textContent = readoutFor(card, last);
+    if (last) {
+      const readout = card.querySelector(".helps-readout");
+      if (readout) readout.textContent = readoutFor(card, last);
+    }
   }
 
   function showScrub(card, point) {
@@ -88,14 +93,14 @@
     const cross = card.querySelector(".helps-crosshair");
     const figure = visibleFigure(card);
     const svg = figure && figure.querySelector("svg");
-    const plot = card.querySelector(".helps-plot");
-    if (!readout || !svg || !plot) return;
+    const clip = card.querySelector(".helps-plot-clip") || card.querySelector(".helps-plot");
+    if (!readout || !svg || !clip) return;
     readout.textContent = readoutFor(card, point);
     if (cross) {
       const rect = svg.getBoundingClientRect();
       const box = svg.viewBox.baseVal;
-      const plotRect = plot.getBoundingClientRect();
-      const px = rect.left + (point.x / box.width) * rect.width - plotRect.left;
+      const clipRect = clip.getBoundingClientRect();
+      const px = rect.left + (point.x / box.width) * rect.width - clipRect.left;
       cross.hidden = false;
       cross.style.transform = `translate3d(${px.toFixed(1)}px,0,0)`;
     }
@@ -141,12 +146,24 @@
 
   function applyScale(card, scale) {
     card.setAttribute("data-scale", scale);
-    setPressed([...card.querySelectorAll("[data-scale].helps-pill")], "data-scale", scale);
+    setPressed([...card.querySelectorAll("[data-scale].helps-seg-btn, [data-scale].helps-pill")], "data-scale", scale);
     for (const figure of card.querySelectorAll("figure.helps-chart")) {
       const isLog = figure.classList.contains("scale-log");
       figure.hidden = scale === "log" ? !isLog : isLog;
     }
     restReadout(card);
+  }
+
+  function applyMinutes(card, minutes) {
+    const audio = readAudio(card) || {};
+    const row = audio[minutes] || audio["60"];
+    if (!row) return;
+    card.setAttribute("data-minutes", minutes);
+    setPressed([...card.querySelectorAll("[data-minutes]")], "data-minutes", minutes);
+    const human = card.querySelector(".helps-human-cost");
+    const ai = card.querySelector(".helps-ai-cost");
+    if (human) human.textContent = row.human;
+    if (ai) ai.textContent = row.ai;
   }
 
   function report(button, ok) {
@@ -220,7 +237,7 @@
       share(shareBtn);
       return;
     }
-    const scaleBtn = target.closest("[data-scale].helps-pill");
+    const scaleBtn = target.closest("[data-scale].helps-seg-btn, [data-scale].helps-pill");
     if (scaleBtn) {
       const card = scaleBtn.closest(".helps-card");
       if (card) applyScale(card, scaleBtn.getAttribute("data-scale") || "linear");
@@ -242,15 +259,7 @@
     if (minBtn) {
       const card = minBtn.closest(".helps-card");
       const minutes = minBtn.getAttribute("data-minutes") || "60";
-      const row = AUDIO[minutes] || AUDIO[60];
-      if (card) {
-        card.setAttribute("data-minutes", minutes);
-        setPressed([...card.querySelectorAll("[data-minutes]")], "data-minutes", minutes);
-        const human = card.querySelector(".helps-human-cost");
-        const ai = card.querySelector(".helps-ai-cost");
-        if (human) human.textContent = row.human;
-        if (ai) ai.textContent = row.ai;
-      }
+      if (card) applyMinutes(card, minutes);
     }
   });
 

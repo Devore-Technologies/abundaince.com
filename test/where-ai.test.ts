@@ -9,10 +9,26 @@ import { describe, it } from "node:test";
 import { basketScript, boardScript, renderSite, stylesheet, whereAiScript } from "../src/templates/index.ts";
 import {
   ALPHA_POINTS,
+  ALPHA_LATEST,
+  ALPHA_YEARS,
+  END_LABEL_BOX_GAP,
+  END_LABEL_FONT,
+  END_LABEL_MIN_BASELINE,
   FDA_YEARS,
   GPT3_POINTS,
   GPT4_POINTS,
+  GPT4_LAUNCH,
+  GPT4_NOW,
+  HUMAN_PER_MIN,
+  AI_LOW_PER_MIN,
+  AI_HIGH_PER_MIN,
+  LAB_PACE,
+  PDB_2025,
+  gpt4DropPercent,
+  placeEndLabels,
   transcribeCosts,
+  transcribeDropPercent,
+  transcribeLabels,
   translateTokens,
 } from "../src/templates/where-ai.ts";
 import type { Series } from "../src/schema/index.ts";
@@ -69,6 +85,34 @@ describe("translate and transcribe math", () => {
     assert.equal(long.aiLow, 2.7);
     assert.equal(long.aiHigh, 3.6);
   });
+
+  it("prints exact transcription dollar totals for 10 min, 1 hr, and 10 hrs", () => {
+    assert.deepEqual(transcribeLabels(10), { human: "$19.90", ai: "$0.045–$0.06" });
+    assert.deepEqual(transcribeLabels(60), { human: "$119.40", ai: "$0.27–$0.36" });
+    assert.deepEqual(transcribeLabels(600), { human: "$1,194.00", ai: "$2.70–$3.60" });
+    assert.equal(transcribeDropPercent(), 99.7);
+    assert.equal(HUMAN_PER_MIN, 1.99);
+    assert.equal(AI_LOW_PER_MIN, 0.0045);
+    assert.equal(AI_HIGH_PER_MIN, 0.006);
+  });
+
+  it("rounds the verified GPT-4-level drop to 99.5% and AlphaFold years to 13,700", () => {
+    assert.equal(GPT4_LAUNCH, 37.5);
+    assert.equal(GPT4_NOW, 0.175);
+    assert.equal(gpt4DropPercent(), 99.5);
+    assert.equal(ALPHA_YEARS, 13_700);
+    assert.equal(PDB_2025, 17_556);
+    assert.equal(Math.round(ALPHA_LATEST / LAB_PACE / 100) * 100, ALPHA_YEARS);
+  });
+
+  it("staggers Epoch end-label baselines by at least a 14px box gap", () => {
+    const close = placeEndLabels(200, 201, 30, 210);
+    assert.ok(Math.abs(close.y3 - close.y4) >= END_LABEL_MIN_BASELINE);
+    assert.ok(Math.abs(close.y3 - close.y4) - END_LABEL_FONT >= END_LABEL_BOX_GAP - 0.01);
+    const apart = placeEndLabels(80, 180, 30, 210);
+    assert.equal(apart.y3, 80);
+    assert.equal(apart.y4, 180);
+  });
 });
 
 describe("verified series honesty", () => {
@@ -113,7 +157,7 @@ describe("where AI helps home section", () => {
     assert.ok(html.indexOf("</main>") > sectionAt);
 
     assert.match(html, /THE OTHER SIDE OF THE LEDGER/);
-    assert.match(html, /Where AI is making hard things 100x to 1,000x cheaper/);
+    assert.match(html, /Where AI is making hard things 100× to 1,000× cheaper/);
     assert.match(html, /Everyday bills went up\. At the same time, AI cut the cost of intelligence, transcription, medical screening, and biology research by orders of magnitude\./);
     assert.match(html, /href="#ai-compute-cost"[^>]*>AI Cost/);
     assert.match(html, /href="#fda-ai-devices"[^>]*>Medical/);
@@ -136,10 +180,10 @@ describe("where AI helps home section", () => {
 
   it("renders card 1 with a linear default, log toggle, life pills, and both series styles", async () => {
     const card = slice(await homeHtml(), "ai-compute-cost");
-    assert.match(card, /AI COMPUTE/);
-    assert.match(card, /Smart AI costs 850x less than in 2021/);
-    assert.match(card, /\$60 → \$0\.07/);
-    assert.match(card, /per 1M tokens at GPT-3 level, roughly 10 novels/);
+    assert.match(card, /EPOCH AI/);
+    assert.match(card, /Intelligence got 99\.5% cheaper/);
+    assert.match(card, /\$37\.50 → \$0\.175/);
+    assert.match(card, /GPT-3-level \$60 → \$0\.07/);
     assert.match(card, /data-scale="linear"/);
     assert.match(card, />Linear</);
     assert.match(card, />Log</);
@@ -149,8 +193,10 @@ describe("where AI helps home section", () => {
     assert.match(card, /10 novels \(~1M tokens\)/);
     assert.match(card, /\$60\.00 → \$0\.07/);
     assert.match(card, /class="x-label"[^>]*>2021</);
-    assert.match(card, />\$0\.07</);
-    assert.match(card, />\$0\.175</);
+    assert.match(card, /class="end-label gpt3-end"[^>]*>\$0\.07</);
+    assert.match(card, /class="end-label gpt4-end"[^>]*>\$0\.175</);
+    assert.match(card, /class="end-leader gpt3-leader"/);
+    assert.match(card, /class="end-leader gpt4-leader"/);
     assert.match(card, /GPT-3 level/);
     assert.match(card, /GPT-4 level/);
     assert.match(card, /stroke-dasharray="6 4"/);
@@ -164,6 +210,12 @@ describe("where AI helps home section", () => {
     assert.match(card, /https:\/\/abundaince\.com\/#ai-compute-cost/);
     assert.match(card, /class="helps-readout"/);
     assert.match(card, /touch-action: pan-y|helps-plot/);
+    assert.equal(card.includes("—"), false);
+    const linear = card.match(/class="chart helps-chart size-360 scale-linear"[\s\S]*?<\/figure>/)?.[0] ?? "";
+    const y3 = Number(linear.match(/class="end-label gpt3-end" x="[\d.]+" y="([\d.]+)"/)?.[1]);
+    const y4 = Number(linear.match(/class="end-label gpt4-end" x="[\d.]+" y="([\d.]+)"/)?.[1]);
+    assert.ok(Number.isFinite(y3) && Number.isFinite(y4));
+    assert.ok(Math.abs(y3 - y4) >= END_LABEL_MIN_BASELINE, `linear label y gap ${Math.abs(y3 - y4)}`);
     for (const date of GPT3_POINTS.map((point) => point.date)) {
       assert.match(card, new RegExp(date));
     }
@@ -175,71 +227,88 @@ describe("where AI helps home section", () => {
   it("renders card 2 with a hatched 2026 YTD bar labeled 276 (YTD)", async () => {
     const card = slice(await homeHtml(), "fda-ai-devices");
     assert.match(card, /HEALTHCARE/);
-    assert.match(card, /FDA cleared 55x more AI medical tools in 2025 than in 2015/);
+    assert.match(card, /FDA cleared 55× more AI medical tools/);
     assert.match(card, />335</);
-    assert.match(card, /authorizations in 2025 · 1,709 total on FDA list/);
+    assert.match(card, /6 in 2015 → 114 in 2020 → 335 in 2025/);
+    assert.match(card, /276 in 2026 YTD/);
+    assert.match(card, /1,709 total/);
     assert.match(card, /276 \(YTD\)/);
     assert.match(card, /class="ytd-label"[^>]*text-anchor="middle"/);
     assert.match(card, /patternTransform="rotate\(/);
+    assert.match(card, /fda-bar partial/);
     assert.match(card, /stroke-dasharray="3 2"/);
     assert.match(card, /Full year/);
     assert.match(card, /2026 YTD \(partial\)/);
     assert.match(card, /Counts are FDA authorizations \(mostly radiology: 1,295 of 1,709\)/);
     assert.match(card, /Super Intelligence-Enabled Medical Devices/);
     assert.match(card, /href="https:\/\/www\.fda\.gov\/medical-devices\/software-medical-device-samd\/artificial-intelligence-enabled-medical-devices"/);
+    assert.match(card, /FDA AI\/ML-Enabled Medical Devices/);
     assert.match(card, /Updated Dec 9, 2026/);
+    assert.match(card, /class="x-label"[^>]*>15</);
+    assert.match(card, /class="x-label"[^>]*>26</);
     assert.match(card, /class="x-label"[^>]*>2015</);
     assert.match(card, /class="x-label"[^>]*>2026</);
     assert.match(card, /https:\/\/abundaince\.com\/#fda-ai-devices/);
+    assert.equal(card.includes("—"), false);
   });
 
   it("renders card 3 with a 1-hour default and the archived price history", async () => {
     const card = slice(await homeHtml(), "ai-transcription");
     assert.match(card, /AUDIO/);
-    assert.match(card, /1 hour of human transcription pays for ~330 hours of AI/);
+    assert.match(card, /Transcription dropped 400×/);
     assert.match(card, /\$119\.40 vs \$0\.27–\$0\.36/);
     assert.match(card, /for 1 hour of audio in Dec 2026/);
+    assert.match(card, /\$1\.99\/min/);
+    assert.match(card, /\$0\.0045–\$0\.006\/min/);
     assert.match(card, />10 min</);
     assert.match(card, />1 hr</);
     assert.match(card, />10 hrs</);
     assert.match(card, /aria-pressed="true">1 hr/);
     assert.match(card, /\$119\.40/);
     assert.match(card, /\$0\.27–\$0\.36/);
-    assert.match(card, /~330x–440x cheaper/);
+    assert.match(card, /▼<\/span> −99\.7%/);
     assert.match(card, /Up from \$1\.00\/min in Jan 2020/);
-    assert.match(card, /\$1\.00 Jan 2020/);
-    assert.match(card, /\$1\.25 2021/);
-    assert.match(card, /\$1\.50 Apr 2022/);
-    assert.match(card, /\$1\.99 Sep 2024–Dec 2026/);
-    assert.match(card, /\$0\.024\/min 2019–May 2026/);
-    assert.match(card, /\$0\.006\/min batch Jun 2026/);
-    assert.match(card, /gpt-transcribe/);
-    assert.match(card, /\$0\.0045\/min/);
+    assert.match(card, /Rev human \$1\.00\/min/);
+    assert.match(card, /Rev \$1\.25\/min/);
+    assert.match(card, /Rev \$1\.50\/min/);
+    assert.match(card, /Rev \$1\.99\/min/);
+    assert.match(card, /OpenAI Whisper \$0\.006\/min/);
+    assert.match(card, /gpt-transcribe \$0\.0045\/min/);
+    assert.match(card, /AWS batch \$0\.006\/min/);
+    assert.match(card, /helps-audio-data/);
+    assert.match(card, /\$19\.90/);
+    assert.match(card, /\$0\.045/);
+    assert.match(card, /\$1,194\.00/);
+    assert.match(card, /--bar-share:0\.3015%/);
+    assert.match(card, /Drawn to scale vs \$1\.99\/min/);
     assert.match(card, /Rev, OpenAI, AWS, Deepgram/);
     assert.match(card, /checked Dec 22, 2026/);
+    assert.equal(card.includes("—"), false);
   });
 
   it("renders card 4 with the AlphaFold dip, lab-pace floor, and time-equivalence box", async () => {
     const card = slice(await homeHtml(), "alphafold-biology");
     assert.match(card, /BIOLOGY/);
-    assert.match(card, /AI mapped 241 million protein structures in 4 years/);
-    assert.match(card, /241\.1M predicted/);
-    assert.match(card, /vs ~17\.6k\/yr measured in labs/);
+    assert.match(card, /AlphaFold mapped 13,700 years of lab pace/);
+    assert.match(card, /241\.1M/);
+    assert.match(card, /17,556\/yr/);
     assert.match(card, /365,198/);
     assert.match(card, /214,687,406/);
     assert.match(card, /214,686,924/);
     assert.match(card, /241,070,489/);
-    assert.match(card, /Lab pace/);
     assert.match(card, /~13,700 years/);
     assert.match(card, /17,596/);
     assert.match(card, /264,843/);
     assert.match(card, /Predicted vs\. measured/);
     assert.match(card, /17,556 in 2025/);
+    assert.match(card, /EMBL-EBI \/ DeepMind AlphaFold DB/);
+    assert.match(card, /RCSB PDB/);
     assert.match(card, /href="https:\/\/ftp\.ebi\.ac\.uk\/pub\/databases\/alphafold\/CHANGELOG\.txt"/);
     assert.match(card, /href="https:\/\/www\.rcsb\.org\/"/);
     assert.match(card, /Checked Dec 22, 2026/);
-    assert.match(card, /class="x-label"[^>]*>2021</);
-    assert.match(card, /class="x-label"[^>]*>2025</);
+    assert.match(card, /Jul 2021/);
+    assert.match(card, /Sep 2025/);
+    assert.equal(card.includes("—"), false);
   });
 
   it("closes with a featured weather milestone and one radar card, not five empty cards", async () => {
@@ -272,11 +341,16 @@ describe("where AI helps home section", () => {
     assert.match(css, /#where-ai-helps|#where-ai|\.where-ai/);
     assert.match(css, /\.helps-pill[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.helps-share[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.helps-seg-btn[\s\S]*min-height:\s*44px/);
     assert.match(css, /touch-action:\s*pan-y/);
+    assert.match(css, /\.helps-card \{[\s\S]*box-shadow:\s*none/);
+    assert.match(css, /background:\s*var\(--scarcity\)/);
+    assert.match(css, /background:\s*var\(--abundance\)/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
     assert.match(whereAiScript, /navigator\.share/);
     assert.match(whereAiScript, /clipboard/);
     assert.match(whereAiScript, /data-scale/);
+    assert.match(whereAiScript, /helps-audio-data/);
     assert.match(whereAiScript, /Copied/);
     assert.equal(whereAiScript.includes("caused"), false);
   });
@@ -299,7 +373,8 @@ describe("where AI helps home section", () => {
       .replace('<script src="/where-ai.js" defer></script>', `<script>${whereAiScript}</script>`);
     await writeFile(file, html);
     const measured = await measureHelps(chrome, `file://${file}`, 390);
-    assert.equal(measured.scrollWidth <= 390, true, `page scrollWidth ${measured.scrollWidth}`);
+    assert.equal(measured.scrollWidth, 390, `page scrollWidth ${measured.scrollWidth}`);
+    assert.equal(measured.innerWidth, 390);
     assert.ok(measured.pills.length >= 5);
     for (const pill of measured.pills) {
       assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
@@ -307,18 +382,42 @@ describe("where AI helps home section", () => {
     }
     assert.equal(measured.sectionOverflow, false);
     assert.ok(measured.ytdLabel.includes("276"));
+    assert.equal(measured.partialHatched, true);
     assert.equal(measured.logHidden, true);
     assert.equal(measured.logVisibleAfterToggle, true);
+    assert.ok(measured.labelGap >= 14, `390px end-label gap ${measured.labelGap}`);
+    assert.equal(measured.labelsClipped, false);
+    assert.equal(measured.tenMinHuman, "$19.90");
+    assert.equal(measured.tenMinAi, "$0.045–$0.06");
+    assert.ok(measured.aiBarWidth >= 8, `390px AI bar width ${measured.aiBarWidth}`);
+    assert.ok(measured.aiBarWidth < measured.humanBarWidth * 0.05, `390px AI ${measured.aiBarWidth} vs human ${measured.humanBarWidth}`);
+    assert.equal(measured.emDashCount, 0);
+    const wide = await measureHelps(chrome, `file://${file}`, 1440);
+    assert.equal(wide.scrollWidth, 1440, `1440 scrollWidth ${wide.scrollWidth}`);
+    assert.ok(wide.labelGap >= 14, `1440px end-label gap ${wide.labelGap}`);
+    assert.equal(wide.labelsClipped, false);
+    assert.ok(wide.aiBarWidth >= 8, `1440px AI bar width ${wide.aiBarWidth}`);
+    assert.ok(wide.aiBarWidth < wide.humanBarWidth * 0.05, `1440px AI ${wide.aiBarWidth} vs human ${wide.humanBarWidth}`);
+    assert.equal(wide.emDashCount, 0);
   });
 });
 
 async function measureHelps(chromePath: string, url: string, width: number): Promise<{
   scrollWidth: number;
+  innerWidth: number;
   pills: { text: string; height: number; right: number }[];
   sectionOverflow: boolean;
   ytdLabel: string;
+  partialHatched: boolean;
   logHidden: boolean;
   logVisibleAfterToggle: boolean;
+  labelGap: number;
+  labelsClipped: boolean;
+  tenMinHuman: string;
+  tenMinAi: string;
+  humanBarWidth: number;
+  aiBarWidth: number;
+  emDashCount: number;
 }> {
   const port = await freePort();
   const userData = await mkdtemp(path.join(tmpdir(), "chrome-helps-"));
@@ -356,7 +455,7 @@ async function measureHelps(chromePath: string, url: string, width: number): Pro
       width,
       height: 900,
       deviceScaleFactor: 1,
-      mobile: true,
+      mobile: width < 800,
     });
     await cdp.send("Page.navigate", { url });
     await wait(700);
@@ -367,20 +466,48 @@ async function measureHelps(chromePath: string, url: string, width: number): Pro
           const b = pill.getBoundingClientRect();
           return { text: pill.textContent.trim(), height: b.height, right: b.right };
         });
+        const visibleChart = [...document.querySelectorAll("#ai-compute-cost figure.helps-chart")].find((figure) => figure.offsetParent !== null);
+        const gpt3 = visibleChart?.querySelector("text.gpt3-end");
+        const gpt4 = visibleChart?.querySelector("text.gpt4-end");
+        const svg = visibleChart?.querySelector("svg");
+        let labelGap = 0;
+        let labelsClipped = true;
+        if (gpt3 && gpt4 && svg) {
+          const a = gpt3.getBoundingClientRect();
+          const b = gpt4.getBoundingClientRect();
+          const box = svg.getBoundingClientRect();
+          labelGap = a.top > b.bottom ? a.top - b.bottom : b.top - a.bottom;
+          labelsClipped = a.right > box.right + 0.5 || b.right > box.right + 0.5 || a.left < box.left - 0.5 || b.left < box.left - 0.5 || a.top < box.top - 0.5 || b.top < box.top - 0.5;
+        }
         const log = document.querySelector("#ai-compute-cost .scale-log");
         const logHidden = !log || log.hidden === true || getComputedStyle(log).display === "none";
         const toggle = [...document.querySelectorAll("#ai-compute-cost [data-scale]")].find((btn) => btn.getAttribute("data-scale") === "log");
         toggle?.click();
-        const logAfter = document.querySelector("#ai-compute-cost .scale-log.size-360") || document.querySelector("#ai-compute-cost .scale-log");
+        const logAfter = [...document.querySelectorAll("#ai-compute-cost .scale-log")].find((figure) => getComputedStyle(figure).display !== "none") || document.querySelector("#ai-compute-cost .scale-log");
         const logVisibleAfterToggle = !!(logAfter && logAfter.hidden !== true && getComputedStyle(logAfter).display !== "none");
         const ytd = document.querySelector("#fda-ai-devices text.ytd-label, #fda-ai-devices .ytd-label");
+        const partial = document.querySelector("#fda-ai-devices rect.fda-bar.partial");
+        const fill = partial && (partial.getAttribute("fill") || "");
+        const dash = partial && (partial.getAttribute("stroke-dasharray") || "");
+        const ten = document.querySelector('#ai-transcription [data-minutes="10"]');
+        ten?.click();
+        const sectionText = section?.innerText || "";
         return {
           scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
           pills,
           sectionOverflow: section ? section.scrollWidth > ${width} : true,
           ytdLabel: ytd?.textContent.trim() || "",
+          partialHatched: !!(fill && fill.includes("url(") && dash),
           logHidden,
           logVisibleAfterToggle,
+          labelGap,
+          labelsClipped,
+          tenMinHuman: document.querySelector("#ai-transcription .helps-human-cost")?.textContent.trim() || "",
+          tenMinAi: document.querySelector("#ai-transcription .helps-ai-cost")?.textContent.trim() || "",
+          humanBarWidth: document.querySelector("#ai-transcription .helps-human-bar")?.getBoundingClientRect().width || 0,
+          aiBarWidth: document.querySelector("#ai-transcription .helps-ai-bar")?.getBoundingClientRect().width || 0,
+          emDashCount: (sectionText.match(/\\u2014/g) || []).length,
         };
       })()`,
       returnByValue: true,
