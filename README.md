@@ -85,6 +85,8 @@ To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the publ
 
 `npm run fetch:basket` reloads the household basket the same way. Groceries, eggs, ground beef, electricity, tenants and household insurance, and new and used vehicles come from the FRED CSV. Weekly gasoline is FRED series GASREGW, checked against the EIA weekly regular all-formulations series EMM_EPMR_PTE_NUS_DPG. Motor vehicle insurance, health insurance, day care and preschool, and college tuition are not on FRED. Those four are copied from the BLS public API, which returns ten years without a registration key. The older history is left out, not estimated.
 
+`npm run fetch:fan` reloads the Chart of the Century CPI-U series into `data/fan/chart-of-the-century.json`. It runs only when `BLS_API_KEY` is set, and it requests two 20-year windows (2000-2019 and 2020 through the current year). Without the key it prints a skip line and exits 0, so unregistered CI is unchanged. Unpublished months stay null.
+
 ## Fetch CPI
 
 ```bash
@@ -98,7 +100,7 @@ No key is required. The committed CPI files were fetched that way. Optional keys
 FRED_API_KEY=... BLS_API_KEY=... npm run fetch:cpi
 ```
 
-`FRED_API_KEY` switches the download from the public CSV to the FRED API. `BLS_API_KEY` is sent only as the BLS registration key for the cross-check. Neither value is logged.
+`FRED_API_KEY` switches the download from the public CSV to the FRED API. `BLS_API_KEY` is sent only as the BLS registration key for the cross-check, and for `npm run fetch:fan` 20-year windows. Neither value is logged.
 
 ## Local development
 

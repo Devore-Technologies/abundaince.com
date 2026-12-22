@@ -10,7 +10,7 @@ import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
 import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
-import { basketScript, boardScript, chartScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
+import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 import { validateSeries } from "../src/validate/index.ts";
@@ -639,6 +639,16 @@ async function measureInteractive(
       response.end(whereAiScript);
       return;
     }
+    if (url.pathname === "/fan-charts.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end("window.FAN_CHARTS = {};\n");
+      return;
+    }
+    if (url.pathname === "/fan.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(fanScript);
+      return;
+    }
     if (url.pathname === "/theme.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(themeScript);
@@ -848,6 +858,16 @@ async function measureSort(
     if (url.pathname === "/where-ai.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(whereAiScript);
+      return;
+    }
+    if (url.pathname === "/fan-charts.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end("window.FAN_CHARTS = {};\n");
+      return;
+    }
+    if (url.pathname === "/fan.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(fanScript);
       return;
     }
     if (url.pathname === "/theme.js") {
@@ -1122,6 +1142,16 @@ async function measureHomeChart(
     if (url.pathname === "/where-ai.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(whereAiScript);
+      return;
+    }
+    if (url.pathname === "/fan-charts.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end("window.FAN_CHARTS = {};\n");
+      return;
+    }
+    if (url.pathname === "/fan.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(fanScript);
       return;
     }
     if (url.pathname === "/theme.js") {

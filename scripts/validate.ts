@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
+import { validateFanCatalog, validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const directory = path.join(process.cwd(), "data", "series");
 const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
@@ -38,5 +38,17 @@ try {
   console.error(`frontier.json: ${error instanceof Error ? error.message : String(error)}`);
 }
 
+try {
+  const fan = JSON.parse(await readFile(path.join(process.cwd(), "data", "fan", "chart-of-the-century.json"), "utf8")) as unknown;
+  const fanErrors = validateFanCatalog(fan);
+  if (fanErrors.length > 0) {
+    failed = true;
+    for (const message of fanErrors) console.error(message);
+  }
+} catch (error) {
+  failed = true;
+  console.error(`chart-of-the-century.json: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 if (failed) process.exit(1);
-console.log(`validated ${files.length} series and data/llm/frontier.json`);
+console.log(`validated ${files.length} series, data/llm/frontier.json, and data/fan/chart-of-the-century.json`);

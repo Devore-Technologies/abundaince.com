@@ -4,6 +4,9 @@ export const SECTION_IDS = ["ai-deflation", "cpi", "realflation", "housing"] as 
 
 export type SectionId = (typeof SECTION_IDS)[number];
 
+export { FAN_SPECS, FAN_WINDOWS, HEADLINE_ID, SMARTPHONES_ID, WINDOW_START } from "./fan.ts";
+export type { FanSpec, FanWindow } from "./fan.ts";
+
 export const FREQUENCIES = ["daily", "weekly", "monthly", "quarterly", "annual", "irregular"] as const;
 
 export type Frequency = (typeof FREQUENCIES)[number];
@@ -37,6 +40,18 @@ export interface Series {
   /** True when every observation is calculated from other published series. */
   derived?: boolean;
   observations: Observation[];
+}
+
+export interface FanCatalog {
+  schema_version: number;
+  id: string;
+  title: string;
+  source_org: string;
+  source_url: string;
+  last_updated: string;
+  latest_month: string;
+  method_notes: string;
+  series: Series[];
 }
 
 const MONTH_NAMES = [

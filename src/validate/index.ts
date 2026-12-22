@@ -1,5 +1,6 @@
 /** Rejects series that lack a source or that fill, invent, or drop gaps. No I/O. */
 
+import { FAN_SPECS, SMARTPHONES_ID } from "../schema/index.ts";
 import { blendPrice } from "../llm/derive.ts";
 import type { FrontierModel, FrontierOmitted } from "../llm/types.ts";
 import { FREQUENCIES, SECTION_IDS, addMonths, isIsoDate } from "../schema/index.ts";
@@ -313,6 +314,73 @@ export function validateFrontierFile(input: unknown): string[] {
     if (isNew) best = event.eci;
     if (isNew !== event.flagged) {
       errors.push(`${event.id}: record_setter does not match a new all-time high ECI`);
+    }
+  }
+  return errors;
+}
+
+const FAN_KEYS = new Set([
+  "schema_version",
+  "id",
+  "title",
+  "source_org",
+  "source_url",
+  "last_updated",
+  "latest_month",
+  "method_notes",
+  "series",
+]);
+
+export function validateFanCatalog(input: unknown): string[] {
+  const errors: string[] = [];
+  if (!isRecord(input)) return ["fan catalog is not an object"];
+  for (const key of Object.keys(input)) {
+    if (!FAN_KEYS.has(key)) errors.push(`fan: unexpected field ${key}`);
+  }
+  if (input.schema_version !== 1) errors.push("fan: schema_version must be 1");
+  if (input.id !== "chart-of-the-century") errors.push("fan: id must be chart-of-the-century");
+  requireText(errors, "fan", "title", input.title);
+  requireText(errors, "fan", "source_org", input.source_org);
+  requireUrl(errors, "fan", input.source_url);
+  requireDate(errors, "fan", "last_updated", input.last_updated);
+  requireDate(errors, "fan", "latest_month", input.latest_month);
+  requireText(errors, "fan", "method_notes", input.method_notes);
+  if (typeof input.method_notes === "string" && /interpolat/i.test(input.method_notes)) {
+    errors.push("fan: method_notes must not interpolate");
+  }
+  if (!Array.isArray(input.series)) {
+    errors.push("fan: series must be an array");
+    return errors;
+  }
+  const wanted = FAN_SPECS.map((spec) => spec.id);
+  const got = input.series.map((row) => (isRecord(row) && typeof row.id === "string" ? row.id : ""));
+  if (got.length !== wanted.length || wanted.some((id, index) => got[index] !== id)) {
+    errors.push(`fan: series must be ${wanted.join(", ")}`);
+  }
+  for (const row of input.series) {
+    if (!isRecord(row) || typeof row.id !== "string") {
+      errors.push("fan: series row is invalid");
+      continue;
+    }
+    errors.push(...validateSeries(row, `${row.id}.json`));
+    const spec = FAN_SPECS.find((item) => item.id === row.id);
+    if (spec && row.series_id !== spec.seriesId) {
+      errors.push(`${row.id}: series_id must be ${spec.seriesId}`);
+    }
+    if (row.id === SMARTPHONES_ID && Array.isArray(row.observations)) {
+      const first = row.observations[0];
+      if (!isRecord(first) || first.date !== "2019-12-01") {
+        errors.push("smartphones: first observation must be 2019-12-01");
+      }
+      if (Array.isArray(row.observations) && row.observations.some((obs) => isRecord(obs) && typeof obs.date === "string" && obs.date < "2019-12-01")) {
+        errors.push("smartphones: must not invent months before December 2019");
+      }
+    }
+    if (Array.isArray(row.observations)) {
+      const oct = row.observations.find((obs) => isRecord(obs) && obs.date === "2025-10-01");
+      if (row.id !== "wireless-telephone" && isRecord(oct) && oct.value !== null) {
+        errors.push(`${row.id}: 2025-10 must stay null`);
+      }
     }
   }
   return errors;
