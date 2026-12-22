@@ -8,6 +8,7 @@ import {
   BOARD_EVENTS,
   DEFAULT_RANGE,
   SINCE_2020,
+  alignedItemCpi,
   boardAsOf,
   dataStartsNote,
   eventsInWindow,
@@ -308,9 +309,10 @@ function drawerBody(row: BoardRow, cpi: Series | undefined): string {
   const sign = row.cheaper ? "−" : "+";
   const priceBit = row.headlinePrice ? `${row.headlinePrice}, ` : "";
   const headline = `${row.name} — ${priceBit}${arrow} ${sign}${formatMagnitude(row.change.percent)}`;
-  const cpiChange = cpi && cpi.status === "available" ? changeSince(cpi, row.from) : null;
-  const cpiBit = cpiChange
-    ? `compared with ${cpiChange.percent < 0 ? "↓ −" : "↑ +"}${formatMagnitude(cpiChange.percent)} for official CPI.`
+  const aligned = cpi && cpi.status === "available" ? alignedItemCpi(row.series, cpi, row.from) : null;
+  const cpiPercent = aligned?.cpiPercent ?? null;
+  const cpiBit = cpiPercent !== null
+    ? `compared with ${cpiPercent < 0 ? "↓ −" : "↑ +"}${formatMagnitude(cpiPercent)} for official CPI.`
     : "compared with official CPI.";
   const startPhrase = startCopy(row);
   const direction = row.cheaper ? "Down" : "Up";
@@ -323,7 +325,7 @@ function drawerBody(row: BoardRow, cpi: Series | undefined): string {
     ? boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360, events)
     : null;
   const charts = cpi && cpi.status === "available" && chart
-    ? `<div class="board-chart-card"><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total change</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div><p class="board-readout">${readoutLine(row, cpiChange)}</p><div class="board-plot"><div class="board-crosshair" hidden aria-hidden="true"></div><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes">${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
+    ? `<div class="board-chart-card"><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total change</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div><p class="board-readout">${readoutLine(row, cpiPercent)}</p><div class="board-plot"><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes"><div class="board-crosshair" hidden aria-hidden="true"></div>${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
     : "";
   const href = SECTION_HREF[row.series.section] ?? "/";
   const sectionLabel = row.group === "ai" ? "All AI prices" : row.group === "housing" ? "Housing charts" : "Household prices";
@@ -340,12 +342,12 @@ function boardFigure(row: BoardRow, cpi: Series, size: 360 | 720, events: readon
   return `<figure class="chart board-chart size-${size}" data-snap="x" data-id="${escapeHtml(row.id)}" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${chart.svg}</figure>`;
 }
 
-function readoutLine(row: BoardRow, cpiChange: SinceBase | null): string {
+function readoutLine(row: BoardRow, cpiPercent: number | null): string {
   const when = shortMonthYear(row.change.endDate);
   const price = row.headlinePrice || "price index";
   const arrow = row.cheaper ? "↓" : "↑";
   const change = `${arrow} ${formatSignedPercent(row.change.percent)} since ${shortMonthYear(row.change.startDate)}`;
-  const cpi = cpiChange ? `CPI ${formatSignedPercent(cpiChange.percent)}` : "CPI";
+  const cpi = cpiPercent !== null && Number.isFinite(cpiPercent) ? `CPI ${formatSignedPercent(cpiPercent)}` : "CPI";
   return `${escapeHtml(when)} · ${escapeHtml(price)} · ${escapeHtml(change)} · <span class="board-readout-cpi">${escapeHtml(cpi)}</span>`;
 }
 

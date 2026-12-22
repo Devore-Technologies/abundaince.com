@@ -10,7 +10,7 @@ import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, formatBoardMoney } from "../src/templates/board.ts";
 import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
-import { boardScript, chartScript, renderSite, stylesheet } from "../src/templates/index.ts";
+import { boardScript, chartScript, renderSite, stylesheet, whereAiScript } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 import { validateSeries } from "../src/validate/index.ts";
@@ -253,6 +253,8 @@ describe("snappy price board", () => {
     assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
     assert.match(css, /touch-action:\s*pan-y/);
     assert.match(css, /\.board-readout-cpi \{[\s\S]*white-space:\s*nowrap/);
+    assert.match(css, /figure\.chart:focus-visible/);
+    assert.match(css, /--chart-surface:\s*#faf8f3/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
 
     const sources = pages.find((page) => page.path === "sources/index.html");
@@ -280,6 +282,9 @@ describe("snappy price board", () => {
     assert.match(boardScript, /data-view/);
     assert.match(boardScript, /YTD \(partial\)/);
     assert.match(boardScript, /MIN_X_LABEL_GAP/);
+    assert.match(boardScript, /placeEventLabels/);
+    assert.match(boardScript, /alignedCpiPercent/);
+    assert.match(boardScript, /data-plot-top/);
   });
 
   it("keeps the 390px board inside the viewport, with unclipped KPI cards and 44px tap targets", async (t) => {
@@ -395,6 +400,41 @@ describe("snappy price board", () => {
     assert.match(measured.scrubText, /Ground beef|\$|%/);
     assert.equal(/NaN|undefined/.test(measured.scrubText), false);
     assert.match(measured.restText, /Nov 2026|\$6\.76/);
+  });
+
+  it("keeps expanded New-home price Max CPI percents equal, event labels apart, and the scrub line in the plot", async (t) => {
+    const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
+    if (!chrome) {
+      t.skip("google-chrome is not installed");
+      return;
+    }
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    const board = boardDataFile(byId);
+    for (const width of [390, 768, 1440]) {
+      const measured = await measureHomeChart(chrome, {
+        html: home.html,
+        css: stylesheet,
+        board: boardScript,
+        chart: chartScript,
+        jsonPath: board.url,
+        json: board.json,
+      }, width);
+      assert.equal(measured.errors.length, 0, `${width}px ${measured.errors.join("\n")}`);
+      assert.match(measured.subtitleCpi, /\d+\.\d%/);
+      assert.equal(measured.subtitleCpi, measured.readoutCpi, `${width}px subtitle ${measured.subtitleCpi} vs readout ${measured.readoutCpi}`);
+      assert.equal(measured.eventOverlap, false, `${width}px event overlap ${JSON.stringify(measured.eventBoxes)}`);
+      assert.ok(measured.eventTexts.length >= 1, `${width}px missing event labels`);
+      assert.equal(measured.eventTexts.join("").includes("COChatGPT"), false);
+      assert.equal(measured.crosshairHitsLegend, false, `${width}px crosshair overlaps legend`);
+      assert.equal(measured.crosshairInsidePlot, true, `${width}px crosshair ${JSON.stringify(measured.crosshair)}`);
+      assert.equal(measured.clickOutline, "none", `${width}px click outline ${measured.clickOutline}`);
+      assert.ok(measured.legendContrast >= 7, `${width}px legend contrast ${measured.legendContrast}`);
+      assert.ok(measured.darkLegendContrast >= 7, `${width}px dark legend contrast ${measured.darkLegendContrast}`);
+    }
   });
 });
 
@@ -587,6 +627,248 @@ async function measureInteractive(
     const reason = error instanceof Error ? error.message : String(error);
     const logs = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
     throw new Error(`${reason}${logs ? ` Chrome output:\n${logs}` : ""}`);
+  } finally {
+    if (chrome.exitCode === null) chrome.kill("SIGTERM");
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
+async function measureHomeChart(
+  chromePath: string,
+  files: { html: string; css: string; board: string; chart: string; jsonPath: string; json: string },
+  width: number,
+): Promise<{
+  errors: string[];
+  subtitleCpi: string;
+  readoutCpi: string;
+  eventTexts: string[];
+  eventBoxes: { text: string; left: number; right: number; top: number; bottom: number }[];
+  eventOverlap: boolean;
+  crosshairHitsLegend: boolean;
+  crosshairInsidePlot: boolean;
+  crosshair: { top: number; bottom: number };
+  clickOutline: string;
+  legendContrast: number;
+  darkLegendContrast: number;
+}> {
+  const httpPort = await freePort();
+  const server = createServer((request, response) => {
+    const url = new URL(request.url || "/", `http://127.0.0.1:${httpPort}`);
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(files.html);
+      return;
+    }
+    if (url.pathname === "/styles.css") {
+      response.writeHead(200, { "content-type": "text/css; charset=utf-8" });
+      response.end(files.css);
+      return;
+    }
+    if (url.pathname === "/board.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(files.board);
+      return;
+    }
+    if (url.pathname === "/chart.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(files.chart);
+      return;
+    }
+    if (url.pathname === "/where-ai.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(whereAiScript);
+      return;
+    }
+    if (url.pathname === files.jsonPath) {
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      response.end(files.json);
+      return;
+    }
+    response.writeHead(404);
+    response.end("missing");
+  });
+  await new Promise<void>((resolve) => server.listen(httpPort, "127.0.0.1", resolve));
+  const debugPort = await freePort();
+  const userData = await mkdtemp(path.join(tmpdir(), "chrome-board-home-"));
+  const chrome = spawn(chromePath, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--hide-scrollbars",
+    "--remote-allow-origins=*",
+    `--remote-debugging-address=127.0.0.1`,
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userData}`,
+    `--window-size=${width},1100`,
+    "about:blank",
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  chrome.stdout?.on("data", (chunk) => {
+    stdout += String(chunk);
+  });
+  chrome.stderr?.on("data", (chunk) => {
+    stderr += String(chunk);
+  });
+  try {
+    const page = await waitForPage(debugPort, () => {
+      if (chrome.exitCode !== null) {
+        throw new Error(`chrome exited early (code ${chrome.exitCode}): ${stderr.trim() || stdout.trim() || "no output"}`);
+      }
+    });
+    const cdp = await openCdp(page.webSocketDebuggerUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 1100,
+      deviceScaleFactor: 1,
+      mobile: width < 800,
+    });
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/?range=max` });
+    await wait(400);
+    const result = await cdp.send("Runtime.evaluate", {
+      expression: `(async () => {
+        const errors = [];
+        window.addEventListener("error", (event) => errors.push(String(event.message || event.error)));
+        const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        function luminance(color) {
+          const match = color.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
+          if (!match) return 1;
+          const channel = (part) => {
+            const s = Number(part) / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * channel(match[1]) + 0.7152 * channel(match[2]) + 0.0722 * channel(match[3]);
+        }
+        function contrast(a, b) {
+          const hi = Math.max(luminance(a), luminance(b));
+          const lo = Math.min(luminance(a), luminance(b));
+          return (hi + 0.05) / (lo + 0.05);
+        }
+        const row = document.querySelector('[data-id="new-home-price"]');
+        const toggle = row?.querySelector(".ticker-toggle");
+        if (toggle && toggle.getAttribute("aria-expanded") !== "true") toggle.click();
+        const maxPill = [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === "max");
+        maxPill?.click();
+        for (let step = 0; step < 30 && !(row && row._boardPoints && row._boardPoints.length); step += 1) await pause(100);
+        const compare = row?.querySelector(".drawer-compare")?.textContent || "";
+        const readout = row?.querySelector(".board-readout")?.textContent || "";
+        const subtitleCpi = (compare.match(/([+\\u2212-]\\d+\\.\\d%) for official CPI/) || [])[1] || "";
+        const readoutCpi = (readout.match(/CPI ([+\\u2212-]\\d+\\.\\d%)/) || [])[1] || "";
+        const figure = [...(row?.querySelectorAll("figure.board-chart") || [])].find((item) => item.offsetParent !== null) || row?.querySelector("figure.board-chart");
+        const eventBoxes = [...(figure?.querySelectorAll("text.event-label") || [])].map((item) => {
+          const box = item.getBoundingClientRect();
+          return { text: item.textContent || "", left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        });
+        const eventOverlap = eventBoxes.some((box, index) => eventBoxes.some((other, otherIndex) => (
+          otherIndex > index
+          && box.left < other.right - 0.5
+          && other.left < box.right - 0.5
+          && box.top < other.bottom - 0.5
+          && other.top < box.bottom - 0.5
+        )));
+        const plot = row?.querySelector(".board-plot");
+        const legend = row?.querySelector(".board-legend");
+        const svg = figure?.querySelector("svg");
+        const card = document.querySelector(".board-card");
+        const legendEl = row?.querySelector(".board-legend .chart-legend") || legend;
+        const legendContrast = legendEl && card
+          ? contrast(getComputedStyle(legendEl).color, getComputedStyle(card).backgroundColor)
+          : 0;
+        if (plot && svg) {
+          const box = svg.getBoundingClientRect();
+          plot.dispatchEvent(new PointerEvent("pointermove", {
+            clientX: box.left + box.width * 0.62,
+            clientY: box.top + box.height * 0.45,
+            bubbles: true,
+            pointerType: "mouse",
+          }));
+        }
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const cross = row?.querySelector(".board-crosshair");
+        const crossBox = cross?.getBoundingClientRect();
+        const svgBox = svg?.getBoundingClientRect();
+        const legendBox = legend?.getBoundingClientRect();
+        const plotTop = Number(svg?.getAttribute("data-plot-top"));
+        const plotBottom = Number(svg?.getAttribute("data-plot-bottom"));
+        const view = svg?.viewBox?.baseVal;
+        const scaleY = svgBox && view && view.height ? svgBox.height / view.height : 1;
+        const expectedTop = svgBox && Number.isFinite(plotTop) ? svgBox.top + plotTop * scaleY : svgBox?.top;
+        const expectedBottom = svgBox && Number.isFinite(plotBottom) ? svgBox.top + plotBottom * scaleY : svgBox?.bottom;
+        const crosshairHitsLegend = !!(crossBox && legendBox && crossBox.top < legendBox.bottom - 1 && crossBox.bottom > legendBox.top + 1);
+        const crosshairInsidePlot = !!(crossBox && expectedTop != null && expectedBottom != null
+          && crossBox.top >= expectedTop - 2
+          && crossBox.bottom <= expectedBottom + 2);
+        figure?.click();
+        const clickOutline = figure ? getComputedStyle(figure).outlineStyle : "";
+        return {
+          errors,
+          subtitleCpi,
+          readoutCpi,
+          eventTexts: eventBoxes.map((box) => box.text),
+          eventBoxes,
+          eventOverlap,
+          crosshairHitsLegend,
+          crosshairInsidePlot,
+          crosshair: { top: crossBox?.top ?? 0, bottom: crossBox?.bottom ?? 0 },
+          clickOutline,
+          legendContrast,
+          legendColor: legendEl ? getComputedStyle(legendEl).color : "",
+          cardBg: card ? getComputedStyle(card).backgroundColor : "",
+          expectedTop,
+          expectedBottom,
+        };
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    const light = result.result.value;
+    await cdp.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-color-scheme", value: "dark" }],
+    });
+    await wait(200);
+    const darkResult = await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const row = document.querySelector('[data-id="new-home-price"]');
+        const legendEl = row?.querySelector(".board-legend .chart-legend");
+        const card = document.querySelector(".board-card");
+        const figure = [...(row?.querySelectorAll("figure.board-chart") || [])].find((item) => item.offsetParent !== null);
+        function luminance(color) {
+          const match = color.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
+          if (!match) return 1;
+          const channel = (part) => {
+            const s = Number(part) / 255;
+            return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+          };
+          return 0.2126 * channel(match[1]) + 0.7152 * channel(match[2]) + 0.0722 * channel(match[3]);
+        }
+        function contrast(a, b) {
+          const hi = Math.max(luminance(a), luminance(b));
+          const lo = Math.min(luminance(a), luminance(b));
+          return (hi + 0.05) / (lo + 0.05);
+        }
+        const legendContrast = legendEl && card
+          ? contrast(getComputedStyle(legendEl).color, getComputedStyle(card).backgroundColor)
+          : 0;
+        const chartBg = figure ? getComputedStyle(figure).backgroundColor : "";
+        const cardBg = card ? getComputedStyle(card).backgroundColor : "";
+        return { legendContrast, chartBg, cardBg, legendColor: legendEl ? getComputedStyle(legendEl).color : "" };
+      })()`,
+      returnByValue: true,
+    });
+    cdp.close();
+    if (darkResult.exceptionDetails) throw new Error(JSON.stringify(darkResult.exceptionDetails));
+    return {
+      ...light,
+      darkLegendContrast: darkResult.result.value.legendContrast,
+    };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const logs = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
+    throw new Error(`${reason}${logs ? ` Chrome output:\\n${logs}` : ""}`);
   } finally {
     if (chrome.exitCode === null) chrome.kill("SIGTERM");
     await new Promise<void>((resolve) => server.close(() => resolve()));
