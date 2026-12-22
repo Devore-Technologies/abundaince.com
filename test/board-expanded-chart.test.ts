@@ -155,6 +155,18 @@ describe("event marker placement", () => {
     assert.deepEqual(maxEvents.map((event) => event.label), ["Oil '73", "Crash '08", "COVID '20"]);
     const since2020 = eventsForBoard("2020", "2020-01-01", latest, home);
     assert.deepEqual(since2020.map((event) => event.label), ["COVID '20", "Ukraine '22", "ChatGPT '22", "Tariffs '25"]);
+    const since2000 = eventsForBoard("2000", "2000-01-01", latest, home);
+    assert.deepEqual(since2000.map((event) => event.label), ["Crash '08", "COVID '20", "ChatGPT '22"]);
+    for (const size of [360, 720] as const) {
+      const svg: string = boardCompareChart(byId.get("new-home-price")!, { ...cpi, title: "Official CPI" }, "2000-01-01", size, since2000).svg;
+      const labels = svgEventLabels(svg);
+      assert.equal(eventMarksOverlap(labels), false, `2000 ${size}px overlap ${JSON.stringify(labels)}`);
+      assert.equal(eventMarksClip(labels, size), false, `2000 ${size}px clipped ${JSON.stringify(labels)}`);
+      assert.match(svg, /Crash '08/);
+      assert.match(svg, /COVID/);
+      assert.match(svg, /ChatGPT '22|GPT '22/);
+      assert.equal(svg.includes("Ukraine"), false, `2000 ${size}px should not pin Ukraine`);
+    }
   });
 });
 

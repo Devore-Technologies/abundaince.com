@@ -1,7 +1,11 @@
 (() => {
   const root = document.querySelector(".real-inflation");
   if (!root) return;
-  const chips = [...root.querySelectorAll(".basket-chip")];
+  const list = root.querySelector(".basket-list");
+  const rows = () => [...root.querySelectorAll(".basket-row")];
+  const picks = () => [...root.querySelectorAll(".basket-pick")];
+  const addBtn = root.querySelector(".basket-add");
+  const picker = root.querySelector(".basket-picker");
   const readout = root.querySelector(".basket-readout");
   const basketValue = root.querySelector(".basket-figure:not(.cpi) .basket-figure-value");
   const basketPace = root.querySelector(".basket-figure:not(.cpi) .basket-figure-pace");
@@ -23,16 +27,17 @@
   let selected = parseBasket(null);
 
   function parseRange(value) {
-    return value === "1y" || value === "chatgpt" || value === "2020" || value === "max" ? value : "2020";
+    return value === "1y" || value === "chatgpt" || value === "2020" || value === "2000" || value === "max" ? value : "2020";
   }
 
   function parseBasket(value) {
-    if (value == null) return DEFAULTS.filter((id) => chips.some((chip) => chip.getAttribute("data-item") === id));
+    const nodes = rows();
+    if (value == null) return DEFAULTS.filter((id) => nodes.some((row) => row.getAttribute("data-item") === id));
     const known = new Set(KNOWN);
     const seen = new Set();
     for (const part of String(value).split(",")) {
       const id = part.trim();
-      if (known.has(id) && chips.some((chip) => chip.getAttribute("data-item") === id)) seen.add(id);
+      if (known.has(id) && nodes.some((row) => row.getAttribute("data-item") === id)) seen.add(id);
     }
     return KNOWN.filter((id) => seen.has(id));
   }
@@ -42,9 +47,10 @@
   }
 
   function rangeSince(id) {
-    if (id === "1y") return "last 12 months";
-    if (id === "chatgpt") return "since ChatGPT";
+    if (id === "1y") return "over past year";
+    if (id === "chatgpt") return "since Nov 2022";
     if (id === "2020") return "since Jan 2020";
+    if (id === "2000") return "since Jan 2000";
     return "since first reading";
   }
 
@@ -67,8 +73,8 @@
     return `${value < 0 ? "▼" : "▲"} ${signed(value)}`;
   }
 
-  function chipPercent(chip) {
-    return finite(chip.getAttribute(`data-p-${range}`));
+  function rowPercent(row) {
+    return finite(row.getAttribute(`data-p-${range}`));
   }
 
   function cpiPercent() {
@@ -103,11 +109,11 @@
   function weightedRate() {
     let sum = 0;
     let mass = 0;
-    for (const chip of chips) {
-      const id = chip.getAttribute("data-item");
+    for (const row of rows()) {
+      const id = row.getAttribute("data-item");
       if (!selected.includes(id)) continue;
-      const percent = chipPercent(chip);
-      const weight = finite(chip.getAttribute("data-weight"));
+      const percent = rowPercent(row);
+      const weight = finite(row.getAttribute("data-weight"));
       if (percent == null || weight == null || !(weight > 0)) continue;
       sum += percent * weight;
       mass += weight;
@@ -163,24 +169,51 @@
     selected = parseBasket(params.has("basket") ? params.get("basket") : null);
   }
 
-  function syncChips() {
-    for (const chip of chips) {
-      const id = chip.getAttribute("data-item");
-      const on = selected.includes(id);
-      chip.setAttribute("aria-pressed", on ? "true" : "false");
-      const percent = chipPercent(chip);
-      const pct = chip.querySelector(".basket-chip-pct");
+  function closePicker() {
+    if (addBtn) addBtn.setAttribute("aria-expanded", "false");
+    if (picker) picker.hidden = true;
+  }
+
+  function syncRows() {
+    const on = new Set(selected);
+    for (const row of rows()) {
+      const id = row.getAttribute("data-item");
+      const active = on.has(id);
+      row.hidden = !active;
+      row.setAttribute("aria-pressed", active ? "true" : "false");
+      const percent = rowPercent(row);
+      const pct = row.querySelector(".basket-row-pct");
       if (pct) {
         pct.textContent = percent == null ? "no published value" : signedLabel(percent);
         pct.classList.toggle("cheaper", percent != null && percent < 0);
         pct.classList.toggle("pricier", percent == null || percent >= 0);
       }
     }
+    let remaining = 0;
+    for (const pick of picks()) {
+      const id = pick.getAttribute("data-item");
+      const hide = on.has(id);
+      pick.hidden = hide;
+      if (!hide) remaining += 1;
+    }
+    if (addBtn) {
+      addBtn.hidden = remaining === 0;
+      if (remaining === 0) closePicker();
+    }
+    if (list) {
+      const all = rows();
+      for (const row of all) {
+        if (row.hidden) list.appendChild(row);
+      }
+      for (const row of all) {
+        if (!row.hidden) list.appendChild(row);
+      }
+    }
   }
 
   function render() {
     root.setAttribute("data-range", range);
-    syncChips();
+    syncRows();
     const basket = weightedRate();
     const cpi = cpiPercent();
     const years = windowYears();
@@ -219,6 +252,20 @@
       return;
     }
     range = parsed;
+    render();
+  }
+
+  function addItem(id) {
+    if (!id || selected.includes(id)) return;
+    selected = parseBasket(`${encodeBasket(selected)},${id}`);
+    writeUrl();
+    render();
+  }
+
+  function removeItem(id) {
+    if (!id) return;
+    selected = selected.filter((item) => item !== id);
+    writeUrl();
     render();
   }
 
@@ -265,28 +312,48 @@
     }
   }
 
-  for (const chip of chips) {
-    chip.addEventListener("click", () => {
-      const id = chip.getAttribute("data-item");
-      if (!id) return;
-      selected = selected.includes(id) ? selected.filter((item) => item !== id) : parseBasket(`${encodeBasket(selected)},${id}`);
-      writeUrl();
-      render();
+  if (addBtn) {
+    addBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const open = addBtn.getAttribute("aria-expanded") === "true";
+      addBtn.setAttribute("aria-expanded", open ? "false" : "true");
+      if (picker) picker.hidden = open;
+    });
+  }
+
+  if (list) {
+    list.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const remove = target.closest(".basket-row-remove");
+      if (!remove) return;
+      event.preventDefault();
+      const row = remove.closest(".basket-row");
+      removeItem(row ? row.getAttribute("data-item") : "");
+    });
+  }
+
+  if (picker) {
+    picker.addEventListener("click", (event) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const pick = target.closest(".basket-pick");
+      if (!pick) return;
+      event.preventDefault();
+      event.stopPropagation();
+      addItem(pick.getAttribute("data-item"));
     });
   }
 
   document.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    const pill = target.closest(".range-pill");
-    if (pill) {
-      setRange(pill.getAttribute("data-range"));
-      return;
-    }
     if (target.closest(".basket-share") === shareBtn && shareBtn) {
       event.preventDefault();
       shareCard(shareBtn);
+      return;
     }
+    if (!target.closest(".basket-add-wrap")) closePicker();
   });
 
   window.addEventListener("abundaince:range", (event) => {

@@ -5,7 +5,7 @@
   const searchToggle = board.querySelector(".board-search-toggle");
   const filterPills = [...board.querySelectorAll(".board-pill")];
   const filterSelect = board.querySelector("#board-filter");
-  const rangePills = [...board.querySelectorAll(".range-pill")];
+  const rangeSelect = board.querySelector("#board-range");
   const rows = [...board.querySelectorAll(".ticker")];
   const tickers = board.querySelector(".tickers");
   const studio = board.querySelector(".board-studio");
@@ -44,7 +44,7 @@
   let selectedId = board.getAttribute("data-selected") || rows.find((row) => row.classList.contains("is-selected"))?.getAttribute("data-id") || "beef";
 
   function parseRange(value) {
-    return value === "1y" || value === "chatgpt" || value === "2020" || value === "max" ? value : "2020";
+    return value === "1y" || value === "chatgpt" || value === "2020" || value === "2000" || value === "max" ? value : "2020";
   }
 
   function parseView(value) {
@@ -116,6 +116,7 @@
     if (range === "1y") return addMonths(`${latest.slice(0, 7)}-01`, -12);
     if (range === "chatgpt") return "2022-11-01";
     if (range === "2020") return "2020-01-01";
+    if (range === "2000") return "2000-01-01";
     return undefined;
   }
 
@@ -123,7 +124,20 @@
     if (range === "1y") return "LAST 12 MONTHS";
     if (range === "chatgpt") return "SINCE NOV 2022";
     if (range === "2020") return "SINCE JAN 2020";
+    if (range === "2000") return "SINCE JAN 2000";
     return "SINCE FIRST READING";
+  }
+
+  function rangeMenuLabel(id, latest, maxStart) {
+    if (id === "2020") return "Since 2020 · COVID";
+    if (id === "1y") {
+      const from = latest ? addMonths(`${latest.slice(0, 7)}-01`, -12) : "";
+      const year = from ? from.slice(0, 4) : "";
+      return year ? `Since ${year} · Past year` : "Past year";
+    }
+    if (id === "chatgpt") return "Since 2022 · ChatGPT";
+    if (id === "2000") return "Since 2000 · This century";
+    return maxStart ? `All history · Max (${maxStart})` : "All history · Max";
   }
 
   function shortWhen(date) {
@@ -774,21 +788,26 @@
     const from = rangeFrom(data.latest);
     const last = lastPoint(row.points);
     const useMax = range === "max" && start.slice(0, 4) < "2020";
-    const catalog = useMax ? (data.maxEvents || []) : (data.events || []);
+    const catalog = useMax
+      ? (data.maxEvents || [])
+      : range === "2000"
+        ? (data.centuryEvents || [])
+        : (data.events || []);
     const windowFrom = range === "max" ? start : from;
     const windowTo = range === "max" && last ? last.date : data.latest;
     return catalog.filter((event) => (!windowFrom || event.date >= windowFrom) && event.date <= windowTo);
   }
 
   function syncMaxStart(node) {
-    const pill = board.querySelector('.range-pill[data-range="max"]');
-    const labelEl = board.querySelector("[data-max-start]");
+    const option = rangeSelect && rangeSelect.querySelector('option[value="max"]');
     const packed = node && data ? data.rows.find((row) => row.id === node.getAttribute("data-id")) : null;
     const start = seriesStartDate(packed, node);
     const year = start ? start.slice(0, 4) : "";
     const caption = year ? `${year}+` : "";
-    if (labelEl) labelEl.textContent = caption;
-    if (pill) pill.setAttribute("aria-label", caption ? `Since first reading, ${caption}` : "Since first reading");
+    if (option) {
+      option.setAttribute("data-max-start", caption);
+      option.textContent = rangeMenuLabel("max", data ? data.latest : "", caption);
+    }
   }
 
   function selectedTicker() {
@@ -838,7 +857,11 @@
   function applyAll() {
     if (!data) return;
     if (rangeLabel) rangeLabel.textContent = rangeHeader();
-    for (const pill of rangePills) pill.setAttribute("aria-pressed", pill.getAttribute("data-range") === range ? "true" : "false");
+    if (rangeSelect && "value" in rangeSelect) {
+      rangeSelect.value = range;
+      const option1y = rangeSelect.querySelector('option[value="1y"]');
+      if (option1y) option1y.textContent = rangeMenuLabel("1y", data.latest, "");
+    }
     for (const node of rows) applyRow(node);
     paintBench();
     sortRows();
@@ -1075,9 +1098,9 @@
       resortVisible();
     });
   }
-  for (const pill of rangePills) {
-    pill.addEventListener("click", () => {
-      range = parseRange(pill.getAttribute("data-range"));
+  if (rangeSelect) {
+    rangeSelect.addEventListener("change", () => {
+      range = parseRange(rangeSelect.value);
       writeUrl();
       applyAll();
     });
@@ -1103,7 +1126,7 @@
       applyAll();
       return;
     }
-    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-label, .board-share, .board-toolbar, .board-search-toggle, .board-controls")) return;
+    if (target.closest("a, .chart, .chart-legend, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-wrap, .board-range-label, .board-share, .board-toolbar, .board-search-toggle, .board-controls")) return;
     const button = target.closest(".ticker-toggle");
     if (!button) return;
     const article = button.closest(".ticker");

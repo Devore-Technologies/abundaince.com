@@ -150,11 +150,16 @@ describe("household inflation card", () => {
 
     const card = html.slice(cardAt, helpsAt);
     assert.match(card, /What's your real inflation\?/);
-    assert.match(card, /Bought home after 2020/);
+    assert.match(card, /New mortgage/);
     assert.match(card, /Family groceries/);
-    assert.match(card, /2 cars &amp; insurance/);
+    assert.match(card, /Car insurance/);
+    assert.equal(card.includes("Bought home after 2020"), false);
+    assert.equal(card.includes("2 cars"), false);
     assert.match(card, /Childcare/);
     assert.match(card, />Renting</);
+    assert.match(card, /\+ Add a bill/);
+    assert.match(card, /class="basket-row"/);
+    assert.match(card, /class="basket-add"/);
     assert.match(card, /Share my card/);
     assert.match(card, /<details class="basket-notes">/);
     assert.match(card, /<summary>How this is weighted<\/summary>/);
@@ -187,14 +192,16 @@ describe("household inflation card", () => {
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /\.basket-bar-fill\.basket \{[\s\S]*var\(--scarcity\)/);
     assert.match(css, /\.basket-bar-fill\.cpi \{[\s\S]*repeating-linear-gradient/);
-    assert.match(css, /\.basket-chip \{[\s\S]*min-height:\s*44px/);
-    assert.match(css, /\.basket-chip \{[\s\S]*border-radius:\s*999px/);
-    assert.match(css, /\.basket-chip \{[\s\S]*border:\s*1px solid var\(--border\)/);
-    assert.equal(/\.basket-chip \{[\s\S]{0,400}flex:\s*1 1 calc\(50%/.test(css), false);
+    assert.match(css, /\.basket-row \{[\s\S]*min-height:\s*48px/);
+    assert.match(css, /\.basket-row \{[\s\S]*grid-template-columns:\s*minmax\(0, 1fr\) auto auto/);
+    assert.match(css, /\.basket-add \{[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.basket-picker\[hidden\][\s\S]*display:\s*none/);
+    assert.match(css, /\.basket-row-remove \{[\s\S]*min-width:\s*44px/);
+    assert.equal(/\.basket-chip \{/.test(css), false);
     assert.match(css, /\.real-inflation-card \{[\s\S]*box-shadow:\s*none/);
   });
 
-  it("hydrates chip toggling, timeframe sync, URL restore, and empty selection without NaN", async (t) => {
+  it("hydrates row add/remove, timeframe sync, URL restore, and empty selection without NaN", async (t) => {
     const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
     if (!chrome) {
       t.skip("google-chrome is not installed");
@@ -217,6 +224,10 @@ describe("household inflation card", () => {
     assert.equal(measured.scrollWidth, 390);
     assert.equal(measured.overflow, false);
     assert.equal(measured.defaults.join(","), "mortgage,groceries,car_insurance");
+    assert.deepEqual(measured.names, ["New mortgage", "Family groceries", "Car insurance"]);
+    assert.equal(measured.pickerOpen, true);
+    assert.equal(measured.addHiddenWhenFull, true);
+    assert.equal(measured.addVisibleWhenEmpty, true);
     assert.equal(measured.defaultRate.includes("NaN"), false);
     assert.match(measured.defaultRate, /▲|▼/);
     assert.match(measured.defaultGap, /%(?:\/yr)? (faster|slower) than official inflation|in line with official inflation/);
@@ -237,6 +248,8 @@ describe("household inflation card", () => {
     assert.match(measured.restoredUrl, /basket=renting/);
     assert.equal(measured.rangeAfter1y, "1y");
     assert.equal(measured.chipAfter1y === measured.chipAfter2020, false);
+    assert.equal(measured.rangeAfter2000, "2000");
+    assert.equal(measured.hint2000, "since Jan 2000");
     assert.equal(measured.wideScroll, true);
   });
 });
@@ -253,6 +266,10 @@ async function measureBasket(chromePath: string, files: {
   scrollWidth: number;
   overflow: boolean;
   defaults: string[];
+  names: string[];
+  pickerOpen: boolean;
+  addHiddenWhenFull: boolean;
+  addVisibleWhenEmpty: boolean;
   defaultRate: string;
   defaultPace: string;
   defaultCpiPace: string;
@@ -270,6 +287,8 @@ async function measureBasket(chromePath: string, files: {
   rangeAfter1y: string;
   chipAfter1y: string;
   chipAfter2020: string;
+  rangeAfter2000: string;
+  hint2000: string;
   wideScroll: boolean;
 }> {
   const httpPort = await freePort();
@@ -357,34 +376,48 @@ async function measureBasket(chromePath: string, files: {
     await cdp.send("Runtime.enable");
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
-    await waitFor(cdp, `document.querySelectorAll(".basket-chip").length >= 5 && Boolean(document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim())`);
+    await waitFor(cdp, `document.readyState === "complete" && Boolean(document.querySelector(".ticker")?._boardPoints?.length) && document.querySelectorAll(".basket-row").length >= 5 && Boolean(document.querySelector(".basket-add"))`);
     const snapshot = await evalPage(cdp, `(() => {
       const card = document.querySelector("#real-inflation");
-      const chips = [...document.querySelectorAll(".basket-chip")];
-      const defaults = chips.filter((chip) => chip.getAttribute("aria-pressed") === "true").map((chip) => chip.getAttribute("data-item"));
+      const rows = [...document.querySelectorAll(".basket-row")];
+      const defaults = rows.filter((row) => row.getAttribute("aria-pressed") === "true" && !row.hidden).map((row) => row.getAttribute("data-item"));
       const rate = document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim() || "";
       const pace = document.querySelector(".basket-figure:not(.cpi) .basket-figure-pace")?.textContent.trim() || "";
       const cpiPace = document.querySelector(".basket-figure.cpi .basket-figure-pace")?.textContent.trim() || "";
       const cpiName = document.querySelector(".basket-figure.cpi .basket-figure-name")?.textContent.trim() || "";
       const gap = document.querySelector(".basket-gap")?.textContent.trim() || "";
+      const names = rows.filter((row) => !row.hidden).map((row) => row.querySelector(".basket-row-name")?.textContent.trim());
       document.querySelector(".basket-share")?.click();
       const sharedUrl = location.search;
-      const rent = chips.find((chip) => chip.getAttribute("data-item") === "renting");
-      rent?.click();
+      const add = document.querySelector(".basket-add");
+      const picker = document.querySelector(".basket-picker");
+      if (add?.getAttribute("aria-expanded") !== "true") add?.click();
+      const pickerOpen = add?.getAttribute("aria-expanded") === "true" && picker?.hidden === false;
+      document.querySelector('.basket-pick[data-item="renting"]')?.click();
       const toggledRate = document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim() || "";
       const toggledUrl = location.search;
-      for (const chip of chips) {
-        if (chip.getAttribute("aria-pressed") === "true") chip.click();
+      const addHiddenWhenFull = (() => {
+        if (add?.getAttribute("aria-expanded") !== "true") add?.click();
+        document.querySelector('.basket-pick[data-item="childcare"]')?.click();
+        return add?.hidden === true;
+      })();
+      for (const row of [...document.querySelectorAll(".basket-row")].filter((item) => !item.hidden)) {
+        row.querySelector(".basket-row-remove")?.click();
       }
       const emptyPrompt = document.querySelector(".basket-empty")?.textContent.trim() || "";
       const emptyRate = document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim() || "";
       const emptyHidden = document.querySelector(".basket-readout")?.hidden === true;
       const emptyBar = document.querySelector(".basket-bar-fill.basket")?.style.width || "";
+      const addVisibleWhenEmpty = document.querySelector(".basket-add")?.hidden === false;
       const body = document.body.innerText;
       return {
         scrollWidth: document.documentElement.scrollWidth,
         overflow: document.documentElement.scrollWidth > 390,
         defaults,
+        names,
+        pickerOpen,
+        addHiddenWhenFull,
+        addVisibleWhenEmpty,
         defaultRate: rate,
         defaultPace: pace,
         defaultCpiPace: cpiPace,
@@ -398,24 +431,36 @@ async function measureBasket(chromePath: string, files: {
         emptyBar,
         emptyHidden,
         sharedUrl,
-        chipAfter2020: chips.find((chip) => chip.getAttribute("data-item") === "mortgage")?.querySelector(".basket-chip-pct")?.textContent.trim() || "",
+        chipAfter2020: rows.find((row) => row.getAttribute("data-item") === "mortgage")?.querySelector(".basket-row-pct")?.textContent.trim() || "",
       };
     })()`);
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/?range=max&basket=renting` });
-    await waitFor(cdp, `document.querySelector('.basket-chip[data-item="renting"]')?.getAttribute("aria-pressed") === "true"`);
+    await waitFor(cdp, `document.readyState === "complete" && Boolean(document.querySelector(".ticker")?._boardPoints?.length) && document.querySelector('.basket-row[data-item="renting"]')?.getAttribute("aria-pressed") === "true" && document.querySelector('.basket-row[data-item="renting"]')?.hidden === false`);
     const restored = await evalPage(cdp, `(() => {
-      const chips = [...document.querySelectorAll(".basket-chip")];
-      const pressed = chips.filter((chip) => chip.getAttribute("aria-pressed") === "true").map((chip) => chip.getAttribute("data-item"));
-      const pill = document.querySelector('.range-pill[data-range="1y"]');
-      const before = chips.find((chip) => chip.getAttribute("data-item") === "mortgage")?.querySelector(".basket-chip-pct")?.textContent.trim() || "";
-      pill?.click();
-      const after = chips.find((chip) => chip.getAttribute("data-item") === "mortgage")?.querySelector(".basket-chip-pct")?.textContent.trim() || "";
+      const rows = [...document.querySelectorAll(".basket-row")];
+      const pressed = rows.filter((row) => row.getAttribute("aria-pressed") === "true" && !row.hidden).map((row) => row.getAttribute("data-item"));
+      const select = document.querySelector("#board-range");
+      const before = rows.find((row) => row.getAttribute("data-item") === "mortgage")?.querySelector(".basket-row-pct")?.textContent.trim() || "";
+      if (select) {
+        select.value = "1y";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      const after = rows.find((row) => row.getAttribute("data-item") === "mortgage")?.querySelector(".basket-row-pct")?.textContent.trim() || "";
+      const rangeAfter1y = document.querySelector("#real-inflation")?.getAttribute("data-range") || "";
+      if (select) {
+        select.value = "2000";
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      const after2000 = document.querySelector("#real-inflation")?.getAttribute("data-range") || "";
+      const hint2000 = document.querySelector(".basket-figure:not(.cpi) .basket-figure-hint")?.textContent.trim() || "";
       return {
         restored: pressed,
         restoredUrl: location.search,
-        rangeAfter1y: document.querySelector("#real-inflation")?.getAttribute("data-range") || "",
+        rangeAfter1y,
         chipAfter1y: after,
         chipBefore: before,
+        rangeAfter2000: after2000,
+        hint2000,
       };
     })()`);
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 768, height: 900, deviceScaleFactor: 1, mobile: true });
@@ -429,6 +474,10 @@ async function measureBasket(chromePath: string, files: {
       scrollWidth: snapshot.scrollWidth,
       overflow: snapshot.overflow,
       defaults: snapshot.defaults,
+      names: snapshot.names,
+      pickerOpen: snapshot.pickerOpen,
+      addHiddenWhenFull: snapshot.addHiddenWhenFull,
+      addVisibleWhenEmpty: snapshot.addVisibleWhenEmpty,
       defaultRate: snapshot.defaultRate,
       defaultPace: snapshot.defaultPace,
       defaultCpiPace: snapshot.defaultCpiPace,
@@ -446,6 +495,8 @@ async function measureBasket(chromePath: string, files: {
       rangeAfter1y: restored.rangeAfter1y,
       chipAfter1y: restored.chipAfter1y,
       chipAfter2020: snapshot.chipAfter2020,
+      rangeAfter2000: restored.rangeAfter2000,
+      hint2000: restored.hint2000,
       wideScroll: mid === true && wide === true,
     };
   } finally {

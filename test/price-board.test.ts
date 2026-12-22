@@ -162,12 +162,15 @@ describe("snappy price board", () => {
     assert.match(html, />Wallet</);
     assert.match(html, />Housing</);
     assert.match(html, />AI</);
-    assert.match(html, />1Y</);
-    assert.match(html, />ChatGPT</);
-    assert.match(html, />2020</);
-    assert.match(html, />Max</);
-    assert.match(html, /data-max-start/);
-    assert.match(html, />1984\+</);
+    assert.match(html, /<select id="board-range"/);
+    assert.match(html, /Since 2020 · COVID/);
+    assert.match(html, /Since 2025 · Past year/);
+    assert.match(html, /Since 2022 · ChatGPT/);
+    assert.match(html, /Since 2000 · This century/);
+    assert.match(html, /All history · Max/);
+    assert.equal(html.includes(">1Y<"), false);
+    assert.equal(html.includes('class="range-pill"'), false);
+    assert.match(html, /data-max-start="1984\+"/);
     assert.match(html, />Total</);
     assert.equal(html.includes(">Total change<"), false);
     assert.match(html, />By year</);
@@ -304,7 +307,7 @@ describe("snappy price board", () => {
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /\.economies \{[\s\S]*grid-template-columns:\s*1fr 1fr/);
     assert.match(css, /\.board-controls \{[\s\S]*flex-direction:\s*column/);
-    assert.match(css, /\.board-toolbar \{[\s\S]*height:\s*36px/);
+    assert.match(css, /\.board-toolbar \{[\s\S]*min-height:\s*36px/);
     assert.match(css, /\.board-pill \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /#c2410c/i);
     assert.match(css, /#0369a1/i);
@@ -312,13 +315,13 @@ describe("snappy price board", () => {
     assert.equal(/prefers-color-scheme:\s*dark/.test(css), false);
     assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
     assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
-    assert.match(css, /\.range-pills[\s\S]*border-radius:\s*10px/);
-    assert.match(css, /\.range-pill\[data-range="chatgpt"\][\s\S]*padding:\s*0 0\.72rem/);
+    assert.match(css, /\.board-range-select[\s\S]*min-height:\s*36px/);
+    assert.match(css, /\.board-range-wrap[\s\S]*flex:\s*1 1 100%/);
     assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*\.board-stage \{[\s\S]*grid-template-columns/);
     assert.match(css, /\.board-studio \{[\s\S]*position:\s*sticky/);
-    assert.match(css, /\.range-pills[\s\S]*height:\s*38px/);
-    assert.match(css, /\.range-start[\s\S]*font-variant-numeric:\s*tabular-nums/);
-    assert.match(css, /\.range-pill \{[\s\S]*flex-direction:\s*column/);
+    assert.match(css, /\.board-range-select[\s\S]*appearance:\s*none/);
+    assert.equal(/\.range-pills/.test(css), false);
+    assert.equal(/\.range-pill \{/.test(css), false);
     assert.match(css, /\.board-sort-select[\s\S]*min-height:\s*36px/);
     assert.match(css, /\.board-range-label \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.change-pill \{[\s\S]*border:\s*0/);
@@ -357,7 +360,7 @@ describe("snappy price board", () => {
     assert.match(boardScript, /replaceState/);
     assert.match(boardScript, /requestAnimationFrame/);
     assert.match(boardScript, /translate3d/);
-    assert.match(boardScript, /data-range/);
+    assert.match(boardScript, /searchParams\.set\("range"/);
     assert.match(boardScript, /data-view/);
     assert.match(boardScript, /parseSort/);
     assert.match(boardScript, /searchParams\.delete\("sort"\)/);
@@ -371,6 +374,9 @@ describe("snappy price board", () => {
     assert.match(boardScript, /placeEventLabels/);
     assert.match(boardScript, /data-max-start/);
     assert.match(boardScript, /maxEvents/);
+    assert.match(boardScript, /centuryEvents/);
+    assert.match(boardScript, /board-range/);
+    assert.match(boardScript, /Since 2000 · This century/);
     assert.match(boardScript, /alignedCpiPercent/);
     assert.match(boardScript, /annualizedPercent/);
     assert.match(boardScript, /paintBench/);
@@ -447,23 +453,25 @@ describe("snappy price board", () => {
     assert.ok(measured.sortRight <= 390, `sort right ${measured.sortRight}`);
     assert.ok(measured.rangeLabelHeight >= 44, `range label height ${measured.rangeLabelHeight}`);
     assert.ok(measured.rangeLabelRight <= 390, `range label right ${measured.rangeLabelRight}`);
-    assert.equal(measured.rangePills.length, 4);
-    const rangeTop = measured.rangePills[0]?.top ?? 0;
-    for (const pill of measured.rangePills) {
-      assert.ok(pill.height >= 30, `${pill.text} height ${pill.height}`);
-      assert.ok(pill.height <= 40, `${pill.text} height ${pill.height} should stay compact`);
-      assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
-      assert.ok(Math.abs(pill.top - rangeTop) < 2, `${pill.text} wrapped to ${pill.top}`);
-    }
+    assert.equal(measured.rangeOptions.length, 5);
+    assert.deepEqual(measured.rangeOptions, [
+      "Since 2020 · COVID",
+      "Since 2025 · Past year",
+      "Since 2022 · ChatGPT",
+      "Since 2000 · This century",
+      measured.rangeOptions[4],
+    ]);
+    assert.match(measured.rangeOptions[4] ?? "", /All history · Max/);
+    assert.ok(measured.rangeHeight >= 32, `range height ${measured.rangeHeight}`);
+    assert.ok(measured.rangeHeight <= 40, `range height ${measured.rangeHeight} should stay compact`);
+    assert.ok(measured.rangeRight <= 390, `range right ${measured.rangeRight}`);
     assert.equal(measured.beefOpen, false);
     assert.match(measured.beefHeadline, /Ground beef/);
     assert.equal(measured.searchHidesBeef, true);
     assert.equal(measured.cheaperHidesBeef, true);
     assert.equal(measured.scrollWidth, 390, `fold scrollWidth ${measured.scrollWidth}`);
     assert.ok(measured.rowsAboveFold >= 5, `only ${measured.rowsAboveFold} ticker rows above 844px`);
-    assert.ok(measured.chatgptPadLeft >= 8, `ChatGPT pad-left ${measured.chatgptPadLeft}`);
-    assert.ok(measured.chatgptPadRight >= 8, `ChatGPT pad-right ${measured.chatgptPadRight}`);
-    assert.equal(measured.chatgptFits, true, "ChatGPT label overflows its pill");
+    assert.equal(measured.rangeFits, true, "Since dropdown label is truncated");
     assert.equal(measured.sortFits, true, "Biggest increase is truncated");
     assert.match(measured.sortText, /Biggest increase/);
     assert.ok(measured.headlineBottom > 0 && measured.headlineBottom < 844, `headline ${measured.headlineBottom}`);
@@ -472,12 +480,10 @@ describe("snappy price board", () => {
     for (const width of [768, 1440]) {
       const wide = await measureBoard(chrome, `file://${file}`, width);
       assert.equal(wide.scrollWidth <= width, true, `${width}px scrollWidth ${wide.scrollWidth}`);
-      assert.equal(wide.rangePills.length, 4);
-      for (const pill of wide.rangePills) {
-        assert.ok(pill.height >= 30, `${width}px ${pill.text} height ${pill.height}`);
-        assert.ok(pill.height <= 40, `${width}px ${pill.text} height ${pill.height} should stay compact`);
-        assert.ok(pill.right <= width, `${width}px ${pill.text} right ${pill.right}`);
-      }
+      assert.equal(wide.rangeOptions.length, 5, `${width}px range options`);
+      assert.ok(wide.rangeHeight >= 32, `${width}px range height ${wide.rangeHeight}`);
+      assert.ok(wide.rangeHeight <= 40, `${width}px range height ${wide.rangeHeight} should stay compact`);
+      assert.ok(wide.rangeRight <= width, `${width}px range right ${wide.rangeRight}`);
       assert.ok(wide.sortHeight >= 32, `${width}px sort height ${wide.sortHeight}`);
       assert.ok(wide.sortHeight <= 40, `${width}px sort height ${wide.sortHeight} should stay compact`);
       assert.ok(wide.sortRight <= width, `${width}px sort right ${wide.sortRight}`);
@@ -569,6 +575,11 @@ describe("snappy price board", () => {
     assert.equal(measured.chartHas2020After1y, false);
     assert.match(measured.urlAfterChatgpt, /[?&]range=chatgpt/);
     assert.match(measured.badgeAfterChatgpt, new RegExp(formatMagnitude(chatgpt.percent).replace(".", "\\.")));
+    assert.match(measured.urlAfter2000, /[?&]range=2000/);
+    assert.equal(measured.badgeAfter2000 === measured.badgeAfterChatgpt, false);
+    assert.ok(measured.centuryEvents.some((text: string) => text.includes("Crash")));
+    assert.ok(measured.centuryEvents.some((text: string) => /ChatGPT|GPT/.test(text)));
+    assert.equal(measured.centuryEvents.some((text: string) => text.includes("Ukraine")), false);
     assert.ok(measured.chatgptLabels.length >= 1, "Since ChatGPT should keep at least one year tick");
     assert.equal(measured.chatgptLabels.join("").includes("202223"), false, `colliding year ticks ${measured.chatgptLabels.join(",")}`);
     assert.equal(measured.chatgptLabelOverlap, false, `Since ChatGPT x-labels overlap: ${JSON.stringify(measured.chatgptBoxes)}`);
@@ -701,6 +712,9 @@ async function measureInteractive(
   chartHas2020After1y: boolean;
   urlAfterChatgpt: string;
   badgeAfterChatgpt: string;
+  urlAfter2000: string;
+  badgeAfter2000: string;
+  centuryEvents: string[];
   chatgptLabels: string[];
   chatgptBoxes: { text: string; left: number; right: number; x: number }[];
   chatgptCenters: number[];
@@ -823,7 +837,12 @@ async function measureInteractive(
         const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         const beef = document.querySelector('[data-id="beef"]');
         for (let step = 0; step < 25 && !(beef && beef._boardPoints && beef._boardPoints.length); step += 1) await pause(100);
-        const pill = (range) => [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === range);
+        const setRange = (id) => {
+          const select = document.querySelector("#board-range");
+          if (!select) return;
+          select.value = id;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        };
         const viewPill = (view) => [...document.querySelectorAll(".view-pill")].find((item) => item.getAttribute("data-view") === view);
         function badge() {
           return (beef?.querySelector(".change-pill") || beef?.querySelector(".ticker-value"))?.textContent.replace(/\\s+/g, " ").trim() || "";
@@ -842,7 +861,7 @@ async function measureInteractive(
         function boxesOverlap(boxes) {
           return boxes.some((box, index) => index > 0 && box.left < boxes[index - 1].right - 0.5);
         }
-        pill("1y")?.click();
+        setRange("1y");
         await pause(50);
         const urlAfter1y = location.href;
         const badgeAfter1y = badge();
@@ -850,11 +869,16 @@ async function measureInteractive(
         const benchAfter1y = document.querySelector(".board-bench")?.textContent.replace(/\\s+/g, " ").trim() || "";
         const chartHas2020After1y = /\\b2020\\b/.test(labels());
         const y1Boxes = xLabelBoxes();
-        pill("chatgpt")?.click();
+        setRange("chatgpt");
         await pause(50);
         const urlAfterChatgpt = location.href;
         const badgeAfterChatgpt = badge();
         const chatgptBoxes = xLabelBoxes();
+        setRange("2000");
+        await pause(50);
+        const urlAfter2000 = location.href;
+        const badgeAfter2000 = badge();
+        const centuryEvents = [...((([...beef.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || beef.querySelector("figure.board-chart"))?.querySelectorAll(".event-label")) || [])].map((item) => item.textContent.trim());
         viewPill("yearly")?.click();
         await pause(50);
         const urlAfterYearly = location.href;
@@ -880,6 +904,9 @@ async function measureInteractive(
           chartHas2020After1y,
           urlAfterChatgpt,
           badgeAfterChatgpt,
+          urlAfter2000,
+          badgeAfter2000,
+          centuryEvents,
           chatgptLabels: chatgptBoxes.map((box) => box.text),
           chatgptBoxes,
           chatgptCenters: chatgptBoxes.map((box) => (box.left + box.right) / 2),
@@ -1110,8 +1137,13 @@ async function measureSort(
         const expectedAz = expected("az");
         await setSort("increase");
         const urlAfterIncrease = location.href;
-        const pill = (range) => [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === range);
-        pill("max")?.click();
+        const setRange = (id) => {
+          const select = document.querySelector("#board-range");
+          if (!select) return;
+          select.value = id;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+        setRange("max");
         await pause(80);
         const maxIds = ids();
         const expectedMax = expected("increase");
@@ -1369,8 +1401,11 @@ async function measureHomeChart(
         const toggle = row?.querySelector(".ticker-toggle");
         document.querySelector(".board-more")?.click();
         if (toggle) toggle.click();
-        const rangePill = [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === rangeId);
-        rangePill?.click();
+        const rangeSelect = document.querySelector("#board-range");
+        if (rangeSelect) {
+          rangeSelect.value = rangeId;
+          rangeSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        }
         const studio = document.querySelector(".board-studio");
         for (let step = 0; step < 30 && !(row && row._boardPoints && row._boardPoints.length); step += 1) await pause(100);
         let host = studio && studio.offsetParent !== null ? studio : row;
@@ -1425,14 +1460,14 @@ async function measureHomeChart(
         figure?.click();
         const clickOutline = figure ? getComputedStyle(figure).outlineStyle : "";
         const eventClip = !!(svgBox && eventBoxes.some((box) => box.left < svgBox.left - 1 || box.right > svgBox.right + 1 || box.top < svgBox.top - 1));
-        const maxStart = document.querySelector("[data-max-start]")?.textContent?.trim() || "";
+        const maxStart = document.querySelector("[data-max-start]")?.getAttribute("data-max-start") || "";
         let switchedMaxStart = "";
         if (switchId) {
           const next = document.querySelector('[data-id="' + switchId + '"].ticker') || document.querySelector('[data-id="' + switchId + '"]');
           const nextToggle = next?.querySelector(".ticker-toggle");
           nextToggle?.click();
           for (let step = 0; step < 20; step += 1) await pause(80);
-          switchedMaxStart = document.querySelector("[data-max-start]")?.textContent?.trim() || "";
+          switchedMaxStart = document.querySelector("[data-max-start]")?.getAttribute("data-max-start") || "";
         }
         return {
           errors,
@@ -1515,16 +1550,16 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
   scrollWidth: number;
   kpis: { name: string; left: number; right: number; overflow: string; hint: string; hintRight: number; hintBottom: number; cardRight: number; cardBottom: number }[];
   pills: { text: string; height: number; right: number }[];
-  rangePills: { text: string; height: number; right: number; top: number }[];
+  rangeOptions: string[];
+  rangeHeight: number;
+  rangeRight: number;
   sortHeight: number;
   sortRight: number;
   filterHeight: number;
   filterRight: number;
   rangeLabelHeight: number;
   rangeLabelRight: number;
-  chatgptPadLeft: number;
-  chatgptPadRight: number;
-  chatgptFits: boolean;
+  rangeFits: boolean;
   sortFits: boolean;
   sortText: string;
   beefOpen: boolean;
@@ -1599,10 +1634,9 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
           const b = pill.getBoundingClientRect();
           return { text: pill.textContent.trim(), height: b.height, right: b.right };
         });
-        const rangePills = [...document.querySelectorAll(".range-pill")].map((pill) => {
-          const b = pill.getBoundingClientRect();
-          return { text: pill.textContent.trim(), height: b.height, right: b.right, top: b.top };
-        });
+        const rangeEl = document.querySelector("#board-range");
+        const rangeBox = rangeEl?.getBoundingClientRect();
+        const rangeOptions = [...(rangeEl?.options || [])].map((option) => option.textContent.trim());
         const beef = document.querySelector('[data-id="beef"]');
         const beefButton = beef?.querySelector(".ticker-toggle");
         const search = document.querySelector("#board-search");
@@ -1633,22 +1667,22 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
         }
         const sortBox = document.querySelector("#board-sort")?.getBoundingClientRect();
         const filterBox = document.querySelector("#board-filter")?.getBoundingClientRect();
-        const rangeBox = document.querySelector(".board-range-label")?.getBoundingClientRect();
-        const chatgpt = [...document.querySelectorAll(".range-pill")].find((pill) => pill.getAttribute("data-range") === "chatgpt");
-        const chatgptStyle = chatgpt ? getComputedStyle(chatgpt) : null;
+        const headingRangeBox = document.querySelector(".board-range-label")?.getBoundingClientRect();
         const sortEl = document.querySelector("#board-sort");
         const sortStyle = sortEl ? getComputedStyle(sortEl) : null;
+        const rangeStyle = rangeEl ? getComputedStyle(rangeEl) : null;
         const probe = document.createElement("span");
         probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;";
         document.body.appendChild(probe);
-        let chatgptFits = true;
+        let rangeFits = true;
         let sortFits = true;
-        if (chatgpt && chatgptStyle) {
-          probe.style.font = chatgptStyle.font;
-          probe.style.fontWeight = chatgptStyle.fontWeight;
-          probe.textContent = "ChatGPT";
-          const need = probe.getBoundingClientRect().width + parseFloat(chatgptStyle.paddingLeft) + parseFloat(chatgptStyle.paddingRight);
-          chatgptFits = need <= chatgpt.getBoundingClientRect().width + 0.5;
+        if (rangeEl && rangeStyle) {
+          probe.style.font = rangeStyle.font;
+          probe.style.fontWeight = rangeStyle.fontWeight;
+          probe.textContent = rangeEl.options[rangeEl.selectedIndex]?.text || "Since 2020 · COVID";
+          const chevron = 16;
+          const need = probe.getBoundingClientRect().width + parseFloat(rangeStyle.paddingLeft) + parseFloat(rangeStyle.paddingRight) + chevron;
+          rangeFits = need <= rangeEl.getBoundingClientRect().width + 1;
         }
         if (sortEl && sortStyle) {
           probe.style.font = sortStyle.font;
@@ -1663,16 +1697,16 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
           scrollWidth: document.documentElement.scrollWidth,
           kpis,
           pills,
-          rangePills,
+          rangeOptions,
+          rangeHeight: rangeBox?.height ?? 0,
+          rangeRight: rangeBox?.right ?? 0,
           sortHeight: sortBox?.height ?? 0,
           sortRight: sortBox?.right ?? 0,
           filterHeight: filterBox?.height ?? 0,
           filterRight: filterBox?.right ?? 0,
-          rangeLabelHeight: rangeBox?.height ?? 0,
-          rangeLabelRight: rangeBox?.right ?? 0,
-          chatgptPadLeft: chatgptStyle ? parseFloat(chatgptStyle.paddingLeft) : 0,
-          chatgptPadRight: chatgptStyle ? parseFloat(chatgptStyle.paddingRight) : 0,
-          chatgptFits,
+          rangeLabelHeight: headingRangeBox?.height ?? 0,
+          rangeLabelRight: headingRangeBox?.right ?? 0,
+          rangeFits,
           sortFits,
           sortText: sortEl?.options[sortEl.selectedIndex]?.text || "",
           rowsAboveFold: [...document.querySelectorAll(".ticker")].filter((row) => {

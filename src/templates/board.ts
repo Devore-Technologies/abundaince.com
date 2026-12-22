@@ -6,6 +6,8 @@ import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
 import {
   BOARD_EVENTS,
+  BOARD_RANGE_MENU,
+  CENTURY_BOARD_EVENTS,
   DEFAULT_RANGE,
   DEFAULT_SORT,
   MAX_BOARD_EVENTS,
@@ -24,6 +26,7 @@ import {
   maxStartCaption,
   publishedStartYear,
   rangeHeader,
+  rangeMenuLabel,
   shortMonthYear,
   sortablePercent,
   type BoardSortId,
@@ -254,22 +257,14 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   const selectedId = rows.some((row) => row.id === DEFAULT_SELECTED) ? DEFAULT_SELECTED : rows[0]?.id;
   const selected = rows.find((row) => row.id === selectedId);
   const selectedStart = selected ? maxStartCaption(publishedStartYear(firstPublished(selected.series)?.date)) : "";
+  const latestObs = boardAsOf([...(cpi && cpi.status === "available" ? [cpi] : []), ...rows.map((row) => row.series)]);
   const word = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
   const nav = sectionNav();
-  const ranges = [
-    ["1y", "1Y", "Last 12 months"],
-    ["chatgpt", "ChatGPT", "Since ChatGPT"],
-    ["2020", "2020", "Since 2020"],
-    ["max", "Max", "Since first reading"],
-  ] as const;
-  const rangePills = ranges.map(([id, label, full]) => {
+  const rangeOptions = BOARD_RANGE_MENU.map((id) => {
     const on = id === DEFAULT_RANGE;
-    if (id === "max") {
-      const aria = selectedStart ? `${full}, ${selectedStart}` : full;
-      const sub = `<span class="range-start" data-max-start>${escapeHtml(selectedStart)}</span>`;
-      return `<button type="button" class="range-pill" data-range="${id}" aria-pressed="${on ? "true" : "false"}" aria-label="${escapeHtml(aria)}"><span class="range-label">${escapeHtml(label)}</span>${sub}</button>`;
-    }
-    return `<button type="button" class="range-pill" data-range="${id}" aria-pressed="${on ? "true" : "false"}" aria-label="${escapeHtml(full)}"><span class="range-label">${escapeHtml(label)}</span></button>`;
+    const label = rangeMenuLabel(id, latestObs, id === "max" ? selectedStart : "");
+    const startAttr = id === "max" ? ` data-max-start="${escapeHtml(selectedStart)}"` : "";
+    return `<option value="${id}"${on ? " selected" : ""}${startAttr}>${escapeHtml(label)}</option>`;
   }).join("");
   const sorts = [
     ["increase", "Biggest increase"],
@@ -292,7 +287,7 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
     return `<button type="button" class="board-pill" data-filter="${id}" aria-pressed="${on ? "true" : "false"}">${escapeHtml(label)}</button>`;
   }).join("");
   const filterOptions = filters.map(([id, label], index) => `<option value="${id}"${index === 0 ? " selected" : ""}>${escapeHtml(label)}</option>`).join("");
-  const controls = `<div class="board-controls"><div class="range-pills" role="group" aria-label="Timeframe">${rangePills}</div><div class="board-toolbar"><div class="board-filter-wrap"><label class="sr-only" for="board-filter">Price category</label><select id="board-filter" class="board-filter-select">${filterOptions}</select>${CARET_ICON}</div><div class="board-filters" role="group" aria-label="Price category">${filterPills}</div><div class="board-sort"><label class="sr-only" for="board-sort">Sort prices</label><select id="board-sort" class="board-sort-select">${sortOptions}</select>${CARET_ICON}</div><button type="button" class="board-search-toggle" aria-label="Search prices" aria-expanded="false" aria-controls="board-search">${SEARCH_ICON}</button><label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off"></div></div>`;
+  const controls = `<div class="board-controls"><div class="board-toolbar"><div class="board-range-wrap"><label class="sr-only" for="board-range">Timeframe</label><select id="board-range" class="board-range-select" aria-label="Timeframe">${rangeOptions}</select>${CARET_ICON}</div><div class="board-filter-wrap"><label class="sr-only" for="board-filter">Price category</label><select id="board-filter" class="board-filter-select">${filterOptions}</select>${CARET_ICON}</div><div class="board-filters" role="group" aria-label="Price category">${filterPills}</div><div class="board-sort"><label class="sr-only" for="board-sort">Sort prices</label><select id="board-sort" class="board-sort-select">${sortOptions}</select>${CARET_ICON}</div><button type="button" class="board-search-toggle" aria-label="Search prices" aria-expanded="false" aria-controls="board-search">${SEARCH_ICON}</button><label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off"></div></div>`;
   const listHead = `<div class="board-list-head"><h2 class="board-heading">Price Board</h2><button type="button" class="board-range-label" aria-label="Percent change, biggest increase first. Activate for biggest drop">${escapeHtml(rangeHeader(DEFAULT_RANGE))}</button></div>`;
   const moreCount = Math.max(0, rows.length - BOARD_PREVIEW);
   const more = `<button type="button" class="board-more"${moreCount === 0 ? " hidden" : ""}>Show all ${rows.length} items (${moreCount} more)</button>`;
@@ -335,6 +330,7 @@ export interface CompactBoardData {
   chatgpt: string;
   events: { date: string; label: string }[];
   maxEvents: { date: string; label: string }[];
+  centuryEvents: { date: string; label: string }[];
   cpi: BoardPoint[];
   rows: CompactBoardRow[];
 }
@@ -374,13 +370,14 @@ export function compactBoardData(byId: Map<string, Series>): CompactBoardData | 
     chatgpt: "2022-11-01",
     events: BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     maxEvents: MAX_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
+    centuryEvents: CENTURY_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     cpi: cpi.observations.map((observation) => ({ date: observation.date, value: observation.value })),
     rows,
   };
 }
 
 export function boardDataFile(byId: Map<string, Series>): { url: string; path: string; json: string } {
-  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], maxEvents: [], cpi: [], rows: [] };
+  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], maxEvents: [], centuryEvents: [], cpi: [], rows: [] };
   const json = JSON.stringify(payload);
   const hash = createHash("sha256").update(json).digest("hex").slice(0, 16);
   const file = `board.${hash}.json`;
