@@ -7,11 +7,11 @@ import {
   annualizedFromPercent,
   annualizedPercent,
   boardAsOf,
-  changeFromRange,
+  changeFromBoardRange,
   fedTargetPace,
   formatAnnualRate,
   formatSignedPercent,
-  rangeFromDate,
+  round1,
   rangeSinceLabel,
   spanYears,
   type BoardRangeId,
@@ -104,8 +104,10 @@ export function paceGapCopy(
     && cpiAnnual != null
     && Number.isFinite(basketAnnual)
     && Number.isFinite(cpiAnnual);
-  if (useAnnual) return gapCopy(basketAnnual - cpiAnnual, true);
-  return gapCopy(basketGap(basketPct, cpiPct), false);
+  if (useAnnual) return gapCopy(round1(round1(basketAnnual) - round1(cpiAnnual)), true);
+  const total = basketGap(basketPct, cpiPct);
+  if (total == null) return gapCopy(total, false);
+  return gapCopy(round1(round1(basketPct!) - round1(cpiPct!)), false);
 }
 
 export function barWidths(basket: number | null, cpi: number | null): { basket: number; cpi: number } {
@@ -171,8 +173,7 @@ export function basketCardData(
   const cpiAnnual = emptyRangePercents();
   const years = emptyRangePercents();
   for (const range of BOARD_RANGES) {
-    const from = rangeFromDate(range, latest);
-    const change = changeFromRange(cpi, from);
+    const change = changeFromBoardRange(cpi, range, latest);
     cpiPercents[range] = finiteOrNull(change?.percent);
     if (change) {
       const span = spanYears(change.startDate, change.endDate);
@@ -181,7 +182,7 @@ export function basketCardData(
     }
     for (const item of items) {
       const series = byId.get(item.seriesId);
-      item.percents[range] = series ? finiteOrNull(changeFromRange(series, from)?.percent) : null;
+      item.percents[range] = series ? finiteOrNull(changeFromBoardRange(series, range, latest)?.percent) : null;
     }
   }
   const available = new Set(items.map((item) => item.id));

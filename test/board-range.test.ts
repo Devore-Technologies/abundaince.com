@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
+import { boardCompareChart, firstPublished, lastPublished, nearestPublished } from "../src/chart/index.ts";
 import { monthIndex } from "../src/schema/index.ts";
 import {
   alignedItemCpi,
   annualizedFromPercent,
   annualizedPercent,
   CAGR_MIN_YEARS,
+  changeFromBoardRange,
   changeFromRange,
   compareBoardSort,
   cpiChangeAt,
@@ -15,6 +16,8 @@ import {
   eventsInWindow,
   fedTargetPace,
   formatAnnualRate,
+  formatSignedPercent,
+  headlineAnnual,
   isRateSeries,
   kpiSinceLabel,
   maxStartCaption,
@@ -23,13 +26,16 @@ import {
   parseView,
   publishedStartYear,
   rangeFromDate,
+  rangeFromSeries,
   rangeHeader,
   rangeMenuLabel,
   rangeSinceLabel,
+  round1,
   sortBoardItems,
   spanYears,
   yearOverYearBars,
 } from "../src/templates/board-range.ts";
+import { formatMagnitude } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 
 describe("board range helpers", () => {
@@ -294,6 +300,118 @@ describe("board annualized percent", () => {
     assert.equal(isRateSeries({ units: "Percent", title: "30-year fixed mortgage rate" }), true);
     assert.equal(isRateSeries({ units: "U.S. dollars per month", title: "Mortgage payment" }), false);
     assert.equal(isRateSeries({ units: "Index 1982-84=100", title: "Official CPI" }), false);
+  });
+});
+
+describe("1y window uses each series' own 12-month-ago reading", () => {
+  const monthly = (id: string, last: string, values: Record<string, number | null>): ReturnType<typeof availableSeries> => {
+    const dates = Object.keys(values).sort();
+    return availableSeries({
+      id,
+      title: id,
+      frequency: "monthly",
+      observations: dates.map((date) => ({
+        date,
+        value: values[date] ?? null,
+        provenance: "source" as const,
+        ...(values[date] === null ? { note: "Data unavailable" } : {}),
+      })),
+      last_updated: last,
+    });
+  };
+
+  it("anchors Past year to latestMonth − 12, not a later board-wide as-of date", () => {
+    const cpi = monthly("cpi-u-headline", "2026-11-01", {
+      "2025-10-01": 323,
+      "2025-11-01": 324,
+      "2025-12-01": 325,
+      "2026-10-01": 335,
+      "2026-11-01": 336,
+    });
+    const homes = monthly("new-home-price", "2026-10-01", {
+      "2025-10-01": 400000,
+      "2025-11-01": 398000,
+      "2025-12-01": 395000,
+      "2026-09-01": 370000,
+      "2026-10-01": 368000,
+    });
+    const boardLatest = "2026-12-15";
+    assert.equal(rangeFromDate("1y", boardLatest), "2025-12-01");
+    assert.equal(rangeFromSeries("1y", cpi, boardLatest), "2025-11-01");
+    assert.equal(rangeFromSeries("1y", homes, boardLatest), "2025-10-01");
+    assert.equal(lastPublished(cpi)?.date, "2026-11-01");
+    assert.equal(lastPublished(homes)?.date, "2026-10-01");
+
+    const cpiChange = changeFromBoardRange(cpi, "1y", boardLatest);
+    const homeChange = changeFromBoardRange(homes, "1y", boardLatest);
+    assert.ok(cpiChange && homeChange);
+    assert.equal(cpiChange.startDate, "2025-11-01");
+    assert.equal(cpiChange.endDate, "2026-11-01");
+    assert.equal(spanYears(cpiChange.startDate, cpiChange.endDate), 1);
+    assert.equal(homeChange.startDate, "2025-10-01");
+    assert.equal(homeChange.endDate, "2026-10-01");
+    assert.equal(spanYears(homeChange.startDate, homeChange.endDate), 1);
+
+    const boardWideCpi = changeFromRange(cpi, rangeFromDate("1y", boardLatest));
+    assert.ok(boardWideCpi);
+    assert.equal(boardWideCpi.startDate, "2025-12-01");
+    assert.equal(spanYears(boardWideCpi.startDate, boardWideCpi.endDate), 11 / 12);
+
+    const cpiAnnual = annualizedPercent(cpiChange.start, cpiChange.end, cpiChange.startDate, cpiChange.endDate);
+    assert.ok(cpiAnnual !== null);
+    assert.equal(formatMagnitude(cpiChange.percent), formatMagnitude(cpiAnnual ?? Number.NaN));
+    const homeAnnual = annualizedPercent(homeChange.start, homeChange.end, homeChange.startDate, homeChange.endDate);
+    assert.ok(homeAnnual !== null);
+    assert.equal(formatMagnitude(homeChange.percent), formatMagnitude(homeAnnual ?? Number.NaN));
+    assert.equal(formatAnnualRate(headlineAnnual("1y", cpiChange.percent, cpiAnnual, 1)), formatSignedPercent(cpiChange.percent) + "/yr");
+  });
+
+  it("falls back to the nearest earlier published month when the exact year-ago month is unpublished", () => {
+    const series = monthly("college", "2026-11-01", {
+      "2025-09-01": 100,
+      "2025-10-01": 101,
+      "2025-11-01": null,
+      "2025-12-01": 104,
+      "2026-10-01": 110,
+      "2026-11-01": 112,
+    });
+    assert.equal(publishedStartYear(nearestPublished(series, "2025-11-01")?.date), 2025);
+    assert.equal(nearestPublished(series, "2025-11-01")?.date, "2025-10-01");
+    assert.equal(nearestPublished(series, "2025-11-01")?.value, 101);
+    const change = changeFromBoardRange(series, "1y", "2026-12-15");
+    assert.ok(change);
+    assert.equal(change.startDate, "2025-10-01");
+    assert.equal(change.endDate, "2026-11-01");
+    assert.equal(change.start, 101);
+    assert.equal(change.end, 112);
+    const interpolated = series.observations.some((observation) => observation.date === "2025-11-01" && observation.value !== null);
+    assert.equal(interpolated, false);
+  });
+
+  it("falls back to the nearest later published month when no earlier point exists", () => {
+    const series = monthly("short", "2026-11-01", {
+      "2025-11-01": null,
+      "2025-12-01": 100,
+      "2026-11-01": 110,
+    });
+    assert.equal(nearestPublished(series, "2025-11-01", { before: "2026-11-01" })?.date, "2025-12-01");
+    const change = changeFromBoardRange(series, "1y", "2026-12-15");
+    assert.ok(change);
+    assert.equal(change.startDate, "2025-12-01");
+    assert.equal(change.endDate, "2026-11-01");
+  });
+
+  it("on Past year, the left %/yr matches the right window % instead of a stretched CAGR", () => {
+    const percent = 3.7;
+    const stretched = annualizedPercent(100, 103.7, "2025-12-01", "2026-11-01");
+    assert.ok(stretched !== null);
+    assert.equal(formatMagnitude(stretched ?? 0) === formatMagnitude(percent), false);
+    assert.equal(formatAnnualRate(headlineAnnual("1y", percent, stretched, 11 / 12)), "+3.7%/yr");
+    assert.equal(formatAnnualRate(headlineAnnual("1y", percent, stretched, 1)), "+3.7%/yr");
+    assert.equal(headlineAnnual("2020", percent, stretched, 6.8), stretched);
+    assert.equal(round1(7.056548692356612), 7.1);
+    assert.equal(round1(3.9448411377089654), 3.9);
+    assert.equal(round1(round1(7.056548692356612) - round1(3.9448411377089654)), 3.2);
   });
 });
 

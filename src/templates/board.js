@@ -113,11 +113,54 @@
   }
 
   function rangeFrom(latest) {
-    if (range === "1y") return addMonths(`${latest.slice(0, 7)}-01`, -12);
+    if (range === "1y") return latest ? addMonths(`${latest.slice(0, 7)}-01`, -12) : undefined;
     if (range === "chatgpt") return "2022-11-01";
     if (range === "2020") return "2020-01-01";
     if (range === "2000") return "2000-01-01";
     return undefined;
+  }
+
+  function nearestPublishedPoint(points, from, before, frequency) {
+    if (!points || !from) return null;
+    const numbered = points.filter((point) => point.value !== null && Number.isFinite(point.value));
+    const month = from.slice(0, 7);
+    if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") {
+      const inMonth = numbered.filter((point) => point.date.startsWith(month) && (!before || point.date < before));
+      if (inMonth.length) return inMonth[inMonth.length - 1];
+    } else {
+      const exact = numbered.find((point) => point.date === from);
+      if (exact && (!before || exact.date < before)) return exact;
+    }
+    const target = Number(from.slice(0, 4)) * 12 + (Number(from.slice(5, 7)) - 1);
+    let best = null;
+    let bestDist = Infinity;
+    for (const point of numbered) {
+      if (before && point.date >= before) continue;
+      const index = Number(point.date.slice(0, 4)) * 12 + (Number(point.date.slice(5, 7)) - 1);
+      const dist = Math.abs(index - target);
+      if (!best || dist < bestDist || (dist === bestDist && point.date < best.date)) {
+        best = point;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
+
+  function windowBase(points, frequency) {
+    if (!points) return null;
+    if (range !== "1y") return basePoint(points, rangeFrom(data && data.latest), frequency);
+    const end = lastPoint(points);
+    if (!end || !end.date) return null;
+    const from = addMonths(`${end.date.slice(0, 7)}-01`, -12);
+    return nearestPublishedPoint(points, from, end.date, frequency);
+  }
+
+  function headlineAnnual(windowPercent, annual, years) {
+    if (range === "1y") {
+      if (windowPercent == null || !Number.isFinite(windowPercent)) return null;
+      if (years != null && Number.isFinite(years) && Math.abs(years - 1) <= 1.5 / 12) return windowPercent;
+    }
+    return annual != null && Number.isFinite(annual) ? annual : null;
   }
 
   function rangeHeader() {
@@ -188,6 +231,7 @@
   }
 
   function basePoint(points, from, frequency) {
+    if (!points) return null;
     const numbered = points.filter((point) => point.value !== null && Number.isFinite(point.value));
     if (!from) return numbered[0] || null;
     const month = from.slice(0, 7);
@@ -202,10 +246,12 @@
   }
 
   function lastPoint(points) {
+    if (!points) return null;
     return points.filter((point) => point.value !== null && Number.isFinite(point.value)).at(-1) || null;
   }
 
   function pointInMonth(points, date) {
+    if (!date) return null;
     const month = date.slice(0, 7);
     return points.filter((point) => point.value !== null && Number.isFinite(point.value) && point.date.startsWith(month)).at(-1) || null;
   }
@@ -329,7 +375,7 @@
 
   function yearlyBars(points, from, latest) {
     const numbered = points.filter((point) => point.value !== null && Number.isFinite(point.value));
-    if (numbered.length < 2) return [];
+    if (numbered.length < 2 || !latest) return [];
     const currentYear = Number(latest.slice(0, 4));
     const currentMonth = Number(latest.slice(5, 7));
     const startYear = from ? Number(from.slice(0, 4)) : Number(numbered[0].date.slice(0, 4));
@@ -375,10 +421,12 @@
   const MIN_X_LABEL_GAP = 44;
 
   function monthIndex(date) {
+    if (!date) return 0;
     return Number(date.slice(0, 4)) * 12 + (Number(date.slice(5, 7)) - 1);
   }
 
   function yearLabels(minDate, maxDate, xOf) {
+    if (!minDate || !maxDate) return [];
     const start = Number(minDate.slice(0, 4));
     const end = Number(maxDate.slice(0, 4));
     const labels = [];
@@ -468,10 +516,13 @@
       date: point.date,
       value: point.value === null ? null : (point.value / cpiBase.value - 1) * 100,
     }));
-    const dates = [...itemSeries, ...cpiSeries].map((point) => point.date);
+    const dates = [...itemSeries, ...cpiSeries].map((point) => point.date).filter(Boolean);
     if (from) dates.push(from);
     const last = lastPoint(itemPoints);
     if (last) dates.push(last.date);
+    if (!dates.length) {
+      return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"></svg>`, points: [] };
+    }
     const xMin = Math.min(...dates.map(dayNumber));
     const xMax = Math.max(...dates.map(dayNumber));
     const values = [...itemSeries, ...cpiSeries].flatMap((point) => (point.value === null ? [] : [point.value]));
@@ -654,15 +705,16 @@
   function paintBench() {
     const bench = board.querySelector(".board-bench");
     if (!bench || !data) return;
-    const from = rangeFrom(data.latest);
-    const itemBase = basePoint(data.cpi, from, "monthly");
+    const itemBase = windowBase(data.cpi, "monthly");
     const end = lastPoint(data.cpi);
-    if (!itemBase || !end || !(itemBase.value > 0) || !(end.value > 0)) return;
+    if (!itemBase || !end || !itemBase.date || !end.date || !(itemBase.value > 0) || !(end.value > 0)) return;
+    const from = range === "1y" ? itemBase.date : rangeFrom(data.latest);
     const percent = (end.value / itemBase.value - 1) * 100;
     const cheaper = percent < 0;
     const tone = cheaper ? "cheaper" : "pricier";
     const arrow = cheaper ? "▼" : "▲";
-    const annual = annualizedPercent(itemBase.value, end.value, itemBase.date, end.date);
+    const years = (monthIndex(end.date) - monthIndex(itemBase.date)) / 12;
+    const annual = headlineAnnual(percent, annualizedPercent(itemBase.value, end.value, itemBase.date, end.date), years);
     const figure = bench.querySelector(".ticker-figure");
     if (figure) {
       figure.innerHTML = `<span class="ticker-value ${tone}"><span aria-hidden="true">${arrow}</span> ${signed(percent)}</span><span class="ticker-index-note">BLS CPI-U</span>`;
@@ -670,7 +722,10 @@
     const spark = bench.querySelector(".ticker-spark");
     if (spark) spark.innerHTML = sparkline(data.cpi, from || itemBase.date, CPI, "6 4");
     const pace = bench.querySelector(".board-bench-pace");
-    if (pace) pace.textContent = `${formatAnnualRate(annual)} · ${FED_TARGET_PACE}`;
+    if (pace) {
+      const rate = formatAnnualRate(annual);
+      pace.textContent = rate === "n/a" ? FED_TARGET_PACE : `${rate} · ${FED_TARGET_PACE}`;
+    }
   }
 
   function tickerFigureHtml(row, end, percent, tone, arrow) {
@@ -720,13 +775,13 @@
   }
 
   function paintHost(host, row) {
-    const from = rangeFrom(data.latest);
-    const itemBase = basePoint(row.points, from, row.frequency);
+    const itemBase = windowBase(row.points, row.frequency);
     const end = lastPoint(row.points);
-    if (!itemBase || !end || itemBase.value === 0) {
+    if (!itemBase || !end || !itemBase.date || !end.date || itemBase.value === 0) {
       if (host.classList.contains("ticker")) host.removeAttribute("data-change");
       return;
     }
+    const from = range === "1y" ? itemBase.date : rangeFrom(data.latest);
     const percent = (end.value / itemBase.value - 1) * 100;
     const cheaper = percent < 0;
     const tone = cheaper ? "cheaper" : "pricier";
@@ -740,10 +795,12 @@
       const figure = host.querySelector(".ticker-figure");
       if (figure) figure.innerHTML = tickerFigureHtml(row, end, percent, tone, arrow);
       const spark = host.querySelector(".ticker-spark");
-      if (spark) spark.innerHTML = sparkline(row.points, from || itemBase.date, cheaper ? DOWN : UP);
-      const annual = row.rate || host.getAttribute("data-rate") === "true"
+      if (spark) spark.innerHTML = sparkline(row.points, itemBase.date, cheaper ? DOWN : UP);
+      const years = (monthIndex(end.date) - monthIndex(itemBase.date)) / 12;
+      const rawAnnual = row.rate || host.getAttribute("data-rate") === "true"
         ? null
         : annualizedPercent(itemBase.value, end.value, itemBase.date, end.date);
+      const annual = headlineAnnual(percent, rawAnnual, years);
       const pace = host.querySelector(".annual-rate");
       if (pace) pace.outerHTML = annualRateHtml(annual);
     }
@@ -785,7 +842,8 @@
 
   function eventsForRow(row) {
     const start = seriesStartDate(row) || "";
-    const from = rangeFrom(data.latest);
+    const itemBase = windowBase(row.points, row.frequency);
+    const from = range === "1y" ? (itemBase ? itemBase.date : rangeFrom(data.latest)) : rangeFrom(data.latest);
     const last = lastPoint(row.points);
     const useMax = range === "max" && start.slice(0, 4) < "2020";
     const catalog = useMax

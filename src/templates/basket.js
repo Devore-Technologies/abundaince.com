@@ -132,6 +132,10 @@
     return `▼ −${Math.abs(rounded).toFixed(1)}${unit} slower than official inflation`;
   }
 
+  function round1(value) {
+    return Math.round(value * 10) / 10;
+  }
+
   function paceGapCopy(basket, cpi, years, basketAnnual, officialAnnual) {
     const useAnnual = years != null
       && years >= CAGR_MIN_YEARS
@@ -139,8 +143,10 @@
       && officialAnnual != null
       && Number.isFinite(basketAnnual)
       && Number.isFinite(officialAnnual);
-    if (useAnnual) return gapCopy(basketAnnual - officialAnnual, true);
-    return gapCopy(basketGap(basket, cpi), false);
+    if (useAnnual) return gapCopy(round1(round1(basketAnnual) - round1(officialAnnual)), true);
+    const total = basketGap(basket, cpi);
+    if (total == null) return gapCopy(total, false);
+    return gapCopy(round1(round1(basket) - round1(cpi)), false);
   }
 
   function barWidths(basket, cpi) {

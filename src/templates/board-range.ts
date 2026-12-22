@@ -1,6 +1,6 @@
 /** Timeframe presets and yearly bars for the Price Board. */
 
-import { firstPublished, publishedBase } from "../chart/index.ts";
+import { firstPublished, lastPublished, nearestPublished, publishedBase } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
 import { addMonths, monthIndex } from "../schema/index.ts";
 import { formatMagnitude, percentChange, type SinceBase } from "./stats.ts";
@@ -107,6 +107,15 @@ export function rangeFromDate(range: BoardRangeId, latest: string): string | und
   return undefined;
 }
 
+/** 1y uses this series' last published month, not a later board-wide as-of date. */
+export function rangeFromSeries(range: BoardRangeId, series: Series, boardLatest: string): string | undefined {
+  if (range === "1y") {
+    const last = lastPublished(series);
+    return last ? rangeFromDate("1y", last.date) : rangeFromDate("1y", boardLatest);
+  }
+  return rangeFromDate(range, boardLatest);
+}
+
 export function rangeHeader(range: BoardRangeId): string {
   if (range === "1y") return "LAST 12 MONTHS";
   if (range === "chatgpt") return "SINCE NOV 2022";
@@ -176,6 +185,28 @@ export function changeFromRange(series: Series, from: string | undefined): Since
   };
 }
 
+/** Percent change for a board timeframe. Past year is latestMonth − 12 on this series. */
+export function changeFromBoardRange(series: Series, range: BoardRangeId, boardLatest: string): SinceBase | null {
+  if (range === "1y") {
+    const last = lastPublished(series);
+    if (!last) return null;
+    const target = rangeFromDate("1y", last.date);
+    if (!target) return null;
+    const base = nearestPublished(series, target, { before: last.date });
+    if (!base) return null;
+    return {
+      id: series.id,
+      label: series.title,
+      percent: percentChange(base.value, last.value),
+      startDate: base.date,
+      endDate: last.date,
+      start: base.value,
+      end: last.value,
+    };
+  }
+  return changeFromRange(series, rangeFromDate(range, boardLatest));
+}
+
 export interface YearBar {
   year: number;
   label: string;
@@ -220,6 +251,27 @@ function lastInYear(published: readonly { date: string; value: number }[], year:
 export function formatSignedPercent(value: number): string {
   const sign = value < 0 ? "−" : "+";
   return `${sign}${formatMagnitude(value)}`;
+}
+
+export function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+/**
+ * On Past year, the window % is already a year. Show that figure as /yr
+ * so the left subtitle cannot disagree with the right headline.
+ */
+export function headlineAnnual(
+  range: BoardRangeId,
+  windowPercent: number | null | undefined,
+  annual: number | null | undefined,
+  years: number | null | undefined,
+): number | null {
+  if (range === "1y") {
+    if (windowPercent == null || !Number.isFinite(windowPercent)) return null;
+    if (years != null && Number.isFinite(years) && Math.abs(years - 1) <= 1.5 / 12) return windowPercent;
+  }
+  return annual != null && Number.isFinite(annual) ? annual : null;
 }
 
 /** Exact elapsed years between two ISO dates, using published month indexes. */

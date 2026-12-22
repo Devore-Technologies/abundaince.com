@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
-import { annualizedPercent, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate } from "../src/templates/board-range.ts";
+import { annualizedPercent, changeFromBoardRange, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate, spanYears } from "../src/templates/board-range.ts";
 import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
@@ -552,7 +552,7 @@ describe("snappy price board", () => {
     const cpi = byId.get("cpi-u-headline");
     assert.ok(beef && cpi);
     const payload = JSON.parse(board.json) as { latest: string };
-    const y1 = changeFromRange(beef, rangeFromDate("1y", payload.latest));
+    const y1 = changeFromBoardRange(beef, "1y", payload.latest);
     const chatgpt = changeFromRange(beef, rangeFromDate("chatgpt", payload.latest));
     const since2020 = changeFromRange(beef, rangeFromDate("2020", payload.latest));
     assert.ok(y1 && chatgpt && since2020);
@@ -605,6 +605,15 @@ describe("snappy price board", () => {
     assert.match(measured.benchAfter1y, /Official inflation \(CPI\)/);
     assert.match(measured.benchAfter1y, /Fed target 2%/);
     assert.match(measured.benchAfter1y, /BLS CPI-U/);
+    assert.equal(spanYears(y1.startDate, y1.endDate), 1);
+    const cpi1y = changeFromBoardRange(cpi, "1y", payload.latest);
+    assert.ok(cpi1y);
+    assert.equal(spanYears(cpi1y.startDate, cpi1y.endDate), 1);
+    assert.equal(measured.benchLeft1y, measured.benchRight1y, `CPI bench ${measured.benchPace1y} vs ${measured.benchValue1y}`);
+    assert.ok(measured.rowParity1y.length >= 4, "need Past year rows");
+    for (const row of measured.rowParity1y) {
+      assert.equal(row.left, row.right, `${row.id} left ${row.leftText} vs right ${row.rightText}`);
+    }
   });
 
   it("keeps expanded New-home price Max CPI percents equal, event labels apart, and the scrub line in the plot", async (t) => {
@@ -732,6 +741,11 @@ async function measureInteractive(
   restText: string;
   annualAfter1y: string;
   benchAfter1y: string;
+  benchPace1y: string;
+  benchValue1y: string;
+  benchLeft1y: number | null;
+  benchRight1y: number | null;
+  rowParity1y: { id: string; leftText: string; rightText: string; left: number | null; right: number | null }[];
 }> {
   const httpPort = await freePort();
   const server = createServer((request, response) => {
@@ -833,7 +847,7 @@ async function measureInteractive(
     const result = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
         const errors = [];
-        window.addEventListener("error", (event) => errors.push(String(event.message || event.error)));
+        window.addEventListener("error", (event) => errors.push(String((event.error && event.error.stack) || event.message || event.error)));
         const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         const beef = document.querySelector('[data-id="beef"]');
         for (let step = 0; step < 25 && !(beef && beef._boardPoints && beef._boardPoints.length); step += 1) await pause(100);
@@ -867,6 +881,19 @@ async function measureInteractive(
         const badgeAfter1y = badge();
         const annualAfter1y = beef.querySelector(".annual-rate")?.textContent.replace(/\\s+/g, " ").trim() || "";
         const benchAfter1y = document.querySelector(".board-bench")?.textContent.replace(/\\s+/g, " ").trim() || "";
+        const parseTenth = (text) => {
+          const match = String(text).replace(/−/g, "-").match(/([+-]?\\d+\\.\\d)/);
+          return match ? Number(match[1]) : null;
+        };
+        const bench = document.querySelector(".board-bench");
+        const benchPace1y = bench?.querySelector(".board-bench-pace")?.textContent.replace(/\\s+/g, " ").trim() || "";
+        const benchValue1y = bench?.querySelector(".ticker-value")?.textContent.replace(/\\s+/g, " ").trim() || "";
+        const rowParity1y = ["beef", "college", "childcare", "mortgage-payment-median-home", "new-home-price"].map((id) => {
+          const node = document.querySelector('[data-id="' + id + '"]');
+          const leftText = node?.querySelector(".annual-rate")?.textContent.replace(/\\s+/g, " ").trim() || "";
+          const rightText = (node?.querySelector(".change-pill") || node?.querySelector(".ticker-value"))?.textContent.replace(/\\s+/g, " ").trim() || "";
+          return { id, leftText, rightText, left: parseTenth(leftText), right: parseTenth(rightText) };
+        });
         const chartHas2020After1y = /\\b2020\\b/.test(labels());
         const y1Boxes = xLabelBoxes();
         setRange("chatgpt");
@@ -924,6 +951,11 @@ async function measureInteractive(
           restText,
           annualAfter1y,
           benchAfter1y,
+          benchPace1y,
+          benchValue1y,
+          benchLeft1y: parseTenth(benchPace1y),
+          benchRight1y: parseTenth(benchValue1y),
+          rowParity1y,
         };
       })()`,
       awaitPromise: true,
@@ -1075,7 +1107,7 @@ async function measureSort(
     const result = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
         const errors = [];
-        window.addEventListener("error", (event) => errors.push(String(event.message || event.error)));
+        window.addEventListener("error", (event) => errors.push(String((event.error && event.error.stack) || event.message || event.error)));
         const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         const beef = document.querySelector('[data-id="beef"]');
         for (let step = 0; step < 25 && !(beef && beef._boardPoints && beef._boardPoints.length); step += 1) await pause(100);
@@ -1378,7 +1410,7 @@ async function measureHomeChart(
     const result = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
         const errors = [];
-        window.addEventListener("error", (event) => errors.push(String(event.message || event.error)));
+        window.addEventListener("error", (event) => errors.push(String((event.error && event.error.stack) || event.message || event.error)));
         const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
         function luminance(color) {
           const match = color.match(/rgba?\\((\\d+),\\s*(\\d+),\\s*(\\d+)/);
