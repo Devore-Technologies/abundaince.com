@@ -1146,6 +1146,10 @@ body.board .section-nav a:hover {
   line-height: 1.35;
 }
 
+.board-readout-cpi {
+  white-space: nowrap;
+}
+
 .board-plot {
   position: relative;
   touch-action: pan-y;

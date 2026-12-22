@@ -323,7 +323,7 @@ function drawerBody(row: BoardRow, cpi: Series | undefined): string {
     ? boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360, events)
     : null;
   const charts = cpi && cpi.status === "available" && chart
-    ? `<div class="board-chart-card"><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total change</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div><p class="board-readout">${escapeHtml(readoutLine(row, cpiChange))}</p><div class="board-plot"><div class="board-crosshair" hidden aria-hidden="true"></div><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes">${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
+    ? `<div class="board-chart-card"><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total change</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div><p class="board-readout">${readoutLine(row, cpiChange)}</p><div class="board-plot"><div class="board-crosshair" hidden aria-hidden="true"></div><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes">${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
     : "";
   const href = SECTION_HREF[row.series.section] ?? "/";
   const sectionLabel = row.group === "ai" ? "All AI prices" : row.group === "housing" ? "Housing charts" : "Household prices";
@@ -346,7 +346,7 @@ function readoutLine(row: BoardRow, cpiChange: SinceBase | null): string {
   const arrow = row.cheaper ? "↓" : "↑";
   const change = `${arrow} ${formatSignedPercent(row.change.percent)} since ${shortMonthYear(row.change.startDate)}`;
   const cpi = cpiChange ? `CPI ${formatSignedPercent(cpiChange.percent)}` : "CPI";
-  return `${when} · ${price} · ${change} · ${cpi}`;
+  return `${escapeHtml(when)} · ${escapeHtml(price)} · ${escapeHtml(change)} · <span class="board-readout-cpi">${escapeHtml(cpi)}</span>`;
 }
 
 function legendHtml(items: { label: string; color: string; dash: string; dots: boolean }[]): string {

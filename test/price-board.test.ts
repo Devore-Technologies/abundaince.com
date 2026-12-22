@@ -160,6 +160,7 @@ describe("snappy price board", () => {
     assert.match(html, />By year</);
     assert.match(html, /SINCE JAN 2020/);
     assert.match(html, /class="board-readout"/);
+    assert.match(html, /class="board-readout-cpi"/);
     assert.match(html, /class="board-plot"/);
     assert.match(html, /data-board-src="\/data\/board\.[a-f0-9]{16}\.json"/);
     assert.equal(html.includes('class="chart-data"'), false);
@@ -217,7 +218,7 @@ describe("snappy price board", () => {
     assert.match(beefRow, /ChatGPT '22/);
     assert.match(beefRow, /stroke-dasharray="2 5"/);
     assert.match(beefRow, /class="board-readout"/);
-    assert.match(beefRow, /Nov 2026 · \$6\.76\/lb · ↑ \+74\.0% since Jan 2020 · CPI \+30\.3%/);
+    assert.match(beefRow, /Nov 2026 · \$6\.76\/lb · ↑ \+74\.0% since Jan 2020 · <span class="board-readout-cpi">CPI \+30\.3%<\/span>/);
     assert.equal(beefRow.includes('class="chart-data"'), false);
     const beefLabelX = Number(beefRow.match(/<text class="line-label" x="([\d.]+)"[^>]*>Ground beef/)?.[1]);
     const plotRight = Number(beefRow.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
@@ -251,6 +252,7 @@ describe("snappy price board", () => {
     assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
     assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
     assert.match(css, /touch-action:\s*pan-y/);
+    assert.match(css, /\.board-readout-cpi \{[\s\S]*white-space:\s*nowrap/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
 
     const sources = pages.find((page) => page.path === "sources/index.html");
@@ -277,6 +279,7 @@ describe("snappy price board", () => {
     assert.match(boardScript, /data-range/);
     assert.match(boardScript, /data-view/);
     assert.match(boardScript, /YTD \(partial\)/);
+    assert.match(boardScript, /MIN_X_LABEL_GAP/);
   });
 
   it("keeps the 390px board inside the viewport, with unclipped KPI cards and 44px tap targets", async (t) => {
@@ -373,6 +376,14 @@ describe("snappy price board", () => {
     assert.equal(measured.chartHas2020After1y, false);
     assert.match(measured.urlAfterChatgpt, /[?&]range=chatgpt/);
     assert.match(measured.badgeAfterChatgpt, new RegExp(formatMagnitude(chatgpt.percent).replace(".", "\\.")));
+    assert.ok(measured.chatgptLabels.length >= 1, "Since ChatGPT should keep at least one year tick");
+    assert.equal(measured.chatgptLabels.join("").includes("202223"), false, `colliding year ticks ${measured.chatgptLabels.join(",")}`);
+    assert.equal(measured.chatgptLabelOverlap, false, `Since ChatGPT x-labels overlap: ${JSON.stringify(measured.chatgptBoxes)}`);
+    for (let index = 1; index < measured.chatgptXs.length; index += 1) {
+      const gap = measured.chatgptXs[index] - measured.chatgptXs[index - 1];
+      assert.ok(gap >= 44, `Since ChatGPT SVG tick gap ${gap.toFixed(1)} between ${measured.chatgptLabels[index - 1]} and ${measured.chatgptLabels[index]}`);
+    }
+    assert.equal(measured.y1LabelOverlap, false, `1Y x-labels overlap: ${JSON.stringify(measured.y1Boxes)}`);
     assert.match(measured.urlAfterYearly, /view=yearly/);
     assert.equal(measured.yearlyHasUp, true);
     assert.equal(measured.yearlyHasDown, true);
@@ -400,6 +411,13 @@ async function measureInteractive(
   chartHas2020After1y: boolean;
   urlAfterChatgpt: string;
   badgeAfterChatgpt: string;
+  chatgptLabels: string[];
+  chatgptBoxes: { text: string; left: number; right: number; x: number }[];
+  chatgptCenters: number[];
+  chatgptXs: number[];
+  chatgptLabelOverlap: boolean;
+  y1Boxes: { text: string; left: number; right: number }[];
+  y1LabelOverlap: boolean;
   urlAfterYearly: string;
   yearlyHasUp: boolean;
   yearlyHasDown: boolean;
@@ -496,15 +514,27 @@ async function measureInteractive(
           const figure = [...beef.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || beef.querySelector("figure.board-chart");
           return [...(figure?.querySelectorAll(".x-label") || [])].map((item) => item.textContent).join(" ");
         }
+        function xLabelBoxes() {
+          const figure = [...beef.querySelectorAll("figure.board-chart")].find((item) => item.offsetParent !== null) || beef.querySelector("figure.board-chart");
+          return [...(figure?.querySelectorAll("text.x-label") || [])].map((item) => {
+            const box = item.getBoundingClientRect();
+            return { text: item.textContent || "", left: box.left, right: box.right, x: Number(item.getAttribute("x")) };
+          });
+        }
+        function boxesOverlap(boxes) {
+          return boxes.some((box, index) => index > 0 && box.left < boxes[index - 1].right - 0.5);
+        }
         pill("1y")?.click();
         await pause(50);
         const urlAfter1y = location.href;
         const badgeAfter1y = badge();
         const chartHas2020After1y = /\\b2020\\b/.test(labels());
+        const y1Boxes = xLabelBoxes();
         pill("chatgpt")?.click();
         await pause(50);
         const urlAfterChatgpt = location.href;
         const badgeAfterChatgpt = badge();
+        const chatgptBoxes = xLabelBoxes();
         viewPill("yearly")?.click();
         await pause(50);
         const urlAfterYearly = location.href;
@@ -530,6 +560,13 @@ async function measureInteractive(
           chartHas2020After1y,
           urlAfterChatgpt,
           badgeAfterChatgpt,
+          chatgptLabels: chatgptBoxes.map((box) => box.text),
+          chatgptBoxes,
+          chatgptCenters: chatgptBoxes.map((box) => (box.left + box.right) / 2),
+          chatgptXs: chatgptBoxes.map((box) => box.x),
+          chatgptLabelOverlap: boxesOverlap(chatgptBoxes),
+          y1Boxes,
+          y1LabelOverlap: boxesOverlap(y1Boxes),
           urlAfterYearly,
           yearlyHasUp: yearlySvg.includes("yoy-bar up") || yearlySvg.includes('fill="#C2410C"') || yearlySvg.includes('fill="#c2410c"'),
           yearlyHasDown: yearlySvg.includes("yoy-bar down") || yearlySvg.includes("yoy-hatch") || yearlySvg.includes("#0F766E") || yearlySvg.includes("#0f766e"),
