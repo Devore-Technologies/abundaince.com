@@ -190,14 +190,29 @@ async function measureNav(chromePath: string, url: string, width: number): Promi
     "--headless=new",
     "--disable-gpu",
     "--no-sandbox",
+    "--disable-dev-shm-usage",
     "--hide-scrollbars",
+    "--remote-allow-origins=*",
+    `--remote-debugging-address=127.0.0.1`,
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${userData}`,
     `--window-size=${width},900`,
     "about:blank",
   ], { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  chrome.stdout?.on("data", (chunk) => {
+    stdout += String(chunk);
+  });
+  chrome.stderr?.on("data", (chunk) => {
+    stderr += String(chunk);
+  });
   try {
-    const page = await waitForPage(port);
+    const page = await waitForPage(port, () => {
+      if (chrome.exitCode !== null) {
+        throw new Error(`chrome exited early (code ${chrome.exitCode}): ${stderr.trim() || stdout.trim() || "no output"}`);
+      }
+    });
     const cdp = await openCdp(page.webSocketDebuggerUrl);
     await cdp.send("Page.enable");
     await cdp.send("Runtime.enable");
@@ -223,8 +238,15 @@ async function measureNav(chromePath: string, url: string, width: number): Promi
     cdp.close();
     if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
     return result.result.value;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const logs = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
+    const exitText = chrome.exitCode !== null
+      ? ` chrome exited (code ${chrome.exitCode}, signal ${chrome.signalCode}).`
+      : "";
+    throw new Error(`${reason}.${exitText}${logs ? ` Chrome output:\n${logs}` : ""}`);
   } finally {
-    chrome.kill("SIGTERM");
+    if (chrome.exitCode === null) chrome.kill("SIGTERM");
   }
 }
 
@@ -241,8 +263,10 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-async function waitForPage(port: number): Promise<{ webSocketDebuggerUrl: string }> {
-  for (let index = 0; index < 40; index += 1) {
+async function waitForPage(port: number, onTick?: () => void): Promise<{ webSocketDebuggerUrl: string }> {
+  const deadline = Date.now() + 25_000;
+  while (Date.now() < deadline) {
+    onTick?.();
     try {
       const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then((response) => response.json()) as { type?: string; webSocketDebuggerUrl?: string }[];
       const page = pages.find((item) => item.type === "page" && item.webSocketDebuggerUrl) ?? pages.find((item) => item.webSocketDebuggerUrl);
@@ -250,7 +274,7 @@ async function waitForPage(port: number): Promise<{ webSocketDebuggerUrl: string
     } catch {
       // chrome is still booting
     }
-    await wait(150);
+    await wait(200);
   }
   throw new Error("chrome did not open a page target");
 }
