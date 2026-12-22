@@ -1,0 +1,156 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
+import { eventMarksOverlap, placeEventLabels, type PlacedEvent } from "../src/chart/events.ts";
+import type { Series } from "../src/schema/index.ts";
+import { BOARD_IDS, boardItemName } from "../src/templates/board.ts";
+import {
+  BOARD_EVENTS,
+  BOARD_RANGES,
+  alignedItemCpi,
+  rangeFromDate,
+} from "../src/templates/board-range.ts";
+import { boardScript, renderSite, stylesheet } from "../src/templates/index.ts";
+import { formatMagnitude } from "../src/templates/stats.ts";
+import { validateSeries } from "../src/validate/index.ts";
+
+async function loadSeries(): Promise<Series[]> {
+  const directory = path.join(process.cwd(), "data", "series");
+  const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+  const series: Series[] = [];
+  for (const file of files) {
+    const parsed = JSON.parse(await readFile(path.join(directory, file), "utf8")) as Series;
+    assert.deepEqual(validateSeries(parsed, file), [], file);
+    series.push(parsed);
+  }
+  return series;
+}
+
+function ticker(html: string, id: string): string {
+  const start = html.indexOf(`data-id="${id}"`);
+  assert.ok(start >= 0, id);
+  const article = html.lastIndexOf("<article", start);
+  const end = html.indexOf("</article>", start);
+  assert.ok(article >= 0 && end > article, id);
+  return html.slice(article, end + "</article>".length);
+}
+
+function svgEventLabels(svg: string): PlacedEvent[] {
+  return [...svg.matchAll(/<text class="event-label" x="([\d.]+)" y="([\d.]+)" text-anchor="(start|middle|end)"[^>]*>([^<]*)<\/text>/g)].map((match) => ({
+    x: Number(match[1]),
+    y: Number(match[2]),
+    anchor: (match[3] ?? "middle") as PlacedEvent["anchor"],
+    label: match[4] ?? "",
+    tier: 0,
+    hidden: false,
+  }));
+}
+
+function cpiFromDrawer(rowHtml: string): { subtitle: string; readout: string } {
+  const subtitle = rowHtml.match(/compared with [↑↓] ([+\−]\d+\.\d%) for official CPI/)?.[1] ?? "";
+  const readout = rowHtml.match(/board-readout-cpi">CPI ([+\−]\d+\.\d%)/)?.[1] ?? "";
+  return { subtitle, readout };
+}
+
+describe("event marker placement", () => {
+  it("never lets two event labels occupy the same pixels when marks sit under 78px apart", () => {
+    const placed = placeEventLabels(
+      [
+        { date: "2020-03-01", label: "COVID '20" },
+        { date: "2022-11-01", label: "ChatGPT '22" },
+      ],
+      (date) => (date.startsWith("2020") ? 100 : 109),
+      { width: 360, left: 48, right: 102, top: 44 },
+      "1963-01-01",
+      "2026-10-01",
+    );
+    assert.equal(placed.length, 2);
+    assert.equal(eventMarksOverlap(placed), false);
+    const shown = placed.filter((item) => !item.hidden && item.label);
+    if (shown.length === 2) {
+      assert.notEqual(shown[0]?.y, shown[1]?.y, "close labels must sit on two tiers");
+    }
+  });
+
+  it("keeps COVID and ChatGPT from colliding on New-home price Max at 360 and 720", async () => {
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const item = byId.get("new-home-price");
+    const cpi = byId.get("cpi-u-headline");
+    assert.ok(item && cpi);
+    const from = firstPublished(item)?.date;
+    assert.ok(from);
+    for (const size of [360, 720] as const) {
+      const svg = boardCompareChart(item, { ...cpi, title: "Official CPI" }, from, size, [...BOARD_EVENTS]).svg;
+      const labels = svgEventLabels(svg);
+      assert.ok(labels.length >= 1, `${size}px missing event labels`);
+      assert.equal(eventMarksOverlap(labels), false, `${size}px overlap ${JSON.stringify(labels)}`);
+      assert.match(svg, /class="event-mark"/);
+      assert.match(svg, /fill="var\(--muted\)"/);
+    }
+  });
+});
+
+describe("subtitle CPI matches default readout CPI", () => {
+  it("matches to the decimal for every board series and timeframe", async () => {
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const cpi = byId.get("cpi-u-headline");
+    assert.ok(cpi);
+    const latest = [...cpi.observations].reverse().find((observation) => observation.value !== null)?.date ?? "";
+    let checked = 0;
+    for (const id of BOARD_IDS) {
+      const item = byId.get(id);
+      if (!item || item.status !== "available") continue;
+      for (const range of BOARD_RANGES) {
+        const aligned = alignedItemCpi(item, cpi, rangeFromDate(range, latest));
+        if (!aligned) continue;
+        const from = aligned.startDate;
+        const chart = boardCompareChart(item, { ...cpi, title: "Official CPI" }, from, 360);
+        const last = [...chart.points].reverse().find((point) => point.seriesIndex === 0 && point.cpiPercent != null);
+        assert.ok(last, `${id} ${range} missing last overlapping CPI point`);
+        assert.equal(last.cpiPercent, aligned.cpiPercent, `${id} ${range}: last-point CPI ${last.cpiPercent} vs aligned ${aligned.cpiPercent}`);
+        const subtitle = formatMagnitude(aligned.cpiPercent);
+        const readout = formatMagnitude(last.cpiPercent ?? Number.NaN);
+        assert.equal(subtitle, readout, `${id} ${range}: subtitle CPI ${subtitle} vs readout ${readout}`);
+        checked += 1;
+      }
+    }
+    assert.ok(checked >= BOARD_IDS.length, `only checked ${checked} series/range pairs`);
+  });
+
+  it("prints the same CPI percent in the expanded drawer subtitle and readout on the default home page", async () => {
+    const series = await loadSeries();
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    for (const id of BOARD_IDS) {
+      if (!home.html.includes(`data-id="${id}"`)) continue;
+      const row = ticker(home.html, id);
+      const pair = cpiFromDrawer(row);
+      assert.equal(pair.subtitle, pair.readout, `${boardItemName(id)} subtitle ${pair.subtitle} vs readout ${pair.readout}`);
+      if (pair.subtitle) assert.match(pair.subtitle, /\d+\.\d%/);
+    }
+  });
+});
+
+describe("expanded chart CSS and script guards", () => {
+  it("pins board theme tokens, clips the crosshair, and uses :focus-visible instead of :focus rings", () => {
+    assert.match(stylesheet, /body\.board \{[\s\S]*--chart-surface:\s*#faf8f3/);
+    assert.match(stylesheet, /body\.board \{[\s\S]*--ink:\s*#1c2824/);
+    assert.match(stylesheet, /body\.board \{[\s\S]*--muted:\s*#3e4c47/);
+    assert.match(stylesheet, /\.board-chart-card \.chart-sizes \{[\s\S]*overflow:\s*hidden/);
+    assert.match(stylesheet, /body\.board \.ticker-drawer figure\.chart \{[\s\S]*overflow:\s*hidden/);
+    assert.match(stylesheet, /body\.board \.board-legend[\s\S]*color:\s*var\(--ink\)/);
+    assert.match(stylesheet, /figure\.chart:focus \{[\s\S]*outline:\s*none/);
+    assert.match(stylesheet, /figure\.chart:focus-visible \{[\s\S]*outline:\s*2px solid var\(--focus\)/);
+    assert.equal(/figure\.chart:focus\s*\{[^}]*outline:\s*3px/.test(stylesheet), false);
+    assert.match(boardScript, /placeEventLabels/);
+    assert.match(boardScript, /alignedCpiPercent/);
+    assert.match(boardScript, /data-plot-top/);
+    assert.match(boardScript, /data-plot-bottom/);
+    assert.match(boardScript, /EVENT_TOP/);
+  });
+});

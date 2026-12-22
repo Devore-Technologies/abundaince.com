@@ -8,14 +8,19 @@
   const rangeLabel = board.querySelector(".board-range-label");
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const FONT = "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif";
-  const INK = "#1c2824";
-  const MUTED = "#3e4c47";
-  const GRID = "#ddd6c8";
-  const CPI = "#5c6770";
+  const INK = "var(--ink)";
+  const MUTED = "var(--muted)";
+  const GRID = "var(--grid)";
+  const CPI = "var(--cpi-line)";
   const UP = "#c2410c";
   const DOWN = "#0f766e";
-  const EVENT = "#334155";
-  const ZERO = "#334155";
+  const EVENT = "var(--muted)";
+  const ZERO = "var(--muted)";
+  const EVENT_TOP = 44;
+  const EVENT_FONT = 11;
+  const EVENT_EM = 0.62;
+  const EVENT_MIN_GAP = 8;
+  const EVENT_TIER_GAP = 16;
   let data = null;
   let range = "2020";
   let view = "total";
@@ -104,6 +109,72 @@
 
   function lastPoint(points) {
     return points.filter((point) => point.value !== null && Number.isFinite(point.value)).at(-1) || null;
+  }
+
+  function pointInMonth(points, date) {
+    const month = date.slice(0, 7);
+    return points.filter((point) => point.value !== null && Number.isFinite(point.value) && point.date.startsWith(month)).at(-1) || null;
+  }
+
+  function alignedCpiPercent(cpiPoints, startDate, endDate, itemPoints) {
+    const candidates = (itemPoints && itemPoints.length ? itemPoints : [{ date: endDate, value: 1 }])
+      .filter((point) => point.value !== null && point.date >= startDate && point.date <= endDate);
+    for (let index = candidates.length - 1; index >= 0; index -= 1) {
+      const at = candidates[index];
+      const base = pointInMonth(cpiPoints, startDate);
+      const end = pointInMonth(cpiPoints, at.date);
+      if (!base || !end || !base.value) continue;
+      return (end.value / base.value - 1) * 100;
+    }
+    return null;
+  }
+
+  function eventLabelWidth(label) {
+    return Math.max(label.length * EVENT_FONT * EVENT_EM, 24);
+  }
+
+  function abbreviateEvent(label) {
+    if (label.startsWith("ChatGPT")) return "GPT '22";
+    if (label.startsWith("COVID")) return "COVID";
+    const cut = label.replace(/\s+'?\d{2}$/, "").trim();
+    return cut && cut !== label ? cut : label;
+  }
+
+  function placeEventLabels(events, xOf, frame, minDate, maxDate) {
+    const plotRight = frame.width - frame.right;
+    const visible = (events || [])
+      .filter((event) => event.date >= minDate && event.date <= maxDate)
+      .map((event) => ({ ...event, x: xOf(event.date) }))
+      .filter((event) => event.x >= frame.left - 1 && event.x <= plotRight + 1)
+      .sort((left, right) => left.x - right.x);
+    const occupied = [];
+    const placed = [];
+    const lowerY = frame.top - 6;
+    const upperY = frame.top - 6 - EVENT_TIER_GAP;
+    const boxFor = (x, label, anchor) => {
+      const width = eventLabelWidth(label);
+      if (anchor === "start") return { left: x, right: x + width };
+      if (anchor === "end") return { left: x - width, right: x };
+      return { left: x - width / 2, right: x + width / 2 };
+    };
+    const taken = (box, tier) => occupied.some((other) => other.tier === tier && box.left < other.right + EVENT_MIN_GAP && other.left < box.right + EVENT_MIN_GAP);
+    for (const event of visible) {
+      const anchor = event.x < frame.left + 36 ? "start" : event.x > plotRight - 36 ? "end" : "middle";
+      const candidates = [event.label, abbreviateEvent(event.label)].filter((label, index, list) => list.indexOf(label) === index);
+      let chosen = null;
+      for (const label of candidates) {
+        for (const tier of [1, 0]) {
+          const box = boxFor(event.x, label, anchor);
+          if (taken(box, tier)) continue;
+          chosen = { x: event.x, y: tier === 1 ? lowerY : upperY, label, anchor, tier, hidden: false };
+          occupied.push({ ...box, tier });
+          break;
+        }
+        if (chosen) break;
+      }
+      placed.push(chosen || { x: event.x, y: lowerY, label: "", anchor, tier: 1, hidden: true });
+    }
+    return placed;
   }
 
   function lastInYear(points, year) {
@@ -210,12 +281,15 @@
 
   function lineChart(itemPoints, cpiPoints, from, size, events, name, frequency) {
     const itemBase = basePoint(itemPoints, from, frequency);
-    const cpiBase = itemBase ? basePoint(cpiPoints, itemBase.date, "monthly") : basePoint(cpiPoints, from, "monthly");
+    const cpiBase = itemBase
+      ? (pointInMonth(cpiPoints, itemBase.date) || basePoint(cpiPoints, itemBase.date, "monthly"))
+      : (from ? pointInMonth(cpiPoints, from) : null) || basePoint(cpiPoints, from, "monthly");
     const width = size;
     const height = size === 720 ? 340 : 248;
     const left = size === 720 ? 56 : 48;
     const right = 102;
-    const top = 28;
+    const visibleEvents = events || [];
+    const top = visibleEvents.length ? EVENT_TOP : 28;
     const bottom = 46;
     if (!itemBase || !cpiBase) {
       return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"></svg>`, points: [] };
@@ -278,9 +352,13 @@
     )).join("");
     const minDate = [...dates].sort()[0];
     const maxDate = [...dates].sort().at(-1);
-    const eventMarks = (events || []).filter((event) => event.date >= minDate && event.date <= maxDate).map((event) => {
-      const x = xOf(event.date);
-      return `<line class="event-mark" x1="${x.toFixed(1)}" y1="${top}" x2="${x.toFixed(1)}" y2="${axisY}" stroke="${EVENT}" stroke-width="1.25" stroke-dasharray="2 5" pointer-events="none"/><text class="event-label" x="${x.toFixed(1)}" y="${top - 4}" text-anchor="middle" fill="${EVENT}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(event.label)}</text>`;
+    const eventMarks = placeEventLabels(visibleEvents, xOf, { width, left, right, top }, minDate, maxDate).map((item) => {
+      const mark = `<line class="event-mark" x1="${item.x.toFixed(1)}" y1="${top}" x2="${item.x.toFixed(1)}" y2="${axisY}" stroke="${EVENT}" stroke-width="1.25" stroke-dasharray="2 5" pointer-events="none"/>`;
+      if (item.hidden || !item.label) return mark;
+      const leader = item.y + 2 < top
+        ? `<line class="event-leader" x1="${item.x.toFixed(1)}" y1="${(item.y + 2).toFixed(1)}" x2="${item.x.toFixed(1)}" y2="${top}" stroke="${EVENT}" stroke-width="1" pointer-events="none"/>`
+        : "";
+      return `${mark}${leader}<text class="event-label" x="${item.x.toFixed(1)}" y="${item.y.toFixed(1)}" text-anchor="${item.anchor}" fill="${EVENT}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(item.label)}</text>`;
     }).join("");
     const zero = yMin < 0 && yMax > 0 ? `<line class="zero" x1="${left}" y1="${yOf(0).toFixed(1)}" x2="${width - right}" y2="${yOf(0).toFixed(1)}" stroke="${MUTED}" stroke-width="1.25" stroke-dasharray="3 4"/>` : "";
     const points = itemSeries.filter((point) => point.value !== null).map((point) => {
@@ -294,8 +372,8 @@
         y: yOf(point.value),
       };
     });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img"><line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${axisY}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${axisY}" x2="${width - right}" y2="${axisY}" stroke="${GRID}"/>${grid}${zero}${eventMarks}<path d="${itemPath}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="${cpiPath}" fill="none" stroke="${CPI}" stroke-width="1.25" stroke-dasharray="6 4" stroke-linejoin="round"/>${labels}${xTicks}</svg>`;
-    return { svg, points, color };
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" data-plot-top="${top}" data-plot-bottom="${axisY}"><line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${axisY}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${axisY}" x2="${width - right}" y2="${axisY}" stroke="${GRID}"/>${grid}${zero}${eventMarks}<path d="${itemPath}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="${cpiPath}" fill="none" stroke="${CPI}" stroke-width="1.25" stroke-dasharray="6 4" stroke-linejoin="round"/>${labels}${xTicks}</svg>`;
+    return { svg, points, color, plotTop: top, plotBottom: axisY };
   }
 
   function yearlyChart(bars, size, key) {
@@ -345,8 +423,8 @@
       points.push({ date: `${bar.year}-12-01`, value: bar.percent, raw: bar.percent, cpi: null, x: cx, y, label: bar.label });
       return `<rect class="yoy-bar${bar.partial ? " partial" : up ? " up" : " down"}" x="${(cx - barWidth / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${rectH.toFixed(1)}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text class="yoy-value" x="${cx.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${up ? UP : DOWN}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(label)}</text><text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(bar.shortLabel)}</text>${extra}`;
     }).join("");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img">${defs}<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" stroke="${GRID}"/>${grid}<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${ZERO}" stroke-width="1.5"/>${columns}</svg>`;
-    return { svg, points };
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" data-plot-top="${top}" data-plot-bottom="${height - bottom}">${defs}<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" stroke="${GRID}"/>${grid}<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${ZERO}" stroke-width="1.5"/>${columns}</svg>`;
+    return { svg, points, plotTop: top, plotBottom: height - bottom };
   }
 
   function rowMeta(node) {
@@ -399,9 +477,7 @@
       pill.innerHTML = `<span aria-hidden="true">${arrow}</span> ${signed(percent)}`;
     }
     if (spark) spark.innerHTML = sparkline(row.points, from || itemBase.date, cheaper ? DOWN : UP);
-    const cpiBase = basePoint(data.cpi, itemBase.date, "monthly");
-    const cpiEnd = lastPoint(data.cpi);
-    const cpiPercent = cpiBase && cpiEnd && cpiBase.value ? (cpiEnd.value / cpiBase.value - 1) * 100 : null;
+    const cpiPercent = alignedCpiPercent(data.cpi, itemBase.date, end.date, row.points);
     const priceBit = row.index ? "price index, " : `${priceText(end.value, row)}, `;
     if (headline) headline.textContent = `${row.name} — ${priceBit}${arrow} ${signed(percent)}`;
     const startBit = row.index ? `since ${shortWhen(itemBase.date)}` : `from ${phrasePrice(itemBase.value, row) || money(itemBase.value)} in ${shortWhen(itemBase.date)}`;
@@ -441,7 +517,7 @@
     node._boardPoints = store[slot] || store[0] || [];
     node._boardStart = itemBase.date;
     const lastScrub = node._boardPoints.at(-1);
-    if (readoutNode && lastScrub) readoutNode.innerHTML = readout(row, lastScrub, lastScrub.cpi, itemBase.date);
+    if (readoutNode && lastScrub) readoutNode.innerHTML = readout(row, lastScrub, cpiPercent, itemBase.date);
   }
 
   function applyAll() {
@@ -525,10 +601,18 @@
     readoutNode.innerHTML = readout(row, point, point.cpi, node._boardStart);
     if (cross) {
       const rect = svg.getBoundingClientRect();
-      const plot = node.querySelector(".board-plot").getBoundingClientRect();
+      const host = (cross.parentElement || node.querySelector(".chart-sizes")).getBoundingClientRect();
       const box = svg.viewBox.baseVal;
-      const px = rect.left + (point.x / box.width) * rect.width - plot.left;
+      const scaleX = rect.width / (box && box.width ? box.width : rect.width);
+      const scaleY = rect.height / (box && box.height ? box.height : rect.height);
+      const plotTop = Number(svg.getAttribute("data-plot-top"));
+      const plotBottom = Number(svg.getAttribute("data-plot-bottom"));
+      const top = Number.isFinite(plotTop) ? plotTop : 0;
+      const bottom = Number.isFinite(plotBottom) ? plotBottom : (box && box.height ? box.height : 0);
+      const px = rect.left + point.x * scaleX - host.left;
       cross.hidden = false;
+      cross.style.top = `${(rect.top - host.top + top * scaleY).toFixed(1)}px`;
+      cross.style.height = `${Math.max(0, (bottom - top) * scaleY).toFixed(1)}px`;
       cross.style.transform = `translate3d(${px.toFixed(1)}px,0,0)`;
     }
   }

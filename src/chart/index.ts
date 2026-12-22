@@ -5,6 +5,7 @@
 
 import type { LongRunInflation } from "../benchmark.ts";
 import { longRunInflation } from "../benchmark.ts";
+import { EVENT_TOP, placeEventLabels } from "./events.ts";
 import type { FrontierFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { addMonths, formatMonth, monthIndex } from "../schema/index.ts";
@@ -239,7 +240,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows, options.size);
   if (options.gutterLabels) frame.right = Math.max(frame.right, 102);
-  if (options.events && options.events.length > 0) frame.top = Math.max(frame.top, 28);
+  if (options.events && options.events.length > 0) frame.top = Math.max(frame.top, EVENT_TOP);
   const labelSize = sized || compact ? 12 : 18;
   const title = options.title ?? seriesList[0]?.title ?? "Series";
   const description = `${describe(projected, transform, scale, options.overlay === true, options.keepFrequency === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
@@ -616,7 +617,9 @@ export function boardCompareChart(
   events: readonly { date: string; label: string }[] = [],
 ): ChartResult {
   const itemBase = firstPublished(item, from);
-  const cpiBase = itemBase ? firstPublished(cpi, itemBase.date) : firstPublished(cpi, from);
+  const cpiBase = itemBase
+    ? publishedBase(cpi, `${itemBase.date.slice(0, 7)}-01`) ?? firstPublished(cpi, itemBase.date)
+    : publishedBase(cpi, `${from.slice(0, 7)}-01`) ?? firstPublished(cpi, from);
   if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
   const itemPct = percentSeries(item, itemBase);
   const cpiPct = percentSeries({ ...cpi, title: "Official CPI" }, cpiBase);
@@ -1449,36 +1452,32 @@ function eventMarkup(
   minDate: string,
   maxDate: string,
 ): string {
-  const visible = events.filter((event) => event.date >= minDate && event.date <= maxDate);
-  if (visible.length === 0 || !minDate || !maxDate) return "";
+  if (!minDate || !maxDate) return "";
+  const placed = placeEventLabels(events, xOf, frame, minDate, maxDate);
+  if (placed.length === 0) return "";
   const axisY = frame.height - frame.bottom;
-  const plotRight = frame.width - frame.right;
-  const placed: { x: number; label: string; y: number }[] = [];
-  for (const event of visible) {
-    const x = xOf(event.date);
-    if (x < frame.left - 1 || x > plotRight + 1) continue;
-    let y = frame.top - 4;
-    const width = event.label.length * 12 * 0.58;
-    for (const other of placed) {
-      if (Math.abs(x - other.x) < (width + other.label.length * 12 * 0.58) / 2 + 8 && Math.abs(y - other.y) < 12) {
-        y = other.y + 12;
-      }
-    }
-    placed.push({ x, label: event.label, y });
-  }
   return placed.map((item) => {
-    const anchor = item.x < frame.left + 36 ? "start" : item.x > plotRight - 36 ? "end" : "middle";
-    return `<line class="event-mark" x1="${item.x.toFixed(1)}" y1="${frame.top.toFixed(1)}" x2="${item.x.toFixed(1)}" y2="${axisY.toFixed(1)}" stroke="#334155" stroke-width="1.25" stroke-dasharray="2 5" pointer-events="none"/><text class="event-label" x="${item.x.toFixed(1)}" y="${item.y.toFixed(1)}" text-anchor="${anchor}" fill="#334155" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(item.label)}</text>`;
+    const mark = `<line class="event-mark" x1="${item.x.toFixed(1)}" y1="${frame.top.toFixed(1)}" x2="${item.x.toFixed(1)}" y2="${axisY.toFixed(1)}" stroke="${MUTED}" stroke-width="1.25" stroke-dasharray="2 5" pointer-events="none"/>`;
+    if (item.hidden || !item.label) return mark;
+    const leader = item.y + 2 < frame.top
+      ? `<line class="event-leader" x1="${item.x.toFixed(1)}" y1="${(item.y + 2).toFixed(1)}" x2="${item.x.toFixed(1)}" y2="${frame.top.toFixed(1)}" stroke="${MUTED}" stroke-width="1" pointer-events="none"/>`
+      : "";
+    return `${mark}${leader}<text class="event-label" x="${item.x.toFixed(1)}" y="${item.y.toFixed(1)}" text-anchor="${item.anchor}" fill="${MUTED}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(item.label)}</text>`;
   }).join("");
 }
 
 function svgShell(
-  frame: { width: number; height: number },
+  frame: { width: number; height: number; top?: number; bottom?: number },
   title: string,
   description: string,
   body: string,
 ): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${escapeXml(`${title}. ${description}`)}"><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>${body}</svg>`;
+  const plotTop = frame.top;
+  const plotBottom = frame.bottom !== undefined ? frame.height - frame.bottom : undefined;
+  const plotAttrs = plotTop !== undefined && plotBottom !== undefined
+    ? ` data-plot-top="${plotTop}" data-plot-bottom="${plotBottom}"`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${escapeXml(`${title}. ${description}`)}"${plotAttrs}><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc>${body}</svg>`;
 }
 
 function escapeXml(value: string): string {
