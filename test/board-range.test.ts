@@ -3,13 +3,16 @@ import { describe, it } from "node:test";
 import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
 import {
   changeFromRange,
+  compareBoardSort,
   dataStartsNote,
   eventsInWindow,
   kpiSinceLabel,
   parseRange,
+  parseSort,
   parseView,
   rangeFromDate,
   rangeHeader,
+  sortBoardItems,
   yearOverYearBars,
 } from "../src/templates/board-range.ts";
 import { availableSeries } from "./support.ts";
@@ -22,6 +25,12 @@ describe("board range helpers", () => {
     assert.equal(parseRange("nope"), "2020");
     assert.equal(parseView("yearly"), "yearly");
     assert.equal(parseView(""), "total");
+    assert.equal(parseSort("drop"), "drop");
+    assert.equal(parseSort("move"), "move");
+    assert.equal(parseSort("az"), "az");
+    assert.equal(parseSort("increase"), "increase");
+    assert.equal(parseSort(""), "increase");
+    assert.equal(parseSort("nope"), "increase");
     assert.equal(rangeFromDate("chatgpt", "2026-11-01"), "2022-11-01");
     assert.equal(rangeFromDate("2020", "2026-11-01"), "2020-01-01");
     assert.equal(rangeFromDate("1y", "2026-11-01"), "2025-11-01");
@@ -107,5 +116,58 @@ describe("board range helpers", () => {
     assert.match(svg, /ChatGPT '22/);
     assert.match(svg, /class="event-mark"/);
     assert.match(svg, /<path d="M/);
+  });
+});
+
+describe("board percent sort", () => {
+  const sample = [
+    { name: "Eggs", percent: 57.5 },
+    { name: "AI tokens", percent: -99.7 },
+    { name: "Groceries", percent: 33.3 },
+    { name: "Rate", percent: null },
+    { name: "Beef", percent: 74.0 },
+    { name: "Broken", percent: Number.NaN },
+  ];
+
+  it("orders biggest increase, drop, move, and A–Z, with missing percents last in numeric modes", () => {
+    assert.deepEqual(sortBoardItems(sample, "increase").map((row) => row.name), [
+      "Beef",
+      "Eggs",
+      "Groceries",
+      "AI tokens",
+      "Broken",
+      "Rate",
+    ]);
+    assert.deepEqual(sortBoardItems(sample, "drop").map((row) => row.name), [
+      "AI tokens",
+      "Groceries",
+      "Eggs",
+      "Beef",
+      "Broken",
+      "Rate",
+    ]);
+    assert.deepEqual(sortBoardItems(sample, "move").map((row) => row.name), [
+      "AI tokens",
+      "Beef",
+      "Eggs",
+      "Groceries",
+      "Broken",
+      "Rate",
+    ]);
+    assert.deepEqual(sortBoardItems(sample, "az").map((row) => row.name), [
+      "AI tokens",
+      "Beef",
+      "Broken",
+      "Eggs",
+      "Groceries",
+      "Rate",
+    ]);
+  });
+
+  it("treats undefined, NaN, and non-numeric values as missing and never ranks them above a real percent", () => {
+    assert.ok(compareBoardSort({ name: "A", percent: null }, { name: "B", percent: 1 }, "increase") > 0);
+    assert.ok(compareBoardSort({ name: "A", percent: Number.NaN }, { name: "B", percent: -1 }, "drop") > 0);
+    assert.ok(compareBoardSort({ name: "A", percent: Number.POSITIVE_INFINITY }, { name: "B", percent: 0 }, "move") > 0);
+    assert.equal(compareBoardSort({ name: "A", percent: null }, { name: "B", percent: Number.NaN }, "increase") < 0, true);
   });
 });

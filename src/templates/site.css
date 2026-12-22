@@ -1127,14 +1127,61 @@ body.board .section-nav a:hover {
   font-size: 0.82rem;
 }
 
-.board-range-label {
+.board-list-head {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
   margin: 0.15rem 0 0.2rem;
+}
+
+.board-sort {
+  flex: 1 1 12rem;
+  max-width: 14.5rem;
+  min-width: 0;
+}
+
+.board-sort-select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 1.7rem 0 0.65rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='none' stroke='%231C2824' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M1.4 1.6 6 6.2 10.6 1.6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.55rem center;
+  background-size: 12px 8px;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+  appearance: none;
+  cursor: pointer;
+}
+
+.board-range-label {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 0.1rem 0 0.2rem;
+  border: 0;
+  background: transparent;
   color: #64748b;
-  font-size: 0.68rem;
+  font: inherit;
+  font-size: 0.62rem;
   font-weight: 800;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
+  line-height: 1.15;
   text-align: right;
   text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .board-readout {
@@ -1388,6 +1435,15 @@ body.board footer {
   .view-pill {
     font-size: 0.86rem;
     padding: 0 0.6rem;
+  }
+
+  .board-sort-select {
+    font-size: 0.92rem;
+  }
+
+  .board-range-label {
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
   }
 
   .board-mast {

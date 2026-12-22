@@ -8,7 +8,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
-import { BOARD_IDS, boardDataFile, formatBoardMoney } from "../src/templates/board.ts";
+import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
 import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
 import { boardScript, chartScript, renderSite, stylesheet } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
@@ -25,6 +25,10 @@ async function loadSeries(): Promise<Series[]> {
     series.push(parsed);
   }
   return series;
+}
+
+function tickerIds(html: string): string[] {
+  return [...html.matchAll(/<article class="ticker"[^>]*data-id="([^"]+)"/g)].map((match) => match[1] ?? "");
 }
 
 function ticker(html: string, id: string): string {
@@ -159,6 +163,12 @@ describe("snappy price board", () => {
     assert.match(html, />Total change</);
     assert.match(html, />By year</);
     assert.match(html, /SINCE JAN 2020/);
+    assert.match(html, /class="board-list-head"/);
+    assert.match(html, /<select id="board-sort"/);
+    assert.match(html, />Biggest increase</);
+    assert.match(html, />Biggest drop</);
+    assert.match(html, />Biggest move</);
+    assert.match(html, />A–Z</);
     assert.match(html, /class="board-readout"/);
     assert.match(html, /class="board-readout-cpi"/);
     assert.match(html, /class="board-plot"/);
@@ -251,6 +261,8 @@ describe("snappy price board", () => {
     assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
     assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
     assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.board-sort-select \{[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.board-range-label \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /touch-action:\s*pan-y/);
     assert.match(css, /\.board-readout-cpi \{[\s\S]*white-space:\s*nowrap/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
@@ -278,8 +290,34 @@ describe("snappy price board", () => {
     assert.match(boardScript, /translate3d/);
     assert.match(boardScript, /data-range/);
     assert.match(boardScript, /data-view/);
+    assert.match(boardScript, /parseSort/);
+    assert.match(boardScript, /searchParams\.delete\("sort"\)/);
+    assert.match(boardScript, /board-sort/);
     assert.match(boardScript, /YTD \(partial\)/);
     assert.match(boardScript, /MIN_X_LABEL_GAP/);
+  });
+
+  it("renders default Since 2020 rows in highest percent-change order with no load-time sort jump", async () => {
+    const series = await loadSeries();
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const expected = sortBoardRows(boardRows(byId));
+    assert.ok(expected.length >= 8);
+    const percents = expected.map((row) => row.change.percent);
+    for (let index = 1; index < percents.length; index += 1) {
+      assert.ok(
+        percents[index - 1] >= percents[index],
+        `${expected[index - 1]?.name} ${percents[index - 1]} should sit above ${expected[index]?.name} ${percents[index]}`,
+      );
+    }
+    assert.deepEqual(tickerIds(home.html), expected.map((row) => row.id));
+    assert.equal(expected[0]?.id, "mortgage-payment-median-home");
+    assert.equal(expected.at(-1)?.id, "llm-token-mmlu-gpt3-blend");
+    const boardAt = home.html.indexOf('class="price-board"');
+    const helpsAt = home.html.indexOf('id="where-ai-helps"');
+    assert.ok(boardAt >= 0 && helpsAt > boardAt);
   });
 
   it("keeps the 390px board inside the viewport, with unclipped KPI cards and 44px tap targets", async (t) => {
@@ -315,6 +353,10 @@ describe("snappy price board", () => {
       assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
       assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
     }
+    assert.ok(measured.sortHeight >= 44, `sort height ${measured.sortHeight}`);
+    assert.ok(measured.sortRight <= 390, `sort right ${measured.sortRight}`);
+    assert.ok(measured.rangeLabelHeight >= 44, `range label height ${measured.rangeLabelHeight}`);
+    assert.ok(measured.rangeLabelRight <= 390, `range label right ${measured.rangeLabelRight}`);
     assert.equal(measured.rangePills.length, 4);
     const rangeTop = measured.rangePills[0]?.top ?? 0;
     for (const pill of measured.rangePills) {
@@ -334,7 +376,51 @@ describe("snappy price board", () => {
         assert.ok(pill.height >= 44, `${width}px ${pill.text} height ${pill.height}`);
         assert.ok(pill.right <= width, `${width}px ${pill.text} right ${pill.right}`);
       }
+      assert.ok(wide.sortHeight >= 44, `${width}px sort height ${wide.sortHeight}`);
+      assert.ok(wide.sortRight <= width, `${width}px sort right ${wide.sortRight}`);
     }
+  });
+
+  it("sorts live rows by increase, drop, move, and A–Z, re-sorts on timeframe, and hydrates ?sort= with ?range=", async (t) => {
+    const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
+    if (!chrome) {
+      t.skip("google-chrome is not installed");
+      return;
+    }
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    const board = boardDataFile(byId);
+    const measured = await measureSort(chrome, {
+      html: home.html,
+      css: stylesheet,
+      board: boardScript,
+      chart: chartScript,
+      jsonPath: board.url,
+      json: board.json,
+    }, 390);
+    assert.equal(measured.scrollWidth <= 390, true, `page scrollWidth ${measured.scrollWidth}`);
+    assert.equal(measured.errors.length, 0, measured.errors.join("\n"));
+    assert.deepEqual(measured.defaultIds, measured.expectedIncrease);
+    assert.deepEqual(measured.dropIds, measured.expectedDrop);
+    assert.deepEqual(measured.moveIds, measured.expectedMove);
+    assert.deepEqual(measured.azIds, measured.expectedAz);
+    assert.match(measured.urlAfterDrop, /[?&]sort=drop/);
+    assert.match(measured.urlAfterDrop, /[?&]range=2020/);
+    assert.equal(/[?&]sort=/.test(measured.urlAfterIncrease), false);
+    assert.match(measured.urlAfterIncrease, /[?&]range=2020/);
+    assert.notDeepEqual(measured.maxIds, measured.defaultIds);
+    assert.deepEqual(measured.maxIds, measured.expectedMax);
+    assert.equal(measured.maxFirstName, "New-home price");
+    assert.match(measured.maxGroceriesBadge, /940\.5%/);
+    assert.deepEqual(measured.hydratedIds, measured.expectedHydrated);
+    assert.equal(measured.hydratedSort, "drop");
+    assert.match(measured.hydratedUrl, /[?&]sort=drop/);
+    assert.match(measured.hydratedUrl, /[?&]range=max/);
+    assert.equal(measured.missingLast, true);
+    assert.equal(measured.helpsUntouched, true);
   });
 
   it("rebases badges and the chart from 1Y and ChatGPT pills, toggles yearly bars, and scrubs the readout", async (t) => {
@@ -593,11 +679,283 @@ async function measureInteractive(
   }
 }
 
+async function measureSort(
+  chromePath: string,
+  files: { html: string; css: string; board: string; chart: string; jsonPath: string; json: string },
+  width: number,
+): Promise<{
+  scrollWidth: number;
+  errors: string[];
+  defaultIds: string[];
+  expectedIncrease: string[];
+  dropIds: string[];
+  expectedDrop: string[];
+  moveIds: string[];
+  expectedMove: string[];
+  azIds: string[];
+  expectedAz: string[];
+  urlAfterDrop: string;
+  urlAfterIncrease: string;
+  maxIds: string[];
+  expectedMax: string[];
+  maxFirstName: string;
+  maxGroceriesBadge: string;
+  hydratedIds: string[];
+  expectedHydrated: string[];
+  hydratedSort: string;
+  hydratedUrl: string;
+  missingLast: boolean;
+  helpsUntouched: boolean;
+}> {
+  const httpPort = await freePort();
+  const server = createServer((request, response) => {
+    const url = new URL(request.url || "/", `http://127.0.0.1:${httpPort}`);
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(files.html);
+      return;
+    }
+    if (url.pathname === "/styles.css") {
+      response.writeHead(200, { "content-type": "text/css; charset=utf-8" });
+      response.end(files.css);
+      return;
+    }
+    if (url.pathname === "/board.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(files.board);
+      return;
+    }
+    if (url.pathname === "/chart.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(files.chart);
+      return;
+    }
+    if (url.pathname === files.jsonPath) {
+      response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      response.end(files.json);
+      return;
+    }
+    response.writeHead(404);
+    response.end("missing");
+  });
+  await new Promise<void>((resolve) => server.listen(httpPort, "127.0.0.1", resolve));
+  const debugPort = await freePort();
+  const userData = await mkdtemp(path.join(tmpdir(), "chrome-board-sort-"));
+  const chrome = spawn(chromePath, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--hide-scrollbars",
+    "--remote-allow-origins=*",
+    `--remote-debugging-address=127.0.0.1`,
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${userData}`,
+    `--window-size=${width},900`,
+    "about:blank",
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  chrome.stdout?.on("data", (chunk) => {
+    stdout += String(chunk);
+  });
+  chrome.stderr?.on("data", (chunk) => {
+    stderr += String(chunk);
+  });
+  try {
+    const page = await waitForPage(debugPort, () => {
+      if (chrome.exitCode !== null) {
+        throw new Error(`chrome exited early (code ${chrome.exitCode}): ${stderr.trim() || stdout.trim() || "no output"}`);
+      }
+    });
+    const cdp = await openCdp(page.webSocketDebuggerUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
+    await wait(400);
+    const result = await cdp.send("Runtime.evaluate", {
+      expression: `(async () => {
+        const errors = [];
+        window.addEventListener("error", (event) => errors.push(String(event.message || event.error)));
+        const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const beef = document.querySelector('[data-id="beef"]');
+        for (let step = 0; step < 25 && !(beef && beef._boardPoints && beef._boardPoints.length); step += 1) await pause(100);
+        function ids() {
+          return [...document.querySelectorAll(".ticker")].map((row) => row.getAttribute("data-id") || "");
+        }
+        function keys() {
+          return [...document.querySelectorAll(".ticker")].map((row) => ({
+            name: row.getAttribute("data-label") || "",
+            percent: (() => {
+              const raw = row.getAttribute("data-change");
+              if (raw == null || raw === "") return null;
+              const n = Number(raw);
+              return Number.isFinite(n) ? n : null;
+            })(),
+            id: row.getAttribute("data-id") || "",
+          }));
+        }
+        function expected(mode) {
+          const rows = keys();
+          return [...rows].sort((left, right) => {
+            if (mode === "az") {
+              const names = left.name.localeCompare(right.name, "en");
+              if (names !== 0) return names;
+            }
+            const leftOk = left.percent !== null;
+            const rightOk = right.percent !== null;
+            if (leftOk !== rightOk) return leftOk ? -1 : 1;
+            if (leftOk && rightOk && mode !== "az") {
+              const delta = mode === "increase"
+                ? right.percent - left.percent
+                : mode === "drop"
+                  ? left.percent - right.percent
+                  : Math.abs(right.percent) - Math.abs(left.percent);
+              if (delta !== 0) return delta;
+            }
+            return left.name.localeCompare(right.name, "en");
+          }).map((row) => row.id);
+        }
+        const select = document.querySelector("#board-sort");
+        const setSort = async (value) => {
+          if (!select) return;
+          select.value = value;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+          await pause(40);
+        };
+        const defaultIds = ids();
+        const expectedIncrease = expected("increase");
+        await setSort("drop");
+        const dropIds = ids();
+        const expectedDrop = expected("drop");
+        const urlAfterDrop = location.href;
+        await setSort("move");
+        const moveIds = ids();
+        const expectedMove = expected("move");
+        await setSort("az");
+        const azIds = ids();
+        const expectedAz = expected("az");
+        await setSort("increase");
+        const urlAfterIncrease = location.href;
+        const pill = (range) => [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === range);
+        pill("max")?.click();
+        await pause(80);
+        const maxIds = ids();
+        const expectedMax = expected("increase");
+        const maxFirstName = document.querySelector(".ticker .ticker-name")?.textContent.trim() || "";
+        const groceries = document.querySelector('[data-id="groceries"]');
+        const maxGroceriesBadge = groceries?.querySelector(".change-pill")?.textContent.replace(/\\s+/g, " ").trim() || "";
+        const college = document.querySelector('[data-id="college"]');
+        const savedChange = college?.getAttribute("data-change");
+        college?.removeAttribute("data-change");
+        await setSort("increase");
+        const afterMissing = ids();
+        const missingLast = afterMissing.at(-1) === "college" && afterMissing[0] !== "college";
+        if (college && savedChange != null) college.setAttribute("data-change", savedChange);
+        await setSort("increase");
+        const boardEl = document.querySelector(".price-board");
+        const helpsEl = document.querySelector("#where-ai-helps");
+        const helpsUntouched = Boolean(boardEl && helpsEl && (boardEl.compareDocumentPosition(helpsEl) & Node.DOCUMENT_POSITION_FOLLOWING));
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          errors,
+          defaultIds,
+          expectedIncrease,
+          dropIds,
+          expectedDrop,
+          moveIds,
+          expectedMove,
+          azIds,
+          expectedAz,
+          urlAfterDrop,
+          urlAfterIncrease,
+          maxIds,
+          expectedMax,
+          maxFirstName,
+          maxGroceriesBadge,
+          hydratedIds: [],
+          expectedHydrated: [],
+          hydratedSort: "",
+          hydratedUrl: "",
+          missingLast,
+          helpsUntouched,
+        };
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    const first = result.result.value;
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/?sort=drop&range=max` });
+    await wait(400);
+    const hydrated = await cdp.send("Runtime.evaluate", {
+      expression: `(async () => {
+        const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const beef = document.querySelector('[data-id="beef"]');
+        for (let step = 0; step < 25 && !(beef && beef._boardPoints && beef._boardPoints.length); step += 1) await pause(100);
+        function ids() {
+          return [...document.querySelectorAll(".ticker")].map((row) => row.getAttribute("data-id") || "");
+        }
+        function expected(mode) {
+          const rows = [...document.querySelectorAll(".ticker")].map((row) => ({
+            name: row.getAttribute("data-label") || "",
+            percent: (() => {
+              const raw = row.getAttribute("data-change");
+              if (raw == null || raw === "") return null;
+              const n = Number(raw);
+              return Number.isFinite(n) ? n : null;
+            })(),
+            id: row.getAttribute("data-id") || "",
+          }));
+          return [...rows].sort((left, right) => {
+            const leftOk = left.percent !== null;
+            const rightOk = right.percent !== null;
+            if (leftOk !== rightOk) return leftOk ? -1 : 1;
+            if (leftOk && rightOk) {
+              const delta = left.percent - right.percent;
+              if (delta !== 0) return delta;
+            }
+            return left.name.localeCompare(right.name, "en");
+          }).map((row) => row.id);
+        }
+        return {
+          hydratedIds: ids(),
+          expectedHydrated: expected("drop"),
+          hydratedSort: document.querySelector("#board-sort")?.value || "",
+          hydratedUrl: location.href,
+        };
+      })()`,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    cdp.close();
+    if (hydrated.exceptionDetails) throw new Error(JSON.stringify(hydrated.exceptionDetails));
+    return { ...first, ...hydrated.result.value };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const logs = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
+    throw new Error(`${reason}${logs ? ` Chrome output:\n${logs}` : ""}`);
+  } finally {
+    if (chrome.exitCode === null) chrome.kill("SIGTERM");
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+}
+
 async function measureBoard(chromePath: string, url: string, width: number): Promise<{
   scrollWidth: number;
   kpis: { name: string; left: number; right: number; overflow: string; hint: string; hintRight: number; hintBottom: number; cardRight: number; cardBottom: number }[];
   pills: { text: string; height: number; right: number }[];
   rangePills: { text: string; height: number; right: number; top: number }[];
+  sortHeight: number;
+  sortRight: number;
+  rangeLabelHeight: number;
+  rangeLabelRight: number;
   beefOpen: boolean;
   beefHeadline: string;
   searchHidesBeef: boolean;
@@ -686,11 +1044,17 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
         cheaper?.click();
         const hiddenAfterCheaper = beef?.hidden === true;
         all?.click();
+        const sortBox = document.querySelector("#board-sort")?.getBoundingClientRect();
+        const rangeBox = document.querySelector(".board-range-label")?.getBoundingClientRect();
         return {
           scrollWidth: document.documentElement.scrollWidth,
           kpis,
           pills,
           rangePills,
+          sortHeight: sortBox?.height ?? 0,
+          sortRight: sortBox?.right ?? 0,
+          rangeLabelHeight: rangeBox?.height ?? 0,
+          rangeLabelRight: rangeBox?.right ?? 0,
           beefOpen: beefButton?.getAttribute("aria-expanded") === "true",
           beefHeadline: beef?.querySelector(".drawer-headline")?.textContent.trim() || "",
           searchHidesBeef: hiddenAfterSearch,
