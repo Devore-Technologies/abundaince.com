@@ -45,6 +45,8 @@ export interface ChartOptions {
   dashIds?: readonly string[];
   /** Name each line at its last point. */
   lineLabels?: boolean;
+  /** Put line names in the right gutter instead of on the last point. */
+  gutterLabels?: boolean;
   /** Dollar labels on the first series' first and last points. */
   labelEnds?: boolean;
   /** Prefix for vertical tick labels, such as "$". */
@@ -232,6 +234,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const projected = withFedTarget(project(seriesList, options), options);
   const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows, options.size);
+  if (options.gutterLabels) frame.right = Math.max(frame.right, 102);
   const labelSize = sized || compact ? 12 : 18;
   const title = options.title ?? seriesList[0]?.title ?? "Series";
   const description = `${describe(projected, transform, scale, options.overlay === true, options.keepFrequency === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
@@ -355,12 +358,15 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
         const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi);
         const x = xOf(last.date);
         const y = yOf(last.value);
-        const anchor = x > frame.width - 96 ? "end" : "start";
-        const labelX = anchor === "end" ? x - 6 : x + 6;
+        const plotRight = frame.width - frame.right;
+        const gutter = options.gutterLabels === true;
+        const anchor = gutter ? "start" : x > frame.width - 96 ? "end" : "start";
+        const labelX = gutter ? plotRight + 6 : anchor === "end" ? x - 6 : x + 6;
+        const labelY = gutter ? y + 4 : y - 8;
         const parts: string[] = [];
         const referenceLine = series.id === FED_TARGET_ID || series.id === LONG_RUN_ID;
         if ((options.lineLabels || (!compact && multi)) && !(options.labelEnds && index > 0) && !referenceLine) {
-          parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
+          parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
         }
         if (options.labelEnds && index === 0) {
           parts.push(`<text class="end-label" x="${(xOf(first.date) + 8).toFixed(1)}" y="${(yOf(first.value) + 16).toFixed(1)}" fill="${color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(first.value))}</text>`);
@@ -613,6 +619,7 @@ export function boardCompareChart(
     tickSuffix: "%",
     title: item.title,
     from,
+    gutterLabels: true,
   });
   const cpiByMonth = new Map(cpiPct.observations.map((observation) => [observation.date.slice(0, 7), observation.value]));
   const rawByDate = new Map(item.observations.map((observation) => [observation.date, observation.value]));

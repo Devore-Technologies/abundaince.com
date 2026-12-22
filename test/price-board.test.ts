@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { miniSparkline } from "../src/chart/index.ts";
+import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, formatBoardMoney } from "../src/templates/board.ts";
 import { boardScript, renderSite, stylesheet } from "../src/templates/index.ts";
@@ -42,6 +42,39 @@ describe("board money", () => {
     assert.equal(formatBoardMoney(6.761), "$6.76");
     assert.equal(formatBoardMoney(3.886), "$3.89");
     assert.equal(formatBoardMoney(2133.4), "$2,133");
+  });
+});
+
+describe("board compare chart", () => {
+  it("puts line names in the right gutter instead of on the last point", () => {
+    const item = availableSeries({
+      id: "beef",
+      title: "Ground beef",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2026-10-01", value: 174, provenance: "source" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Official CPI",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2026-10-01", value: 130, provenance: "source" },
+      ],
+    });
+    const svg = boardCompareChart(item, cpi, "2020-01-01", 360).svg;
+    const plotRight = Number(svg.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
+    const lastX = [...svg.matchAll(/<path d="([^"]*)"/g)]
+      .flatMap((match) => [...match[1].matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((point) => Number(point[1])))
+      .reduce((max, x) => Math.max(max, x), 0);
+    const labels = [...svg.matchAll(/<text class="line-label" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)];
+    assert.ok(labels.length >= 2);
+    for (const label of labels) {
+      const x = Number(label[1]);
+      assert.ok(x >= plotRight, `${label[3]} at ${x} overlaps the plot ending at ${plotRight}`);
+      assert.ok(x > lastX, `${label[3]} at ${x} sits on the line ending at ${lastX}`);
+    }
   });
 });
 
@@ -167,6 +200,9 @@ describe("snappy price board", () => {
     assert.match(beefRow, />2020</);
     assert.match(beefRow, />2026</);
     assert.match(beefRow, /stroke-dasharray="6 4"/);
+    const beefLabelX = Number(beefRow.match(/<text class="line-label" x="([\d.]+)"[^>]*>Ground beef/)?.[1]);
+    const plotRight = Number(beefRow.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
+    assert.ok(beefLabelX >= plotRight, `Ground beef label x ${beefLabelX} should sit in the gutter past the plot ${plotRight}`);
     assert.match(beefRow, /Source: U\.S\. Bureau of Labor Statistics/);
     assert.match(beefRow, /a pound/i);
     assert.match(beefRow, /Updated /);
@@ -191,6 +227,8 @@ describe("snappy price board", () => {
     assert.match(css, /#0f766e/i);
     assert.match(css, /#fff7ed/i);
     assert.match(css, /#f0fdfa/i);
+    assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
+    assert.match(css, /@media \(min-width: 768px\) \{[\s\S]*body\.board \.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
 
     const sources = pages.find((page) => page.path === "sources/index.html");

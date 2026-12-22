@@ -1210,6 +1210,17 @@ body.board .section-nav a:hover {
   padding: 0 0.1rem 0.9rem;
 }
 
+body.board .ticker-drawer figure.chart {
+  width: 100%;
+  margin: 0;
+}
+
+body.board .ticker-drawer figure.chart svg {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
 .ticker-drawer[hidden] {
   display: none;
 }
@@ -1276,6 +1287,14 @@ body.board footer {
 }
 
 @media (min-width: 768px) {
+  body.board .chart-sizes .size-360 {
+    display: none;
+  }
+
+  body.board .chart-sizes .size-720 {
+    display: block;
+  }
+
   .board-pill {
     flex: 1 1 auto;
   }
