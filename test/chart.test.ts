@@ -407,8 +407,11 @@ describe("seriesToSvg", () => {
 
   it("fails if two series on one chart are below 3:1 contrast", () => {
     const css = readFileSync(new URL("../src/templates/site.css", import.meta.url), "utf8");
-    const blocks = [...css.matchAll(/:root \{([^}]+)\}/g)].map((match) => match[1] ?? "");
-    assert.ok(blocks.length >= 2);
+    const blocks = [
+      css.match(/:root \{([^}]+)\}/)?.[1] ?? "",
+      css.match(/html\[data-theme="dark"\] \{([^}]+)\}/)?.[1] ?? "",
+    ];
+    assert.ok(blocks[0] && blocks[1]);
     for (const block of blocks) {
       const one = block.match(/--line-1:\s*(#[0-9a-fA-F]{6})/)?.[1];
       const two = block.match(/--line-2:\s*(#[0-9a-fA-F]{6})/)?.[1];
@@ -508,8 +511,11 @@ describe("seriesToSvg", () => {
 
   it("keeps the reference color at least 3:1 from the other lines on its chart", () => {
     const css = readFileSync(new URL("../src/templates/site.css", import.meta.url), "utf8");
-    const blocks = [...css.matchAll(/:root \{([^}]+)\}/g)].map((match) => match[1] ?? "");
-    assert.ok(blocks.length >= 2);
+    const blocks = [
+      css.match(/:root \{([^}]+)\}/)?.[1] ?? "",
+      css.match(/html\[data-theme="dark"\] \{([^}]+)\}/)?.[1] ?? "",
+    ];
+    assert.ok(blocks[0] && blocks[1]);
     for (const block of blocks) {
       const colors = ["--plot-1", "--plot-2", "--ref"].map((token) => block.match(new RegExp(`${token}:\\s*(#[0-9a-fA-F]{6})`))?.[1]);
       assert.ok(colors.every((color) => color));

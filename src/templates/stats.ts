@@ -5,6 +5,7 @@ import type { Series } from "../schema/index.ts";
 import { isIsoDate } from "../schema/index.ts";
 
 export const HERO_LLM_ID = "llm-token-mmlu-gpt3-blend";
+export const HERO_AI_ID = "llm-price-mmlu-gpt-4-0314";
 export const EPOCH_LLM_ID = "llm-price-mmlu-gpt-3";
 export const COMMON_BASE = "2020-01-01";
 const STALE_MS = 180 * 24 * 60 * 60 * 1000;

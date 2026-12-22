@@ -4,24 +4,23 @@ The site tracks what got cheaper and what got more expensive. The voice is hopef
 
 ## Palette
 
-Teal means a price fell. Coral means a price rose. Gray is headline CPI when it is drawn as the comparison. Arrows and the words Down and Up carry the same meaning, so the chart is readable without color.
+Deep editorial cobalt means a price fell (`▼`, `−`). Burnt terracotta means a price rose (`▲`, `+`). Gray is headline CPI when it is drawn as the comparison. Arrows and signs carry the same meaning, so the chart is readable without color.
 
-Light, on paper `#F3F0E8`:
+Light is the default (`data-theme="light"`), on paper `#FAF8F4`:
 
 | Role | Hex | Contrast on paper |
 |---|---|---|
-| Ink | `#1C2824` | 13.4:1 |
-| Muted text | `#3E4C47` | 7.9:1 |
-| Abundance | `#0B6B58` | 5.7:1 |
-| Scarcity | `#A3411E` | 5.5:1 |
-| CPI line | `#5C6770` | 4.9:1 |
-| Second series | `#3D5A73` | 6.3:1 |
-| Card | `#FFFCF6` |  |
-| Grid and rules | `#DDD6C8` / `#D4CDBF` |  |
+| Ink | `#141413` | 16.6:1 |
+| Muted text | `#57534E` | 7.1:1 |
+| Abundance (▼ cheaper) | `#0369A1` | 5.7:1 |
+| Scarcity (▲ pricier) | `#C2410C` | 5.3:1 |
+| CPI line | `#5C6770` | 5.0:1 |
+| Card | `#FFFFFF` |  |
+| Grid and rules | `#E5E0D8` |  |
 
-Dark mode follows `prefers-color-scheme`. Paper `#121715`, ink `#F3F0E8`, abundance `#7DEBC8`, scarcity `#F3B48A`, CPI line `#B7C0C6`. Each of those clears 9:1 on the dark paper.
+Dark mode is optional (`data-theme="dark"`), not automatic from `prefers-color-scheme`. A `Light | Dark` toggle in the header persists the choice in `localStorage` and can be overridden with `?theme=dark` or `?theme=light`. Dark paper `#141413`, cards `#1C1B19`, ink `#F5F2EB`, muted `#A8A29E`, abundance `#38BDF8`, scarcity `#FB923C`, rules `#2E2C28`. Cards stay flat: `1px` hairline borders and no drop shadows.
 
-Charts use these as CSS variables (`--abundance`, `--scarcity`, `--cpi-line`, `--ink`, `--slate`, `--grid`) so the same SVG follows the color scheme.
+Charts use these as CSS variables (`--abundance`, `--scarcity`, `--cpi-line`, `--ink`, `--slate`, `--grid`) so the same SVG follows the theme.
 
 ## Type
 

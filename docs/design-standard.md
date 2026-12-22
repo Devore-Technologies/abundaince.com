@@ -8,7 +8,7 @@ Design the 360px chart and the 390px page first. A second layout at 720px appear
 
 ## Answer first
 
-The first thing on the home page is three cards: biggest drop, biggest rise, and inflation. Each card is computed from published values. Biggest rise is the largest rise in a household price since January 2020. A percent change is for a price or an index, never for a rate. An interest rate is not shown as a percent change next to prices. Each card uses plain money copy, such as "$60 per 1M tokens in Nov 2021, now $0.20", and a one-line source with the citation tip. The tip holds the series ID, units, as-of date, and method link. The rest of the page explains those answers. It does not introduce a new claim the cards left out.
+The first thing on the home page is a two-column scoreboard: what AI touches, and what hits a household wallet. Each figure is computed from published values. A percent change is for a price or an index, never for a rate. An interest rate is not shown as a percent change next to prices. Each half uses plain money copy, such as "$37.50 → $0.175 / 1M tok", plus a short label and a sparkline. The rest of the page explains those answers. It does not introduce a new claim the scoreboard left out.
 
 ## Section order
 
@@ -20,7 +20,7 @@ A number on the page has its unit, the as-of date, and the source. A chart keeps
 
 ## Never color alone
 
-Teal with a down arrow means a lower price. Coral with an up arrow means a higher price. Gray is headline CPI when it is the comparison. The words name the series too. Two series on one chart use different line styles (solid, then dashed or dotted) and a color pair that clears 3:1 against each other in both themes. A test fails if that ratio drops below 3.
+Cobalt with a down arrow (`▼`) means a lower price. Terracotta with an up arrow (`▲`) means a higher price. Gray is headline CPI when it is the comparison. The words name the series too. Two series on one chart use different line styles (solid, then dashed or dotted) and a color pair that clears 3:1 against each other in both themes. A test fails if that ratio drops below 3.
 
 ## Copy
 
@@ -38,33 +38,33 @@ Write about an 8th-grade reading level. Short sentences. Name the thing, then th
 
 ## Color tokens
 
-Contrast is the WCAG ratio, measured against the paper.
+Contrast is the WCAG ratio, measured against the paper. Default is light. Dark is an explicit toggle, not `prefers-color-scheme`.
 
-Light paper `#F3F0E8`:
+Light paper `#FAF8F4`:
 
 | Token | Hex | Ratio |
 |---|---|---|
-| Ink | `#1C2824` | 13.38 |
-| Muted | `#3E4C47` | 7.92 |
-| Abundance | `#0B6B58` | 5.66 |
-| Scarcity | `#A3411E` | 5.53 |
-| Line 1 | `#04261C` | 14.19 |
-| Line 2 | `#1F7A62` | 4.59 |
+| Ink | `#141413` | 16.58 |
+| Muted | `#57534E` | 7.06 |
+| Abundance | `#0369A1` | 5.69 |
+| Scarcity | `#C2410C` | 5.27 |
+| Line 1 | `#04261C` | 15.12 |
+| Line 2 | `#1F7A62` | 4.89 |
 
 Line 1 against line 2 is 3.09.
 
-Dark paper `#121715`:
+Dark paper `#141413`:
 
 | Token | Hex | Ratio |
 |---|---|---|
-| Ink | `#F3F0E8` | 15.91 |
-| Muted | `#C5D0C9` | 11.42 |
-| Abundance | `#7DEBC8` | 12.59 |
-| Scarcity | `#F3B48A` | 10.10 |
-| Line 1 | `#5EE0B5` | 11.05 |
-| Line 2 | `#1F7A62` | 3.47 |
+| Ink | `#F5F2EB` | 16.22 |
+| Muted | `#A8A29E` | 7.55 |
+| Abundance | `#38BDF8` | 8.59 |
+| Scarcity | `#FB923C` | 8.13 |
+| Line 1 | `#5EE0B5` | 10.87 |
+| Line 2 | `#1F7A62` | 3.42 |
 
-Line 1 against line 2 is 3.19. Body text uses ink. A line color under 4.5:1 is for the stroke, not for a sentence.
+Line 1 against line 2 is 3.19. Body text uses ink. A line color under 4.5:1 is for the stroke, not for a sentence. Cards are flat: `1px solid` hairline borders and no `box-shadow`.
 
 Charts that add the Fed reference use a separate trio, `--plot-1`, `--plot-2`, and `--ref`. Each pair clears 3:1. On light paper the reference stroke is `#B4AEA8` (1.93 against the paper). On dark paper the comparison stroke is `#42403E` (1.76 against the paper). Those two strokes stay named in the legend and use their own dash. They are not used for a sentence.
 
