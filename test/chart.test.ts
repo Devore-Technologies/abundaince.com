@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { longRunInflation } from "../src/benchmark.ts";
-import { barsToChart, LONG_RUN_ID, percentSinceChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
+import { barsToChart, boardCompareChart, boardYearlyChart, LONG_RUN_ID, percentSinceChart, publishedBase, seriesToChart, seriesToSvg } from "../src/chart/index.ts";
 import { addMonths } from "../src/schema/index.ts";
 import { availableSeries } from "./support.ts";
 
@@ -530,6 +530,44 @@ describe("seriesToSvg", () => {
       assert.ok(contrast(bench, colors[0] ?? "") >= 3, `${bench} vs ${colors[0]} is ${contrast(bench, colors[0] ?? "").toFixed(2)}`);
       assert.ok(contrast(bench, colors[1] ?? "") >= 3, `${bench} vs ${colors[1]} is ${contrast(bench, colors[1] ?? "").toFixed(2)}`);
     }
+  });
+});
+
+describe("board studio charts", () => {
+  it("names the last point Beef +74.0% instead of the raw series title", () => {
+    const item = availableSeries({
+      id: "beef",
+      title: "Ground beef",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2026-10-01", value: 174, provenance: "source" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Official CPI",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2026-10-01", value: 130.3, provenance: "source" },
+      ],
+    });
+    const svg = boardCompareChart(item, cpi, "2020-01-01", 360).svg;
+    assert.match(svg, /class="line-label"[^>]*>Beef \+74\.0%/);
+    assert.match(svg, /class="line-label"[^>]*>CPI \+30\.3%/);
+    assert.equal(/class="line-label"[^>]*>Ground beef</.test(svg), false);
+  });
+
+  it("groups item vs CPI bars and marks a partial year as 2026*", () => {
+    const chart = boardYearlyChart([
+      { year: 2025, label: "2025", shortLabel: "2025", partial: false, item: 4.2, cpi: 2.1 },
+      { year: 2026, label: "2026 YTD (partial)", shortLabel: "2026*", partial: true, item: 1.5, cpi: 0.8 },
+    ], 360, "test", "Beef");
+    assert.match(chart.svg, />2026\*</);
+    assert.match(chart.svg, /yoy-bar item up/);
+    assert.match(chart.svg, /yoy-bar cpi/);
+    assert.equal(chart.svg.includes("(partial)"), false);
+    assert.ok(chart.legend.some((item) => item.label === "Beef"));
+    assert.ok(chart.legend.some((item) => item.label === "Official CPI"));
   });
 });
 

@@ -158,7 +158,7 @@ export function yearOverYearBars(
     bars.push({
       year,
       label: partial ? `${year} YTD (partial)` : String(year),
-      shortLabel: String(year),
+      shortLabel: partial ? `${year}*` : String(year),
       partial,
       percent: percentChange(prev.value, curr.value),
     });

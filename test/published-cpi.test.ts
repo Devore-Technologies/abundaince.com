@@ -199,7 +199,7 @@ describe("published series", () => {
     assert.match(home.html, /\$3\.89 a pound in January 2020/);
     assert.match(home.html, /\+74\.0%/);
     assert.match(home.html, /\$60 per 1M tokens in November 2021/);
-    assert.match(home.html, /\$0\.20 per 1M tokens/);
+    assert.match(home.html, /\$0\.20\/1M tok|\$0\.20 per 1M tokens/);
     assert.equal(home.html.includes("Mortgage rate"), false);
     assert.equal(home.html.includes("MORTGAGE30US"), false);
     assert.equal(home.html.includes("(USD per 1M tokens)"), false);
