@@ -22,7 +22,7 @@ import {
   weightedBasketRate,
 } from "../src/templates/basket.ts";
 import { boardDataFile } from "../src/templates/board.ts";
-import { annualizedFromPercent, annualizedPercent, changeFromRange, formatAnnualRate, rangeFromDate } from "../src/templates/board-range.ts";
+import { annualizedFromPercent, annualizedPercent, BOARD_RANGES, changeFromRange, formatAnnualRate, rangeFromDate, round1 } from "../src/templates/board-range.ts";
 import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { formatMagnitude } from "../src/templates/stats.ts";
 import { validateSeries } from "../src/validate/index.ts";
@@ -110,6 +110,22 @@ describe("household basket math", () => {
     assert.equal(paceGapCopy(59.4, 30.3, years, 7.0, 3.9), "▲ +3.1%/yr faster than official inflation");
     assert.equal(paceGapCopy(9.3, 3.1, years, 2.3, 3.1), "▼ −0.8%/yr slower than official inflation");
     assert.equal(paceGapCopy(12.34, 10.0, 0.5, null, null), "▲ +2.3% faster than official inflation");
+  });
+
+  it("subtracts the rounded 1-decimal %/yr figures so the three visible numbers add up", () => {
+    const years = 6.833333333333333;
+    assert.equal(
+      paceGapCopy(59.4, 30.3, years, 7.056548692356612, 3.9448411377089654),
+      "▲ +3.2%/yr faster than official inflation",
+    );
+    assert.equal(
+      paceGapCopy(9.3, 12.5, 4, 2.2431204181691866, 3.073974738391283),
+      "▼ −0.9%/yr slower than official inflation",
+    );
+    assert.equal(
+      paceGapCopy(59.4, 30.3, years, 7.14, 3.85),
+      "▲ +3.2%/yr faster than official inflation",
+    );
   });
 
   it("keeps comparison bars on a stable 0-100 track so empty is zero width, not NaN", () => {
@@ -201,6 +217,33 @@ describe("household inflation card", () => {
     assert.match(css, /\.real-inflation-card \{[\s\S]*box-shadow:\s*none/);
   });
 
+  it("gap copy equals rounded basket %/yr minus rounded CPI %/yr on every timeframe", async () => {
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const data = basketCardData(byId);
+    assert.ok(data);
+    let checked = 0;
+    for (const range of BOARD_RANGES) {
+      const percents = new Map(data.items.map((item) => [item.id, item.percents[range]] as const));
+      const basket = weightedBasketRate(percents, DEFAULT_BASKET);
+      const years = data.years[range];
+      const cpiAnnual = data.cpiAnnual[range];
+      const basketAnnual = basketAnnualRate(basket, years);
+      const copy = paceGapCopy(basket, data.cpi[range], years, basketAnnual, cpiAnnual);
+      if (basketAnnual == null || cpiAnnual == null) continue;
+      const expected = round1(round1(basketAnnual) - round1(cpiAnnual));
+      checked += 1;
+      if (Math.abs(expected) < 0.05) {
+        assert.equal(copy, "in line with official inflation", range);
+        continue;
+      }
+      const amount = `${expected > 0 ? "+" : "−"}${Math.abs(expected).toFixed(1)}%/yr`;
+      const word = expected > 0 ? "faster" : "slower";
+      assert.match(copy, new RegExp(`${amount.replace("+", "\\+")} ${word}`), `${range}: ${copy}`);
+    }
+    assert.ok(checked >= BOARD_RANGES.length);
+  });
+
   it("hydrates row add/remove, timeframe sync, URL restore, and empty selection without NaN", async (t) => {
     const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
     if (!chrome) {
@@ -251,6 +294,22 @@ describe("household inflation card", () => {
     assert.equal(measured.rangeAfter2000, "2000");
     assert.equal(measured.hint2000, "since Jan 2000");
     assert.equal(measured.wideScroll, true);
+    const parseTenth = (text: string): number | null => {
+      const match = text.replace(/−/g, "-").match(/([+-]?\d+\.\d)/);
+      return match ? Number(match[1]) : null;
+    };
+    for (const [id, row] of Object.entries(measured.rangePaces)) {
+      const basket = parseTenth(row.basket);
+      const cpi = parseTenth(row.cpi);
+      const gap = parseTenth(row.gap);
+      assert.ok(basket != null && cpi != null, `${id} missing pace ${JSON.stringify(row)}`);
+      const expected = Math.round((basket - cpi) * 10) / 10;
+      if (Math.abs(expected) < 0.05) {
+        assert.match(row.gap, /in line with official inflation/, id);
+        continue;
+      }
+      assert.equal(gap, expected, `${id}: ${basket} − ${cpi} displayed as ${row.gap}`);
+    }
   });
 });
 
@@ -290,6 +349,7 @@ async function measureBasket(chromePath: string, files: {
   rangeAfter2000: string;
   hint2000: string;
   wideScroll: boolean;
+  rangePaces: Record<string, { basket: string; cpi: string; gap: string }>;
 }> {
   const httpPort = await freePort();
   const server = createServer((request, response) => {
@@ -387,6 +447,16 @@ async function measureBasket(chromePath: string, files: {
       const cpiName = document.querySelector(".basket-figure.cpi .basket-figure-name")?.textContent.trim() || "";
       const gap = document.querySelector(".basket-gap")?.textContent.trim() || "";
       const names = rows.filter((row) => !row.hidden).map((row) => row.querySelector(".basket-row-name")?.textContent.trim());
+      const rangePaces = {};
+      for (const id of ["2020", "1y", "chatgpt", "2000", "max"]) {
+        window.dispatchEvent(new CustomEvent("abundaince:range", { detail: { range: id } }));
+        rangePaces[id] = {
+          basket: document.querySelector(".basket-figure:not(.cpi) .basket-figure-pace")?.textContent.trim() || "",
+          cpi: document.querySelector(".basket-figure.cpi .basket-figure-pace")?.textContent.trim() || "",
+          gap: document.querySelector(".basket-gap")?.textContent.trim() || "",
+        };
+      }
+      window.dispatchEvent(new CustomEvent("abundaince:range", { detail: { range: "2020" } }));
       document.querySelector(".basket-share")?.click();
       const sharedUrl = location.search;
       const add = document.querySelector(".basket-add");
@@ -431,6 +501,7 @@ async function measureBasket(chromePath: string, files: {
         emptyBar,
         emptyHidden,
         sharedUrl,
+        rangePaces,
         chipAfter2020: rows.find((row) => row.getAttribute("data-item") === "mortgage")?.querySelector(".basket-row-pct")?.textContent.trim() || "",
       };
     })()`);
@@ -498,6 +569,7 @@ async function measureBasket(chromePath: string, files: {
       rangeAfter2000: restored.rangeAfter2000,
       hint2000: restored.hint2000,
       wideScroll: mid === true && wide === true,
+      rangePaces: snapshot.rangePaces,
     };
   } finally {
     if (chrome.exitCode === null) chrome.kill("SIGTERM");

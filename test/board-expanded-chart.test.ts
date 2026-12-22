@@ -11,7 +11,7 @@ import {
   SHORT_BOARD_EVENTS,
   alignedItemCpi,
   eventsForBoard,
-  rangeFromDate,
+  rangeFromSeries,
 } from "../src/templates/board-range.ts";
 import { boardScript, renderSite, stylesheet } from "../src/templates/index.ts";
 import { formatMagnitude } from "../src/templates/stats.ts";
@@ -182,7 +182,7 @@ describe("subtitle CPI matches default readout CPI", () => {
       const item = byId.get(id);
       if (!item || item.status !== "available") continue;
       for (const range of BOARD_RANGES) {
-        const aligned = alignedItemCpi(item, cpi, rangeFromDate(range, latest));
+        const aligned = alignedItemCpi(item, cpi, rangeFromSeries(range, item, latest));
         if (!aligned) continue;
         const from = aligned.startDate;
         const chart = boardCompareChart(item, { ...cpi, title: "Official CPI" }, from, 360);

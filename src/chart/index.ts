@@ -966,6 +966,42 @@ export function firstPublished(series: Series, from?: string): { date: string; v
   return null;
 }
 
+/** Last published value. Never interpolates. */
+export function lastPublished(series: Series): { date: string; value: number } | null {
+  for (let index = series.observations.length - 1; index >= 0; index -= 1) {
+    const observation = series.observations[index];
+    if (!observation || observation.value === null) continue;
+    return { date: observation.date, value: observation.value };
+  }
+  return null;
+}
+
+/**
+ * Published value nearest to `from`. Exact month wins.
+ * Ties prefer the earlier month. Never interpolates or fills a gap.
+ */
+export function nearestPublished(
+  series: Series,
+  from: string,
+  options?: { before?: string },
+): { date: string; value: number } | null {
+  const exact = publishedBase(series, from);
+  if (exact && (!options?.before || exact.date < options.before)) return exact;
+  const target = monthIndex(from);
+  let best: { date: string; value: number } | null = null;
+  let bestDist = Infinity;
+  for (const observation of series.observations) {
+    if (observation.value === null) continue;
+    if (options?.before && observation.date >= options.before) continue;
+    const dist = Math.abs(monthIndex(observation.date) - target);
+    if (!best || dist < bestDist || (dist === bestDist && observation.date < best.date)) {
+      best = { date: observation.date, value: observation.value };
+      bestDist = dist;
+    }
+  }
+  return best;
+}
+
 /** Published value used as 100, or as the start of a percent change. A missing base month stays missing. */
 export function publishedBase(series: Series, from: string): { date: string; value: number } | null {
   const month = from.slice(0, 7);
