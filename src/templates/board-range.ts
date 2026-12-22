@@ -9,10 +9,19 @@ export const BOARD_RANGES = ["1y", "chatgpt", "2020", "max"] as const;
 export type BoardRangeId = (typeof BOARD_RANGES)[number];
 export type BoardViewId = "total" | "yearly";
 
+export const BOARD_SORTS = ["increase", "drop", "move", "az"] as const;
+export type BoardSortId = (typeof BOARD_SORTS)[number];
+
 export const CHATGPT_START = "2022-11-01";
 export const SINCE_2020 = "2020-01-01";
 export const DEFAULT_RANGE: BoardRangeId = "2020";
 export const DEFAULT_VIEW: BoardViewId = "total";
+export const DEFAULT_SORT: BoardSortId = "increase";
+
+export interface BoardSortable {
+  name: string;
+  percent: number | null;
+}
 
 export const BOARD_EVENTS = [
   { date: "2020-03-01", label: "COVID '20" },
@@ -28,6 +37,40 @@ export function parseRange(value: string | null | undefined): BoardRangeId {
 
 export function parseView(value: string | null | undefined): BoardViewId {
   return value === "yearly" ? "yearly" : DEFAULT_VIEW;
+}
+
+export function parseSort(value: string | null | undefined): BoardSortId {
+  if (value === "drop" || value === "move" || value === "az") return value;
+  return DEFAULT_SORT;
+}
+
+export function sortablePercent(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+export function compareBoardSort(left: BoardSortable, right: BoardSortable, sort: BoardSortId): number {
+  if (sort === "az") {
+    const names = left.name.localeCompare(right.name, "en");
+    if (names !== 0) return names;
+  }
+  const leftPercent = sortablePercent(left.percent);
+  const rightPercent = sortablePercent(right.percent);
+  const leftOk = leftPercent !== null;
+  const rightOk = rightPercent !== null;
+  if (leftOk !== rightOk) return leftOk ? -1 : 1;
+  if (leftOk && rightOk && sort !== "az") {
+    const delta = sort === "increase"
+      ? rightPercent - leftPercent
+      : sort === "drop"
+        ? leftPercent - rightPercent
+        : Math.abs(rightPercent) - Math.abs(leftPercent);
+    if (delta !== 0) return delta;
+  }
+  return left.name.localeCompare(right.name, "en");
+}
+
+export function sortBoardItems<T extends BoardSortable>(items: readonly T[], sort: BoardSortId): T[] {
+  return [...items].sort((left, right) => compareBoardSort(left, right, sort));
 }
 
 export function rangeFromDate(range: BoardRangeId, latest: string): string | undefined {

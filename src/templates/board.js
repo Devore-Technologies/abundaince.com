@@ -5,7 +5,9 @@
   const filterPills = [...board.querySelectorAll(".board-pill")];
   const rangePills = [...board.querySelectorAll(".range-pill")];
   const rows = [...board.querySelectorAll(".ticker")];
+  const tickers = board.querySelector(".tickers");
   const rangeLabel = board.querySelector(".board-range-label");
+  const sortSelect = board.querySelector("#board-sort");
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const FONT = "-apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif";
   const INK = "var(--ink)";
@@ -24,6 +26,7 @@
   let data = null;
   let range = "2020";
   let view = "total";
+  let sort = "increase";
   let pending = null;
   let raf = 0;
 
@@ -33,6 +36,60 @@
 
   function parseView(value) {
     return value === "yearly" ? "yearly" : "total";
+  }
+
+  function parseSort(value) {
+    return value === "drop" || value === "move" || value === "az" ? value : "increase";
+  }
+
+  function sortablePercent(value) {
+    if (value == null || value === "") return null;
+    const n = typeof value === "number" ? value : Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  function compareBoardSort(left, right, mode) {
+    if (mode === "az") {
+      const names = left.name.localeCompare(right.name, "en");
+      if (names !== 0) return names;
+    }
+    const leftPercent = sortablePercent(left.percent);
+    const rightPercent = sortablePercent(right.percent);
+    const leftOk = leftPercent !== null;
+    const rightOk = rightPercent !== null;
+    if (leftOk !== rightOk) return leftOk ? -1 : 1;
+    if (leftOk && rightOk && mode !== "az") {
+      const delta = mode === "increase"
+        ? rightPercent - leftPercent
+        : mode === "drop"
+          ? leftPercent - rightPercent
+          : Math.abs(rightPercent) - Math.abs(leftPercent);
+      if (delta !== 0) return delta;
+    }
+    return left.name.localeCompare(right.name, "en");
+  }
+
+  function rowSortKey(node) {
+    return {
+      name: node.getAttribute("data-label") || node.querySelector(".ticker-name")?.textContent.trim() || "",
+      percent: sortablePercent(node.getAttribute("data-change")),
+    };
+  }
+
+  function sortRows() {
+    if (!tickers) return;
+    const ordered = [...rows].sort((left, right) => compareBoardSort(rowSortKey(left), rowSortKey(right), sort));
+    for (const node of ordered) tickers.appendChild(node);
+  }
+
+  function sortAria() {
+    if (sort === "drop") return "Percent change, biggest drop first. Activate for biggest increase";
+    return "Percent change, biggest increase first. Activate for biggest drop";
+  }
+
+  function syncSortUi() {
+    if (sortSelect && "value" in sortSelect) sortSelect.value = sort;
+    if (rangeLabel) rangeLabel.setAttribute("aria-label", sortAria());
   }
 
   function addMonths(date, count) {
@@ -466,8 +523,13 @@
     const note = node.querySelector(".drawer-note");
     const readoutNode = node.querySelector(".board-readout");
     const legend = node.querySelector(".board-legend");
-    if (!itemBase || !end || itemBase.value === 0) return;
+    if (!itemBase || !end || itemBase.value === 0) {
+      node.removeAttribute("data-change");
+      return;
+    }
     const percent = (end.value / itemBase.value - 1) * 100;
+    if (Number.isFinite(percent)) node.setAttribute("data-change", String(percent));
+    else node.removeAttribute("data-change");
     const cheaper = percent < 0;
     const tone = cheaper ? "cheaper" : "pricier";
     const arrow = cheaper ? "↓" : "↑";
@@ -529,7 +591,9 @@
       for (const pill of pills) pill.setAttribute("aria-pressed", pill.getAttribute("data-view") === view ? "true" : "false");
       applyRow(node);
     }
+    sortRows();
     applyFilter();
+    syncSortUi();
   }
 
   function writeUrl() {
@@ -537,6 +601,8 @@
     url.searchParams.set("range", range);
     if (view === "yearly") url.searchParams.set("view", "yearly");
     else url.searchParams.delete("view");
+    if (sort === "increase") url.searchParams.delete("sort");
+    else url.searchParams.set("sort", sort);
     history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
@@ -544,6 +610,7 @@
     const params = new URLSearchParams(location.search);
     range = parseRange(params.get("range"));
     view = parseView(params.get("view"));
+    sort = parseSort(params.get("sort"));
   }
 
   function activeFilter() {
@@ -678,11 +745,31 @@
     });
   }
 
-  if (search) search.addEventListener("input", applyFilter);
+  function resortVisible() {
+    sortRows();
+    applyFilter();
+    syncSortUi();
+  }
+
+  if (search) search.addEventListener("input", resortVisible);
   for (const pill of filterPills) {
     pill.addEventListener("click", () => {
       for (const other of filterPills) other.setAttribute("aria-pressed", other === pill ? "true" : "false");
-      applyFilter();
+      resortVisible();
+    });
+  }
+  if (sortSelect) {
+    sortSelect.addEventListener("change", () => {
+      sort = parseSort(sortSelect.value);
+      writeUrl();
+      resortVisible();
+    });
+  }
+  if (rangeLabel) {
+    rangeLabel.addEventListener("click", () => {
+      sort = sort === "increase" ? "drop" : "increase";
+      writeUrl();
+      resortVisible();
     });
   }
   for (const pill of rangePills) {
@@ -702,7 +789,7 @@
       applyAll();
       return;
     }
-    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout")) return;
+    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-label")) return;
     const button = target.closest(".ticker-toggle");
     if (!button) return;
     const controls = button.getAttribute("aria-controls");
@@ -717,6 +804,8 @@
 
   const src = board.getAttribute("data-board-src");
   readUrl();
+  syncSortUi();
+  sortRows();
   if (src) {
     fetch(src)
       .then((response) => (response.ok ? response.json() : null))
