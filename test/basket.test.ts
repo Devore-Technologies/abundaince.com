@@ -9,18 +9,20 @@ import { describe, it } from "node:test";
 import type { Series } from "../src/schema/index.ts";
 import {
   barWidths,
+  basketAnnualRate,
   basketCardData,
   basketGap,
   DEFAULT_BASKET,
   encodeBasket,
   gapCopy,
   normalizedWeights,
+  paceGapCopy,
   parseBasket,
   signedPercentLabel,
   weightedBasketRate,
 } from "../src/templates/basket.ts";
 import { boardDataFile } from "../src/templates/board.ts";
-import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
+import { annualizedFromPercent, annualizedPercent, changeFromRange, formatAnnualRate, rangeFromDate } from "../src/templates/board-range.ts";
 import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { formatMagnitude } from "../src/templates/stats.ts";
 import { validateSeries } from "../src/validate/index.ts";
@@ -81,15 +83,33 @@ describe("household basket math", () => {
   it("formats the official CPI gap without NaN or an em-dash", () => {
     assert.equal(basketGap(50, 30), 20);
     assert.equal(basketGap(null, 30), null);
-    assert.equal(gapCopy(12.34), "▲ +12.3 pts above official CPI");
-    assert.equal(gapCopy(-2.04), "▼ −2.0 pts below official CPI");
-    assert.equal(gapCopy(0.02), "in line with official CPI");
+    assert.equal(gapCopy(3.14), "▲ +3.1%/yr faster than official inflation");
+    assert.equal(gapCopy(-0.84), "▼ −0.8%/yr slower than official inflation");
+    assert.equal(gapCopy(12.34, false), "▲ +12.3% faster than official inflation");
+    assert.equal(gapCopy(-2.04, false), "▼ −2.0% slower than official inflation");
+    assert.equal(gapCopy(0.02), "in line with official inflation");
     assert.equal(gapCopy(null), "");
     assert.equal(gapCopy(Number.NaN), "");
     assert.equal(signedPercentLabel(80.34), "▲ +80.3%");
     assert.equal(signedPercentLabel(-1.26), "▼ −1.3%");
     assert.equal(signedPercentLabel(null), "");
     assert.equal(gapCopy(12.34).includes("\u2014"), false);
+    assert.equal(gapCopy(3.14).includes("pts"), false);
+  });
+
+  it("annualizes the basket from total percent over exact window years", () => {
+    const years = 6.833333333333333;
+    const basket = basketAnnualRate(59.4, years);
+    const expected = annualizedFromPercent(59.4, years);
+    assert.ok(basket != null && expected != null);
+    assert.equal(basket, expected);
+    assert.ok(Math.abs(basket - ((1 + 59.4 / 100) ** (1 / years) - 1) * 100) < 1e-12);
+    assert.equal(formatAnnualRate(basket).includes("%/yr"), true);
+    assert.equal(basketAnnualRate(59.4, 0.5), null);
+    assert.equal(basketAnnualRate(null, years), null);
+    assert.equal(paceGapCopy(59.4, 30.3, years, 7.0, 3.9), "▲ +3.1%/yr faster than official inflation");
+    assert.equal(paceGapCopy(9.3, 3.1, years, 2.3, 3.1), "▼ −0.8%/yr slower than official inflation");
+    assert.equal(paceGapCopy(12.34, 10.0, 0.5, null, null), "▲ +2.3% faster than official inflation");
   });
 
   it("keeps comparison bars on a stable 0-100 track so empty is zero width, not NaN", () => {
@@ -118,8 +138,9 @@ describe("household inflation card", () => {
     const latest = data.updated;
     const from = rangeFromDate("2020", latest);
     const mortgagePct = changeFromRange(mortgage, from)?.percent;
-    const cpiPct = changeFromRange(cpi, from)?.percent;
-    assert.ok(mortgagePct != null && cpiPct != null);
+    const cpiChange = changeFromRange(cpi, from);
+    const cpiPct = cpiChange?.percent;
+    assert.ok(mortgagePct != null && cpiPct != null && cpiChange);
 
     const boardAt = html.indexOf('class="price-board"');
     const moreAt = html.indexOf("Show all");
@@ -135,11 +156,24 @@ describe("household inflation card", () => {
     assert.match(card, /Childcare/);
     assert.match(card, />Renting</);
     assert.match(card, /Share my card/);
+    assert.match(card, /<details class="basket-notes">/);
+    assert.match(card, /<summary>How this is weighted<\/summary>/);
     assert.match(card, /Illustrative household weights/);
     assert.match(card, /motor vehicle insurance index/);
     assert.match(card, /How we measure/);
+    assert.match(card, /Pick the bills you pay to compare your yearly pace against official inflation/);
+    assert.match(card, /Official inflation \(CPI\)/);
+    assert.match(card, /Fed target 2%/);
+    assert.match(card, /since Jan 2020/);
+    assert.equal(card.includes("pts above official CPI"), false);
+    assert.equal(card.includes("pts below official CPI"), false);
+    assert.match(card, /faster than official inflation|slower than official inflation|in line with official inflation/);
     assert.match(card, new RegExp(`▲ \\+${formatMagnitude(mortgagePct).replace(".", "\\.")}`));
-    assert.match(card, new RegExp(`Official CPI[\\s\\S]*${formatMagnitude(cpiPct).replace(".", "\\.")}`));
+    assert.match(card, new RegExp(`Official inflation \\(CPI\\)[\\s\\S]*${formatMagnitude(cpiPct).replace(".", "\\.")}`));
+    const cpiAnnual = annualizedPercent(cpiChange.start, cpiChange.end, cpiChange.startDate, cpiChange.endDate);
+    assert.ok(cpiAnnual != null);
+    assert.match(card, new RegExp(`${formatMagnitude(cpiAnnual).replace(".", "\\.")}/yr · Fed target 2%`));
+    assert.equal(card.includes("<details class=\"basket-notes\" open"), false);
     assert.equal(card.includes("llm-token"), false);
     assert.equal(card.includes("AI tokens"), false);
     assert.equal(/\bIndex \d/.test(card), false);
@@ -154,6 +188,9 @@ describe("household inflation card", () => {
     assert.match(css, /\.basket-bar-fill\.basket \{[\s\S]*var\(--scarcity\)/);
     assert.match(css, /\.basket-bar-fill\.cpi \{[\s\S]*repeating-linear-gradient/);
     assert.match(css, /\.basket-chip \{[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.basket-chip \{[\s\S]*border-radius:\s*999px/);
+    assert.match(css, /\.basket-chip \{[\s\S]*border:\s*1px solid var\(--border\)/);
+    assert.equal(/\.basket-chip \{[\s\S]{0,400}flex:\s*1 1 calc\(50%/.test(css), false);
     assert.match(css, /\.real-inflation-card \{[\s\S]*box-shadow:\s*none/);
   });
 
@@ -182,7 +219,11 @@ describe("household inflation card", () => {
     assert.equal(measured.defaults.join(","), "mortgage,groceries,car_insurance");
     assert.equal(measured.defaultRate.includes("NaN"), false);
     assert.match(measured.defaultRate, /▲|▼/);
-    assert.match(measured.defaultGap, /pts (above|below) official CPI|in line with official CPI/);
+    assert.match(measured.defaultGap, /%(?:\/yr)? (faster|slower) than official inflation|in line with official inflation/);
+    assert.equal(measured.defaultGap.includes("pts"), false);
+    assert.match(measured.defaultPace, /%\/yr/);
+    assert.match(measured.defaultCpiPace, /%\/yr · Fed target 2%/);
+    assert.equal(measured.defaultCpiName, "Official inflation (CPI)");
     assert.equal(measured.toggledRate === measured.defaultRate, false);
     assert.match(measured.sharedUrl, /range=/);
     assert.match(measured.sharedUrl, /basket=mortgage,groceries,car_insurance/);
@@ -213,6 +254,9 @@ async function measureBasket(chromePath: string, files: {
   overflow: boolean;
   defaults: string[];
   defaultRate: string;
+  defaultPace: string;
+  defaultCpiPace: string;
+  defaultCpiName: string;
   defaultGap: string;
   toggledRate: string;
   sharedUrl: string;
@@ -319,6 +363,9 @@ async function measureBasket(chromePath: string, files: {
       const chips = [...document.querySelectorAll(".basket-chip")];
       const defaults = chips.filter((chip) => chip.getAttribute("aria-pressed") === "true").map((chip) => chip.getAttribute("data-item"));
       const rate = document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim() || "";
+      const pace = document.querySelector(".basket-figure:not(.cpi) .basket-figure-pace")?.textContent.trim() || "";
+      const cpiPace = document.querySelector(".basket-figure.cpi .basket-figure-pace")?.textContent.trim() || "";
+      const cpiName = document.querySelector(".basket-figure.cpi .basket-figure-name")?.textContent.trim() || "";
       const gap = document.querySelector(".basket-gap")?.textContent.trim() || "";
       document.querySelector(".basket-share")?.click();
       const sharedUrl = location.search;
@@ -339,6 +386,9 @@ async function measureBasket(chromePath: string, files: {
         overflow: document.documentElement.scrollWidth > 390,
         defaults,
         defaultRate: rate,
+        defaultPace: pace,
+        defaultCpiPace: cpiPace,
+        defaultCpiName: cpiName,
         defaultGap: gap,
         toggledRate,
         toggledUrl,
@@ -380,6 +430,9 @@ async function measureBasket(chromePath: string, files: {
       overflow: snapshot.overflow,
       defaults: snapshot.defaults,
       defaultRate: snapshot.defaultRate,
+      defaultPace: snapshot.defaultPace,
+      defaultCpiPace: snapshot.defaultCpiPace,
+      defaultCpiName: snapshot.defaultCpiName,
       defaultGap: snapshot.defaultGap,
       toggledRate: snapshot.toggledRate,
       sharedUrl: snapshot.sharedUrl,

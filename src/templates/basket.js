@@ -4,10 +4,13 @@
   const chips = [...root.querySelectorAll(".basket-chip")];
   const readout = root.querySelector(".basket-readout");
   const basketValue = root.querySelector(".basket-figure:not(.cpi) .basket-figure-value");
+  const basketPace = root.querySelector(".basket-figure:not(.cpi) .basket-figure-pace");
   const basketHint = root.querySelector(".basket-figure:not(.cpi) .basket-figure-hint");
   const basketName = root.querySelector(".basket-figure:not(.cpi)");
   const cpiValue = root.querySelector(".basket-figure.cpi .basket-figure-value");
-  const cpiHint = root.querySelector(".basket-figure.cpi .basket-figure-hint");
+  const cpiPace = root.querySelector(".basket-figure.cpi .basket-figure-pace");
+  const CAGR_MIN_YEARS = 0.75;
+  const FED_TARGET_PACE = "Fed target 2%";
   const gapNode = root.querySelector(".basket-gap");
   const emptyNode = root.querySelector(".basket-empty");
   const basketBar = root.querySelector(".basket-bar-fill.basket");
@@ -41,7 +44,7 @@
   function rangeSince(id) {
     if (id === "1y") return "last 12 months";
     if (id === "chatgpt") return "since ChatGPT";
-    if (id === "2020") return "since 2020";
+    if (id === "2020") return "since Jan 2020";
     return "since first reading";
   }
 
@@ -72,6 +75,31 @@
     return finite(root.getAttribute(`data-cpi-${range}`));
   }
 
+  function cpiAnnual() {
+    return finite(root.getAttribute(`data-cpi-annual-${range}`));
+  }
+
+  function windowYears() {
+    return finite(root.getAttribute(`data-years-${range}`));
+  }
+
+  function annualizedFromPercent(percent, years) {
+    if (!Number.isFinite(percent) || !(years >= CAGR_MIN_YEARS)) return null;
+    const end = 1 + percent / 100;
+    if (!(end > 0)) return null;
+    return (end ** (1 / years) - 1) * 100;
+  }
+
+  function formatAnnualRate(value) {
+    if (value === null || value === undefined || !Number.isFinite(value)) return "";
+    return `${signed(value)}/yr`;
+  }
+
+  function fedTargetPace(annual) {
+    const pace = formatAnnualRate(annual);
+    return pace ? `${pace} · ${FED_TARGET_PACE}` : "";
+  }
+
   function weightedRate() {
     let sum = 0;
     let mass = 0;
@@ -89,12 +117,24 @@
     return Number.isFinite(rate) ? rate : null;
   }
 
-  function gapCopy(gap) {
+  function gapCopy(gap, annualized) {
     if (gap == null || !Number.isFinite(gap)) return "";
     const rounded = Math.round(gap * 10) / 10;
-    if (Math.abs(rounded) < 0.05) return "in line with official CPI";
-    if (rounded > 0) return `▲ +${rounded.toFixed(1)} pts above official CPI`;
-    return `▼ −${Math.abs(rounded).toFixed(1)} pts below official CPI`;
+    if (Math.abs(rounded) < 0.05) return "in line with official inflation";
+    const unit = annualized ? "%/yr" : "%";
+    if (rounded > 0) return `▲ +${rounded.toFixed(1)}${unit} faster than official inflation`;
+    return `▼ −${Math.abs(rounded).toFixed(1)}${unit} slower than official inflation`;
+  }
+
+  function paceGapCopy(basket, cpi, years, basketAnnual, officialAnnual) {
+    const useAnnual = years != null
+      && years >= CAGR_MIN_YEARS
+      && basketAnnual != null
+      && officialAnnual != null
+      && Number.isFinite(basketAnnual)
+      && Number.isFinite(officialAnnual);
+    if (useAnnual) return gapCopy(basketAnnual - officialAnnual, true);
+    return gapCopy(basketGap(basket, cpi), false);
   }
 
   function barWidths(basket, cpi) {
@@ -143,18 +183,22 @@
     syncChips();
     const basket = weightedRate();
     const cpi = cpiPercent();
+    const years = windowYears();
+    const officialAnnual = cpiAnnual();
     const empty = selected.length === 0 || basket == null;
+    const basketAnnual = empty || basket == null || years == null ? null : annualizedFromPercent(basket, years);
     const widths = barWidths(empty ? null : basket, empty ? null : cpi);
     if (readout) readout.hidden = empty;
     if (emptyNode) emptyNode.hidden = !empty;
     if (gapNode) {
       gapNode.hidden = empty;
-      gapNode.textContent = empty ? "" : gapCopy(basketGap(basket, cpi));
+      gapNode.textContent = empty ? "" : paceGapCopy(basket, cpi, years, basketAnnual, officialAnnual);
     }
     if (basketValue) basketValue.textContent = empty ? "" : signedLabel(basket);
     if (cpiValue) cpiValue.textContent = cpi == null ? "" : signed(cpi);
+    if (basketPace) basketPace.textContent = empty || basketAnnual == null ? "" : formatAnnualRate(basketAnnual);
+    if (cpiPace) cpiPace.textContent = officialAnnual == null ? "" : fedTargetPace(officialAnnual);
     if (basketHint) basketHint.textContent = rangeSince(range);
-    if (cpiHint) cpiHint.textContent = rangeSince(range);
     if (basketName) {
       basketName.classList.toggle("cheaper", basket != null && basket < 0);
       basketName.classList.toggle("pricier", basket == null || basket >= 0);
@@ -186,7 +230,7 @@
     const cpi = cpiPercent();
     const text = basket == null || cpi == null
       ? title
-      : `${title} Your basket ${signed(basket)} vs official CPI ${signed(cpi)}, ${rangeSince(range)}.`;
+      : `${title} Your basket ${signed(basket)} vs official inflation ${signed(cpi)}, ${rangeSince(range)}.`;
     try {
       if (navigator.share) {
         await navigator.share({ title, text, url });
