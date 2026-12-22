@@ -165,7 +165,7 @@ describe("where AI helps home section", () => {
     assert.match(html, /href="#alphafold-biology"[^>]*>Biology/);
     assert.match(html, /href="#ai-milestones"[^>]*>Milestones/);
     assert.match(html, /src="\/where-ai\.js"/);
-    assert.ok(html.length < 450_000, `home HTML is ${html.length} bytes`);
+    assert.ok(html.length < 470_000, `home HTML is ${html.length} bytes`);
 
     const nav = html.match(/<nav class="section-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
     const labels = [...nav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((match) => [match[1], match[2]]);

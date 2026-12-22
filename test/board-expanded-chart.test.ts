@@ -3,13 +3,14 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
-import { eventMarksOverlap, placeEventLabels, type PlacedEvent } from "../src/chart/events.ts";
+import { EVENT_TOP, eventFitsFrame, eventMarksClip, eventMarksOverlap, placeEventLabels, type PlacedEvent } from "../src/chart/events.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardItemName } from "../src/templates/board.ts";
 import {
-  BOARD_EVENTS,
   BOARD_RANGES,
+  SHORT_BOARD_EVENTS,
   alignedItemCpi,
+  eventsForBoard,
   rangeFromDate,
 } from "../src/templates/board-range.ts";
 import { boardScript, renderSite, stylesheet } from "../src/templates/index.ts";
@@ -48,6 +49,16 @@ function svgEventLabels(svg: string): PlacedEvent[] {
   }));
 }
 
+function dayNumber(date: string): number {
+  return Math.floor(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86400000);
+}
+
+function xOfWindow(minDate: string, maxDate: string, left: number, plotWidth: number): (date: string) => number {
+  const xMin = dayNumber(minDate);
+  const xMax = dayNumber(maxDate);
+  return (date) => (xMax === xMin ? left + plotWidth / 2 : left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
+}
+
 function cpiFromDrawer(rowHtml: string): { subtitle: string; readout: string } {
   const subtitle = rowHtml.match(/compared with [↑↓▲▼] ([+\−]\d+\.\d%) for official CPI/)?.[1] ?? "";
   const readout = rowHtml.match(/board-readout-cpi">CPI ([+\−]\d+\.\d%)/)?.[1] ?? "";
@@ -62,34 +73,88 @@ describe("event marker placement", () => {
         { date: "2022-11-01", label: "ChatGPT '22" },
       ],
       (date) => (date.startsWith("2020") ? 100 : 109),
-      { width: 360, left: 48, right: 102, top: 44 },
+      { width: 360, left: 48, right: 102, top: EVENT_TOP },
       "1963-01-01",
       "2026-10-01",
     );
     assert.equal(placed.length, 2);
     assert.equal(eventMarksOverlap(placed), false);
+    assert.equal(eventMarksClip(placed, 360), false);
     const shown = placed.filter((item) => !item.hidden && item.label);
     if (shown.length === 2) {
       assert.notEqual(shown[0]?.y, shown[1]?.y, "close labels must sit on two tiers");
     }
   });
 
-  it("keeps COVID and ChatGPT from colliding on New-home price Max at 360 and 720", async () => {
+  it("staggers Ukraine '22 and ChatGPT '22 on short-window 360 and 720 charts without clipping", () => {
+    const short = [...SHORT_BOARD_EVENTS];
+    const minDate = "2020-01-01";
+    const maxDate = "2026-11-01";
+    for (const size of [360, 720] as const) {
+      const left = size === 720 ? 56 : 48;
+      const right = 118;
+      const plotWidth = size - left - right;
+      const placed = placeEventLabels(
+        short,
+        xOfWindow(minDate, maxDate, left, plotWidth),
+        { width: size, left, right, top: EVENT_TOP },
+        minDate,
+        maxDate,
+      );
+      const shown = placed.filter((item) => !item.hidden && item.label);
+      assert.equal(shown.length, 4, `${size}px missing short-window labels ${JSON.stringify(shown)}`);
+      assert.equal(eventMarksOverlap(placed), false, `${size}px overlap ${JSON.stringify(shown)}`);
+      assert.equal(eventMarksClip(placed, size), false, `${size}px clipped ${JSON.stringify(shown)}`);
+      for (const item of shown) assert.equal(eventFitsFrame(item, size), true, `${size}px ${item.label} clips`);
+      const ukraine = shown.find((item) => item.label.startsWith("Ukraine"));
+      const chatgpt = shown.find((item) => item.label.startsWith("ChatGPT") || item.label.startsWith("GPT"));
+      assert.ok(ukraine, `${size}px missing Ukraine`);
+      assert.ok(chatgpt, `${size}px missing ChatGPT`);
+      assert.notEqual(ukraine?.y, chatgpt?.y, `${size}px Ukraine and ChatGPT share a tier`);
+    }
+  });
+
+  it("keeps Max markers collision-free on New-home price, Ground beef, and short post-2020 series", async () => {
     const series = await loadSeries();
     const byId = new Map(series.map((item) => [item.id, item]));
-    const item = byId.get("new-home-price");
     const cpi = byId.get("cpi-u-headline");
-    assert.ok(item && cpi);
-    const from = firstPublished(item)?.date;
-    assert.ok(from);
-    for (const size of [360, 720] as const) {
-      const svg = boardCompareChart(item, { ...cpi, title: "Official CPI" }, from, size, [...BOARD_EVENTS]).svg;
-      const labels = svgEventLabels(svg);
-      assert.ok(labels.length >= 1, `${size}px missing event labels`);
-      assert.equal(eventMarksOverlap(labels), false, `${size}px overlap ${JSON.stringify(labels)}`);
-      assert.match(svg, /class="event-mark"/);
-      assert.match(svg, /fill="var\(--muted\)"/);
+    assert.ok(cpi);
+    const latest = [...cpi.observations].reverse().find((observation) => observation.value !== null)?.date ?? "";
+    const cases = [
+      { id: "new-home-price", labels: ["Oil '73", "Crash '08", "COVID '20"] },
+      { id: "beef", labels: ["Crash '08", "COVID '20"] },
+      { id: "llm-token-mmlu-gpt3-blend", labels: ["Ukraine '22", "ChatGPT '22", "Tariffs '25"] },
+    ] as const;
+    for (const itemCase of cases) {
+      const item = byId.get(itemCase.id);
+      assert.ok(item, itemCase.id);
+      const from = firstPublished(item)?.date;
+      assert.ok(from, itemCase.id);
+      const events = eventsForBoard("max", undefined, latest, from);
+      assert.deepEqual(events.map((event) => event.label), [...itemCase.labels], itemCase.id);
+      for (const size of [360, 720] as const) {
+        const svg: string = boardCompareChart(item, { ...cpi, title: "Official CPI" }, from, size, events).svg;
+        const labels = svgEventLabels(svg);
+        assert.ok(labels.length >= 1, `${itemCase.id} ${size}px missing event labels`);
+        assert.equal(eventMarksOverlap(labels), false, `${itemCase.id} ${size}px overlap ${JSON.stringify(labels)}`);
+        assert.equal(eventMarksClip(labels, size), false, `${itemCase.id} ${size}px clipped ${JSON.stringify(labels)}`);
+        for (const expected of itemCase.labels) {
+          const pattern = expected.startsWith("ChatGPT") ? /ChatGPT '22|GPT '22/ : new RegExp(expected.replace("'", "\\'"));
+          assert.match(svg, pattern, `${itemCase.id} ${size}px missing ${expected}`);
+        }
+        if (itemCase.id === "new-home-price" || itemCase.id === "beef") {
+          assert.equal(svg.includes("ChatGPT"), false, `${itemCase.id} Max should not pin ChatGPT`);
+          assert.equal(svg.includes("Ukraine"), false, `${itemCase.id} Max should not pin Ukraine`);
+        }
+        assert.match(svg, /class="event-mark"/);
+        assert.match(svg, /fill="var\(--muted\)"/);
+      }
     }
+    const home = firstPublished(byId.get("new-home-price")!)?.date ?? "";
+    const maxEvents = eventsForBoard("max", undefined, latest, home);
+    assert.deepEqual(maxEvents.map((event) => event.label), ["Oil '73", "Crash '08", "COVID '20"]);
+    const since2020 = eventsForBoard("2020", "2020-01-01", latest, home);
+    assert.deepEqual(since2020.map((event) => event.label), ["COVID '20", "Ukraine '22", "ChatGPT '22", "Tariffs '25"]);
   });
 });
 

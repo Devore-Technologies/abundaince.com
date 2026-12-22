@@ -26,11 +26,12 @@
   const DOWN_SOFT = "var(--abundance-soft)";
   const EVENT = "var(--muted)";
   const ZERO = "var(--muted)";
-  const EVENT_TOP = 44;
+  const EVENT_TOP = 54;
   const EVENT_FONT = 11;
   const EVENT_EM = 0.62;
   const EVENT_MIN_GAP = 8;
   const EVENT_TIER_GAP = 16;
+  const EVENT_TIERS = [0, 1, 2];
   let data = null;
   let range = "2020";
   let view = "total";
@@ -217,39 +218,91 @@
     return cut && cut !== label ? cut : label;
   }
 
+  function uniqueList(items) {
+    return items.filter((item, index, list) => list.indexOf(item) === index);
+  }
+
+  function eventBox(placed) {
+    const width = eventLabelWidth(placed.label);
+    const left = placed.anchor === "start" ? placed.x : placed.anchor === "end" ? placed.x - width : placed.x - width / 2;
+    return { left, right: left + width, top: placed.y - EVENT_FONT, bottom: placed.y + 2 };
+  }
+
+  function eventFitsFrame(placed, width) {
+    if (placed.hidden || !placed.label) return true;
+    const box = eventBox(placed);
+    return box.left >= 1 && box.right <= width - 1 && box.top >= 1;
+  }
+
+  function placementConflict(left, right) {
+    if (left.hidden || right.hidden || !left.label || !right.label) return false;
+    const a = eventBox(left);
+    const b = eventBox(right);
+    const gap = left.tier === right.tier ? EVENT_MIN_GAP : 0.5;
+    return a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + 0.5 && b.top < a.bottom + 0.5;
+  }
+
   function placeEventLabels(events, xOf, frame, minDate, maxDate) {
     const plotRight = frame.width - frame.right;
     const visible = (events || [])
       .filter((event) => event.date >= minDate && event.date <= maxDate)
       .map((event) => ({ ...event, x: xOf(event.date) }))
       .filter((event) => event.x >= frame.left - 1 && event.x <= plotRight + 1)
-      .sort((left, right) => left.x - right.x);
-    const occupied = [];
-    const placed = [];
-    const lowerY = frame.top - 6;
-    const upperY = frame.top - 6 - EVENT_TIER_GAP;
+      .sort((left, right) => left.x - right.x || left.date.localeCompare(right.date));
+    const yOfTier = (tier) => frame.top - 6 - EVENT_TIER_GAP * tier;
+    const defaultAnchor = (x) => (x < frame.left + 36 ? "start" : x > plotRight - 36 ? "end" : "middle");
     const boxFor = (x, label, anchor) => {
       const width = eventLabelWidth(label);
       if (anchor === "start") return { left: x, right: x + width };
       if (anchor === "end") return { left: x - width, right: x };
       return { left: x - width / 2, right: x + width / 2 };
     };
-    const taken = (box, tier) => occupied.some((other) => other.tier === tier && box.left < other.right + EVENT_MIN_GAP && other.left < box.right + EVENT_MIN_GAP);
+    const searched = [];
+    const walk = (index) => {
+      if (index >= visible.length) return true;
+      const event = visible[index];
+      const preferred = defaultAnchor(event.x);
+      const labels = uniqueList([event.label, abbreviateEvent(event.label)]);
+      const anchors = uniqueList([preferred, "start", "middle", "end"]);
+      for (const label of labels) {
+        for (const anchor of anchors) {
+          for (const tier of EVENT_TIERS) {
+            const candidate = { x: event.x, y: yOfTier(tier), label, anchor, tier, hidden: false };
+            if (!eventFitsFrame(candidate, frame.width)) continue;
+            if (searched.some((other) => placementConflict(other, candidate))) continue;
+            searched.push(candidate);
+            if (walk(index + 1)) return true;
+            searched.pop();
+          }
+        }
+      }
+      return false;
+    };
+    if (walk(0)) return searched.slice();
+    const occupied = [];
+    const placed = [];
     for (const event of visible) {
-      const anchor = event.x < frame.left + 36 ? "start" : event.x > plotRight - 36 ? "end" : "middle";
-      const candidates = [event.label, abbreviateEvent(event.label)].filter((label, index, list) => list.indexOf(label) === index);
+      const preferred = defaultAnchor(event.x);
+      const labels = uniqueList([event.label, abbreviateEvent(event.label)]);
+      const anchors = uniqueList([preferred, "start", "middle", "end"]);
       let chosen = null;
-      for (const label of candidates) {
-        for (const tier of [1, 0]) {
-          const box = boxFor(event.x, label, anchor);
-          if (taken(box, tier)) continue;
-          chosen = { x: event.x, y: tier === 1 ? lowerY : upperY, label, anchor, tier, hidden: false };
-          occupied.push({ ...box, tier });
-          break;
+      for (const label of labels) {
+        for (const anchor of anchors) {
+          for (const tier of EVENT_TIERS) {
+            const box = boxFor(event.x, label, anchor);
+            if (box.left < 1 || box.right > frame.width - 1) continue;
+            if (occupied.some((other) => other.tier === tier && box.left < other.right + EVENT_MIN_GAP && other.left < box.right + EVENT_MIN_GAP)) continue;
+            const candidate = { x: event.x, y: yOfTier(tier), label, anchor, tier, hidden: false };
+            if (eventBox(candidate).top < 1) continue;
+            chosen = candidate;
+            occupied.push({ ...box, tier });
+            break;
+          }
+          if (chosen) break;
         }
         if (chosen) break;
       }
-      placed.push(chosen || { x: event.x, y: lowerY, label: "", anchor, tier: 1, hidden: true });
+      placed.push(chosen || { x: event.x, y: yOfTier(0), label: "", anchor: preferred, tier: 0, hidden: true });
     }
     return placed;
   }
@@ -663,7 +716,7 @@
     }
     const title = host.querySelector(".studio-title");
     if (title) title.textContent = row.name;
-    const events = (data.events || []).filter((event) => (!from || event.date >= from) && event.date <= data.latest);
+    const events = eventsForRow(row);
     paintCharts(host, row, from, events);
     host._boardStart = itemBase.date;
     const readoutNode = host.querySelector(".board-readout");
@@ -678,6 +731,34 @@
     paintHost(node, row);
   }
 
+  function seriesStartDate(row, node) {
+    const first = row && row.points ? row.points.find((point) => point.value !== null) : null;
+    if (first) return first.date;
+    return node && node.getAttribute ? node.getAttribute("data-start-year") || "" : "";
+  }
+
+  function eventsForRow(row) {
+    const start = seriesStartDate(row) || "";
+    const from = rangeFrom(data.latest);
+    const last = lastPoint(row.points);
+    const useMax = range === "max" && start.slice(0, 4) < "2020";
+    const catalog = useMax ? (data.maxEvents || []) : (data.events || []);
+    const windowFrom = range === "max" ? start : from;
+    const windowTo = range === "max" && last ? last.date : data.latest;
+    return catalog.filter((event) => (!windowFrom || event.date >= windowFrom) && event.date <= windowTo);
+  }
+
+  function syncMaxStart(node) {
+    const pill = board.querySelector('.range-pill[data-range="max"]');
+    const labelEl = board.querySelector("[data-max-start]");
+    const packed = node && data ? data.rows.find((row) => row.id === node.getAttribute("data-id")) : null;
+    const start = seriesStartDate(packed, node);
+    const year = start ? start.slice(0, 4) : "";
+    const caption = year ? `${year}+` : "";
+    if (labelEl) labelEl.textContent = caption;
+    if (pill) pill.setAttribute("aria-label", caption ? `Since first reading, ${caption}` : "Since first reading");
+  }
+
   function selectedTicker() {
     return rows.find((row) => row.getAttribute("data-id") === selectedId) || rows[0] || null;
   }
@@ -685,6 +766,7 @@
   function selectRow(node) {
     selectedId = node.getAttribute("data-id") || selectedId;
     board.setAttribute("data-selected", selectedId);
+    syncMaxStart(node);
     for (const row of rows) {
       const on = row === node;
       row.classList.toggle("is-selected", on);

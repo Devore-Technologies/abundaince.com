@@ -164,6 +164,8 @@ describe("snappy price board", () => {
     assert.match(html, />ChatGPT</);
     assert.match(html, />2020</);
     assert.match(html, />Max</);
+    assert.match(html, /data-max-start/);
+    assert.match(html, />1984\+</);
     assert.match(html, />Total</);
     assert.equal(html.includes(">Total change<"), false);
     assert.match(html, />By year</);
@@ -185,7 +187,7 @@ describe("snappy price board", () => {
     assert.equal(html.includes('class="chart-data"'), false);
     assert.match(html, /src="\/board\.js"/);
     assert.match(html, /src="\/basket\.js"/);
-    assert.ok(html.length < 450_000, `home HTML is ${html.length} bytes`);
+    assert.ok(html.length < 470_000, `home HTML is ${html.length} bytes`);
 
     const economies = html.slice(html.indexOf('class="economies"'), html.indexOf("price-board"));
     assert.match(economies, /What AI touches/);
@@ -237,7 +239,10 @@ describe("snappy price board", () => {
     assert.match(beefRow, />2026</);
     assert.match(beefRow, /stroke-dasharray="6 4"/);
     assert.match(beefRow, /COVID '20/);
+    assert.match(beefRow, /Ukraine '22/);
     assert.match(beefRow, /ChatGPT '22/);
+    assert.match(beefRow, /Tariffs '25/);
+    assert.match(beefRow, /data-start-year="1984"/);
     assert.match(beefRow, /stroke-dasharray="2 5"/);
     assert.match(beefRow, /class="board-readout"/);
     assert.match(beefRow, /Nov 2026 · \$6\.76\/lb · ▲ \+74\.0% since Jan 2020 · <span class="board-readout-cpi">CPI \+30\.3%<\/span>/);
@@ -291,6 +296,8 @@ describe("snappy price board", () => {
     assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*\.board-stage \{[\s\S]*grid-template-columns/);
     assert.match(css, /\.board-studio \{[\s\S]*position:\s*sticky/);
     assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.range-start[\s\S]*font-variant-numeric:\s*tabular-nums/);
+    assert.match(css, /\.range-pill \{[\s\S]*flex-direction:\s*column/);
     assert.match(css, /\.board-sort-select \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /\.board-range-label \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /touch-action:\s*pan-y/);
@@ -334,6 +341,8 @@ describe("snappy price board", () => {
     assert.match(boardScript, /Copied/);
     assert.match(boardScript, /MIN_X_LABEL_GAP/);
     assert.match(boardScript, /placeEventLabels/);
+    assert.match(boardScript, /data-max-start/);
+    assert.match(boardScript, /maxEvents/);
     assert.match(boardScript, /alignedCpiPercent/);
     assert.match(boardScript, /data-plot-top/);
     assert.match(boardScript, /abundaince:range/);
@@ -568,11 +577,67 @@ describe("snappy price board", () => {
       assert.equal(measured.eventOverlap, false, `${width}px event overlap ${JSON.stringify(measured.eventBoxes)}`);
       assert.ok(measured.eventTexts.length >= 1, `${width}px missing event labels`);
       assert.equal(measured.eventTexts.join("").includes("COChatGPT"), false);
+      assert.ok(measured.eventTexts.some((text) => text.includes("Oil")), `${width}px Max missing Oil '73: ${measured.eventTexts.join(",")}`);
+      assert.ok(measured.eventTexts.some((text) => text.includes("Crash")), `${width}px Max missing Crash '08: ${measured.eventTexts.join(",")}`);
+      assert.ok(measured.eventTexts.some((text) => text.includes("COVID")), `${width}px Max missing COVID '20: ${measured.eventTexts.join(",")}`);
+      assert.equal(measured.eventTexts.some((text) => /ChatGPT|GPT/.test(text)), false, `${width}px Max still has ChatGPT: ${measured.eventTexts.join(",")}`);
+      assert.equal(measured.eventClip, false, `${width}px event clip ${JSON.stringify(measured.eventBoxes)}`);
+      assert.equal(measured.maxStart, "1963+", `${width}px Max start ${measured.maxStart}`);
       assert.equal(measured.crosshairHitsLegend, false, `${width}px crosshair overlaps legend`);
       assert.equal(measured.crosshairInsidePlot, true, `${width}px crosshair ${JSON.stringify(measured.crosshair)}`);
       assert.equal(measured.clickOutline, "none", `${width}px click outline ${measured.clickOutline}`);
       assert.ok(measured.legendContrast >= 7, `${width}px legend contrast ${measured.legendContrast}`);
       assert.ok(measured.darkLegendContrast >= 7, `${width}px dark legend contrast ${measured.darkLegendContrast}`);
+    }
+  });
+
+  it("staggers short-window markers and updates the Max start-year when the selected series changes", async (t) => {
+    const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
+    if (!chrome) {
+      t.skip("google-chrome is not installed");
+      return;
+    }
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    const board = boardDataFile(byId);
+    const files = {
+      html: home.html,
+      css: stylesheet,
+      board: boardScript,
+      chart: chartScript,
+      jsonPath: board.url,
+      json: board.json,
+    };
+    for (const width of [390, 1440]) {
+      const since2020 = await measureHomeChart(chrome, files, width, { id: "beef", range: "2020" });
+      assert.equal(since2020.errors.length, 0, `${width}px ${since2020.errors.join("\n")}`);
+      assert.match(since2020.subtitleCpi, /\d+\.\d%/);
+      assert.equal(since2020.subtitleCpi, since2020.readoutCpi, `${width}px subtitle ${since2020.subtitleCpi} vs readout ${since2020.readoutCpi}`);
+      const labels = since2020.eventTexts.join(" | ");
+      assert.match(labels, /COVID/);
+      assert.match(labels, /Ukraine/);
+      assert.match(labels, /ChatGPT|GPT/);
+      assert.match(labels, /Tariffs/);
+      assert.equal(since2020.eventOverlap, false, `${width}px 2020 overlap ${JSON.stringify(since2020.eventBoxes)}`);
+      assert.equal(since2020.eventClip, false, `${width}px 2020 clip ${JSON.stringify(since2020.eventBoxes)}`);
+      const ukraine = since2020.eventBoxes.find((box) => box.text.includes("Ukraine"));
+      const chatgpt = since2020.eventBoxes.find((box) => /ChatGPT|GPT/.test(box.text));
+      assert.ok(ukraine, `${width}px missing Ukraine`);
+      assert.ok(chatgpt, `${width}px missing ChatGPT`);
+      assert.notEqual(ukraine?.top, chatgpt?.top, `${width}px Ukraine and ChatGPT share a vertical tier`);
+      assert.equal(since2020.crosshairHitsLegend, false, `${width}px crosshair overlaps legend`);
+      assert.equal(since2020.crosshairInsidePlot, true, `${width}px crosshair ${JSON.stringify(since2020.crosshair)}`);
+      assert.ok(since2020.legendContrast >= 7, `${width}px legend contrast ${since2020.legendContrast}`);
+      const switched = await measureHomeChart(chrome, files, width, {
+        id: "new-home-price",
+        range: "max",
+        switchTo: "beef",
+      });
+      assert.equal(switched.maxStart, "1963+", `${width}px home Max start ${switched.maxStart}`);
+      assert.equal(switched.switchedMaxStart, "1984+", `${width}px beef Max start ${switched.switchedMaxStart}`);
     }
   });
 });
@@ -1097,6 +1162,7 @@ async function measureHomeChart(
   chromePath: string,
   files: { html: string; css: string; board: string; chart: string; jsonPath: string; json: string },
   width: number,
+  options: { id?: string; range?: string; switchTo?: string } = {},
 ): Promise<{
   errors: string[];
   subtitleCpi: string;
@@ -1104,6 +1170,9 @@ async function measureHomeChart(
   eventTexts: string[];
   eventBoxes: { text: string; left: number; right: number; top: number; bottom: number }[];
   eventOverlap: boolean;
+  eventClip: boolean;
+  maxStart: string;
+  switchedMaxStart: string;
   crosshairHitsLegend: boolean;
   crosshairInsidePlot: boolean;
   crosshair: { top: number; bottom: number };
@@ -1111,6 +1180,9 @@ async function measureHomeChart(
   legendContrast: number;
   darkLegendContrast: number;
 }> {
+  const seriesId = options.id ?? "new-home-price";
+  const rangeId = options.range ?? "max";
+  const switchId = options.switchTo ?? "";
   const httpPort = await freePort();
   const server = createServer((request, response) => {
     const url = new URL(request.url || "/", `http://127.0.0.1:${httpPort}`);
@@ -1206,7 +1278,7 @@ async function measureHomeChart(
       deviceScaleFactor: 1,
       mobile: width < 800,
     });
-    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/?range=max` });
+    await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/?range=${rangeId}` });
     await wait(400);
     const result = await cdp.send("Runtime.evaluate", {
       expression: `(async () => {
@@ -1227,15 +1299,18 @@ async function measureHomeChart(
           const lo = Math.min(luminance(a), luminance(b));
           return (hi + 0.05) / (lo + 0.05);
         }
-        const row = document.querySelector('[data-id="new-home-price"].ticker') || document.querySelector('[data-id="new-home-price"]');
+        const seriesId = ${JSON.stringify(seriesId)};
+        const rangeId = ${JSON.stringify(rangeId)};
+        const switchId = ${JSON.stringify(switchId)};
+        const row = document.querySelector('[data-id="' + seriesId + '"].ticker') || document.querySelector('[data-id="' + seriesId + '"]');
         const toggle = row?.querySelector(".ticker-toggle");
         document.querySelector(".board-more")?.click();
-        if (toggle && toggle.getAttribute("aria-expanded") !== "true") toggle.click();
-        const maxPill = [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === "max");
-        maxPill?.click();
+        if (toggle) toggle.click();
+        const rangePill = [...document.querySelectorAll(".range-pill")].find((item) => item.getAttribute("data-range") === rangeId);
+        rangePill?.click();
         const studio = document.querySelector(".board-studio");
         for (let step = 0; step < 30 && !(row && row._boardPoints && row._boardPoints.length); step += 1) await pause(100);
-        const host = studio && studio.offsetParent !== null ? studio : row;
+        let host = studio && studio.offsetParent !== null ? studio : row;
         const compare = host?.querySelector(".drawer-compare")?.textContent || "";
         const readout = host?.querySelector(".board-readout")?.textContent || "";
         const subtitleCpi = (compare.match(/([+\\u2212-]\\d+\\.\\d%) for official CPI/) || [])[1] || "";
@@ -1286,6 +1361,16 @@ async function measureHomeChart(
           && crossBox.bottom <= expectedBottom + 2);
         figure?.click();
         const clickOutline = figure ? getComputedStyle(figure).outlineStyle : "";
+        const eventClip = !!(svgBox && eventBoxes.some((box) => box.left < svgBox.left - 1 || box.right > svgBox.right + 1 || box.top < svgBox.top - 1));
+        const maxStart = document.querySelector("[data-max-start]")?.textContent?.trim() || "";
+        let switchedMaxStart = "";
+        if (switchId) {
+          const next = document.querySelector('[data-id="' + switchId + '"].ticker') || document.querySelector('[data-id="' + switchId + '"]');
+          const nextToggle = next?.querySelector(".ticker-toggle");
+          nextToggle?.click();
+          for (let step = 0; step < 20; step += 1) await pause(80);
+          switchedMaxStart = document.querySelector("[data-max-start]")?.textContent?.trim() || "";
+        }
         return {
           errors,
           subtitleCpi,
@@ -1293,6 +1378,9 @@ async function measureHomeChart(
           eventTexts: eventBoxes.map((box) => box.text),
           eventBoxes,
           eventOverlap,
+          eventClip,
+          maxStart,
+          switchedMaxStart,
           crosshairHitsLegend,
           crosshairInsidePlot,
           crosshair: { top: crossBox?.top ?? 0, bottom: crossBox?.bottom ?? 0 },
@@ -1315,7 +1403,7 @@ async function measureHomeChart(
     await wait(200);
     const darkResult = await cdp.send("Runtime.evaluate", {
       expression: `(() => {
-        const row = document.querySelector('[data-id="new-home-price"].ticker') || document.querySelector('[data-id="new-home-price"]');
+        const row = document.querySelector('[data-id="${seriesId}"].ticker') || document.querySelector('[data-id="${seriesId}"]');
         const studio = document.querySelector(".board-studio");
         const host = studio && studio.offsetParent !== null ? studio : row;
         const legendEl = host?.querySelector(".board-legend .chart-legend");

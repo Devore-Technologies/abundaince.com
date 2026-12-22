@@ -8,14 +8,17 @@ import {
   BOARD_EVENTS,
   DEFAULT_RANGE,
   DEFAULT_SORT,
+  MAX_BOARD_EVENTS,
   SINCE_2020,
   alignedItemCpi,
   boardAsOf,
   changeFromRange,
   compareBoardSort,
   dataStartsNote,
-  eventsInWindow,
+  eventsForBoard,
   formatSignedPercent,
+  maxStartCaption,
+  publishedStartYear,
   rangeHeader,
   shortMonthYear,
   sortablePercent,
@@ -233,6 +236,7 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   const src = boardSrc ?? boardDataFile(byId).url;
   const selectedId = rows.some((row) => row.id === DEFAULT_SELECTED) ? DEFAULT_SELECTED : rows[0]?.id;
   const selected = rows.find((row) => row.id === selectedId);
+  const selectedStart = selected ? maxStartCaption(publishedStartYear(firstPublished(selected.series)?.date)) : "";
   const word = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
   const nav = DEEP_NAV.map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("");
   const ranges = [
@@ -243,7 +247,12 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   ] as const;
   const rangePills = ranges.map(([id, label, full]) => {
     const on = id === DEFAULT_RANGE;
-    return `<button type="button" class="range-pill" data-range="${id}" aria-pressed="${on ? "true" : "false"}" aria-label="${escapeHtml(full)}">${escapeHtml(label)}</button>`;
+    if (id === "max") {
+      const aria = selectedStart ? `${full}, ${selectedStart}` : full;
+      const sub = `<span class="range-start" data-max-start>${escapeHtml(selectedStart)}</span>`;
+      return `<button type="button" class="range-pill" data-range="${id}" aria-pressed="${on ? "true" : "false"}" aria-label="${escapeHtml(aria)}"><span class="range-label">${escapeHtml(label)}</span>${sub}</button>`;
+    }
+    return `<button type="button" class="range-pill" data-range="${id}" aria-pressed="${on ? "true" : "false"}" aria-label="${escapeHtml(full)}"><span class="range-label">${escapeHtml(label)}</span></button>`;
   }).join("");
   const sorts = [
     ["increase", "Biggest increase"],
@@ -306,6 +315,7 @@ export interface CompactBoardData {
   latest: string;
   chatgpt: string;
   events: { date: string; label: string }[];
+  maxEvents: { date: string; label: string }[];
   cpi: BoardPoint[];
   rows: CompactBoardRow[];
 }
@@ -343,13 +353,14 @@ export function compactBoardData(byId: Map<string, Series>): CompactBoardData | 
     latest: boardAsOf(listed),
     chatgpt: "2022-11-01",
     events: BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
+    maxEvents: MAX_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     cpi: cpi.observations.map((observation) => ({ date: observation.date, value: observation.value })),
     rows,
   };
 }
 
 export function boardDataFile(byId: Map<string, Series>): { url: string; path: string; json: string } {
-  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], cpi: [], rows: [] };
+  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], maxEvents: [], cpi: [], rows: [] };
   const json = JSON.stringify(payload);
   const hash = createHash("sha256").update(json).digest("hex").slice(0, 16);
   const file = `board.${hash}.json`;
@@ -444,7 +455,9 @@ function tickerRow(row: BoardRow, cpi: Series | undefined, selected: boolean, co
   const vs = ptsHtml(pts);
   const collapsedClass = collapsed ? " is-collapsed" : "";
   const selectedClass = selected ? " is-selected" : "";
-  return `<article class="ticker${selectedClass}${collapsedClass}" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(search)}" data-label="${escapeHtml(row.name)}" data-tone="${tone}" data-group="${row.group}" data-category="${escapeHtml(row.category)}" data-unit="${escapeHtml(unit)}" data-phrase="${escapeHtml(phrase)}" data-index="${row.index ? "true" : "false"}" data-index-label="${escapeHtml(row.indexLabel)}" data-frequency="${escapeHtml(row.series.frequency)}"${changeAttr}${cpiAttr}><h3 class="ticker-heading"><button type="button" class="ticker-toggle" aria-expanded="false" aria-controls="${drawerId}" aria-pressed="${selected ? "true" : "false"}"><span class="ticker-accent" aria-hidden="true"></span><span class="ticker-copy"><span class="ticker-name">${escapeHtml(row.name)}</span><span class="ticker-meta"><span class="ticker-cat">${escapeHtml(row.category)}</span>${vs}</span></span><span class="ticker-spark">${spark}</span><span class="ticker-figure">${figure}</span></button></h3><div class="ticker-drawer" id="${drawerId}" hidden>${drawerBody(row, cpi)}</div></article>`;
+  const startYear = publishedStartYear(firstPublished(row.series)?.date);
+  const startAttr = startYear ? ` data-start-year="${startYear}"` : "";
+  return `<article class="ticker${selectedClass}${collapsedClass}" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(search)}" data-label="${escapeHtml(row.name)}" data-tone="${tone}" data-group="${row.group}" data-category="${escapeHtml(row.category)}" data-unit="${escapeHtml(unit)}" data-phrase="${escapeHtml(phrase)}" data-index="${row.index ? "true" : "false"}" data-index-label="${escapeHtml(row.indexLabel)}" data-frequency="${escapeHtml(row.series.frequency)}"${startAttr}${changeAttr}${cpiAttr}><h3 class="ticker-heading"><button type="button" class="ticker-toggle" aria-expanded="false" aria-controls="${drawerId}" aria-pressed="${selected ? "true" : "false"}"><span class="ticker-accent" aria-hidden="true"></span><span class="ticker-copy"><span class="ticker-name">${escapeHtml(row.name)}</span><span class="ticker-meta"><span class="ticker-cat">${escapeHtml(row.category)}</span>${vs}</span></span><span class="ticker-spark">${spark}</span><span class="ticker-figure">${figure}</span></button></h3><div class="ticker-drawer" id="${drawerId}" hidden>${drawerBody(row, cpi)}</div></article>`;
 }
 
 function ptsHtml(pts: number | null): string {
@@ -476,9 +489,12 @@ function chartCard(row: BoardRow, cpi: Series | undefined, studio: boolean): str
   const direction = row.cheaper ? "Down" : "Up";
   const compare = `${direction} ${startPhrase}, ${cpiBit}`;
   const first = firstPublished(row.series, row.from);
+  const seriesStart = firstPublished(row.series)?.date ?? row.from;
   const note = first ? dataStartsNote(HOUSEHOLD_BASE, first.date) : "";
   const noteHtml = note ? `<p class="drawer-note">${escapeHtml(note)}</p>` : `<p class="drawer-note" hidden></p>`;
-  const events = cpi ? eventsInWindow(row.from, boardAsOf([row.series, cpi])) : [...BOARD_EVENTS];
+  const events = cpi
+    ? eventsForBoard(DEFAULT_RANGE, row.from, boardAsOf([row.series, cpi]), seriesStart)
+    : [...BOARD_EVENTS];
   const chart = cpi && cpi.status === "available"
     ? boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360, events)
     : null;
