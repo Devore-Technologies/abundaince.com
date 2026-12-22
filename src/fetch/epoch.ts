@@ -170,7 +170,7 @@ function readEpochUpdated(html: string): string {
   return parseFredUpdatedLabel(match[1].replace(/\./g, ""));
 }
 
-function parseCsv(text: string): string[][] {
+export function parseCsv(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";

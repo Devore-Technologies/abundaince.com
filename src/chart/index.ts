@@ -5,6 +5,7 @@
 
 import type { LongRunInflation } from "../benchmark.ts";
 import { longRunInflation } from "../benchmark.ts";
+import type { FrontierFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { addMonths, formatMonth, monthIndex } from "../schema/index.ts";
 
@@ -62,6 +63,8 @@ export interface ChartLegendItem {
   /** Empty string is a solid stroke. */
   dash: string;
   dots: boolean;
+  /** Hollow circle, used when fill vs outline separates two groups. */
+  outlined?: boolean;
 }
 
 export interface ChartPoint {
@@ -79,6 +82,8 @@ export interface ChartPoint {
   seriesId?: string;
   /** True for a reference path. It is not a published observation. */
   reference?: boolean;
+  modelId?: string;
+  panel?: "eci" | "cost";
 }
 
 export interface ChartResult {
@@ -378,6 +383,158 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     title,
     legend: legendItems,
   };
+}
+
+/** Two stacked panels: ECI on a linear scale, blended token cost on a log scale. Shared time axis. */
+export function frontierToChart(frontier: FrontierFile, options: { size?: 360 | 720 } = {}): ChartResult {
+  const size = options.size === 720 ? 720 : 360;
+  const width = size;
+  const left = size === 720 ? 64 : 60;
+  const right = 12;
+  const labelSize = 12;
+  const panelLabel = 16;
+  const gap = 18;
+  const plotHeight = size === 720 ? 168 : 128;
+  const topPad = 8;
+  const eciTop = topPad + panelLabel;
+  const eciBottom = eciTop + plotHeight;
+  const costTop = eciBottom + gap + panelLabel;
+  const costBottom = costTop + plotHeight;
+  const bottom = 46;
+  const height = costBottom + bottom;
+  const plotWidth = width - left - right;
+  const title = "Intelligence and cost";
+  const models = [...frontier.models].sort((leftModel, rightModel) => {
+    if (leftModel.released !== rightModel.released) return leftModel.released < rightModel.released ? -1 : 1;
+    if (leftModel.eci !== rightModel.eci) return leftModel.eci - rightModel.eci;
+    return leftModel.id_model_version < rightModel.id_model_version ? -1 : 1;
+  });
+  if (models.length === 0) {
+    return {
+      svg: svgShell({ width, height: 120 }, title, "No published values", `<text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published values</text>`),
+      points: [],
+      title,
+      legend: [],
+    };
+  }
+
+  const dates = models.map((model) => model.released);
+  const xMin = Math.min(...dates.map(dayNumber));
+  const xMax = Math.max(...dates.map(dayNumber));
+  const eciValues = models.map((model) => model.eci);
+  const costValues = models.map((model) => model.blend_per_million).filter((value) => value > 0);
+  const eciDomain = domain(eciValues, "linear");
+  const costDomain = domain(costValues, "log");
+  const xOf = (date: string) => (xMax === xMin ? left + plotWidth / 2 : left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
+  const eciY = (value: number) => eciTop + ((eciDomain.max - value) / (eciDomain.max - eciDomain.min)) * plotHeight;
+  const costY = (value: number) => {
+    const logMin = Math.log10(costDomain.min);
+    const logMax = Math.log10(costDomain.max);
+    return costTop + ((logMax - Math.log10(value)) / (logMax - logMin)) * plotHeight;
+  };
+
+  const eciTicks = niceTicks(eciDomain.min, eciDomain.max, 4);
+  const actualCostMin = Math.min(...costValues);
+  const actualCostMax = Math.max(...costValues);
+  const innerLog = logTicks(costDomain.min, costDomain.max).filter(
+    (tick) => tick > actualCostMin * 1.08 && tick < actualCostMax / 1.08,
+  );
+  const costTicks = spaceLogTicks(actualCostMin, innerLog, actualCostMax, costY);
+
+  const eciGrid = eciTicks
+    .map((tick) => {
+      const y = eciY(tick);
+      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">${escapeXml(formatTick(tick, "linear"))}</text>`;
+    })
+    .join("");
+  const costGrid = costTicks
+    .map((tick) => {
+      const y = costY(tick);
+      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">${escapeXml(dollarAxis(tick))}</text>`;
+    })
+    .join("");
+
+  const records = models.filter((model) => model.record_setter);
+  const eciStep = stepPath(records, xOf, eciY, (model) => model.eci);
+  const costStep = stepPath(records, xOf, costY, (model) => model.blend_per_million);
+  const allDots = models
+    .flatMap((model) => [
+      `<circle class="all-model" cx="${xOf(model.released).toFixed(1)}" cy="${eciY(model.eci).toFixed(1)}" r="${size === 720 ? 2 : 1.7}" fill="${MUTED}"/>`,
+      `<circle class="all-model" cx="${xOf(model.released).toFixed(1)}" cy="${costY(model.blend_per_million).toFixed(1)}" r="${size === 720 ? 2 : 1.7}" fill="${MUTED}"/>`,
+    ])
+    .join("");
+  const frontierDots = records
+    .flatMap((model) => [
+      `<circle class="frontier-model" cx="${xOf(model.released).toFixed(1)}" cy="${eciY(model.eci).toFixed(1)}" r="${size === 720 ? 5 : 4.2}" fill="var(--paper)" stroke="${INK}" stroke-width="1.75"/>`,
+      `<circle class="frontier-model" cx="${xOf(model.released).toFixed(1)}" cy="${costY(model.blend_per_million).toFixed(1)}" r="${size === 720 ? 5 : 4.2}" fill="var(--paper)" stroke="${INK}" stroke-width="1.75"/>`,
+    ])
+    .join("");
+
+  const points: ChartPoint[] = models.flatMap((model) => [
+    { seriesIndex: 0, date: model.released, value: model.eci, x: xOf(model.released), y: eciY(model.eci), modelId: model.id_model_version, panel: "eci" as const, seriesId: "eci" },
+    { seriesIndex: 0, date: model.released, value: model.blend_per_million, x: xOf(model.released), y: costY(model.blend_per_million), modelId: model.id_model_version, panel: "cost" as const, seriesId: "cost" },
+  ]);
+
+  const axis = xAxisMarkup(dates[0] ?? "", dates.at(-1) ?? "", xOf, { width, height, left, right, bottom: height - costBottom }, labelSize);
+  const labels = `<text x="${left}" y="${(eciTop - 4).toFixed(1)}" fill="${INK}" font-size="${labelSize}" font-family="${FONT}">ECI</text><text x="${left}" y="${(costTop - 4).toFixed(1)}" fill="${INK}" font-size="${labelSize}" font-family="${FONT}">$ per 1M tokens</text>`;
+  const noteY = (height - 8).toFixed(1);
+  const logNote = `<text class="axis-note" x="${left}" y="${noteY}" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">Log scale.</text>`;
+  const description = `Each dot is a model version with a published Epoch Capabilities Index score and a published token price. Large outlined dots set a new all-time high ECI on the day they were released. Cost is dollars per 1M blended tokens. Log scale. Horizontal axis: ${axis.summary}.`;
+  const body = `${labels}<line class="y-axis" x1="${left}" y1="${eciTop}" x2="${left}" y2="${costBottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${costBottom}" x2="${width - right}" y2="${costBottom}" stroke="${GRID}"/>${eciGrid}${costGrid}<path class="frontier-step" d="${eciStep}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="miter" stroke-linecap="square"/><path class="frontier-step" d="${costStep}" fill="none" stroke="${INK}" stroke-width="1.5" stroke-linejoin="miter" stroke-linecap="square"/>${allDots}${frontierDots}${axis.markup}${logNote}`;
+  return {
+    svg: svgShell({ width, height }, title, description, body),
+    points,
+    title,
+    legend: [
+      { label: "All models", color: MUTED, dash: "", dots: true },
+      { label: "New top score", color: INK, dash: "", dots: true, outlined: true },
+    ],
+  };
+}
+
+function stepPath(
+  records: FrontierFile["models"],
+  xOf: (date: string) => number,
+  yOf: (value: number) => number,
+  valueOf: (model: FrontierFile["models"][number]) => number,
+): string {
+  if (records.length === 0) return "";
+  const first = records[0];
+  const commands = [`M${xOf(first.released).toFixed(1)},${yOf(valueOf(first)).toFixed(1)}`];
+  for (let index = 1; index < records.length; index += 1) {
+    const current = records[index];
+    commands.push(`H${xOf(current.released).toFixed(1)}`);
+    commands.push(`V${yOf(valueOf(current)).toFixed(1)}`);
+  }
+  return commands.join(" ");
+}
+
+function spaceLogTicks(
+  actualMin: number,
+  inner: number[],
+  actualMax: number,
+  yOf: (value: number) => number,
+  minGap = 16,
+): number[] {
+  const kept = [actualMin];
+  for (const tick of inner) {
+    const previous = kept[kept.length - 1];
+    if (previous === undefined) continue;
+    if (Math.abs(yOf(tick) - yOf(previous)) < minGap) continue;
+    if (Math.abs(yOf(tick) - yOf(actualMax)) < minGap) continue;
+    kept.push(tick);
+  }
+  if (actualMax !== actualMin) kept.push(actualMax);
+  return kept;
+}
+
+function dollarAxis(value: number): string {
+  const rounded = Math.round(value * 1_000_000) / 1_000_000;
+  if (Math.abs(rounded) >= 1 && Math.abs(rounded - Math.round(rounded)) < 0.05) return `$${Math.round(rounded)}`;
+  const trimmed = rounded.toFixed(6).replace(/0+$/, "").replace(/\.$/, "");
+  const fraction = trimmed.split(".")[1] ?? "";
+  if (fraction.length === 0) return `$${trimmed}`;
+  return `$${rounded.toFixed(Math.max(2, Math.min(2, fraction.length)))}`;
 }
 
 /** Min and max percent change versus a published base, including headline CPI. */

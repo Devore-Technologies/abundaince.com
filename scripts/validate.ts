@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { validateSeries } from "../src/validate/index.ts";
+import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const directory = path.join(process.cwd(), "data", "series");
 const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
@@ -26,5 +26,17 @@ for (const file of files) {
   }
 }
 
+try {
+  const frontier = JSON.parse(await readFile(path.join(process.cwd(), "data", "llm", "frontier.json"), "utf8")) as unknown;
+  const frontierErrors = validateFrontierFile(frontier);
+  if (frontierErrors.length > 0) {
+    failed = true;
+    for (const message of frontierErrors) console.error(message);
+  }
+} catch (error) {
+  failed = true;
+  console.error(`frontier.json: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 if (failed) process.exit(1);
-console.log(`validated ${files.length} series`);
+console.log(`validated ${files.length} series and data/llm/frontier.json`);

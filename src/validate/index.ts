@@ -1,5 +1,7 @@
 /** Rejects series that lack a source or that fill, invent, or drop gaps. No I/O. */
 
+import { blendPrice } from "../llm/derive.ts";
+import type { FrontierModel, FrontierOmitted } from "../llm/types.ts";
 import { FREQUENCIES, SECTION_IDS, addMonths, isIsoDate } from "../schema/index.ts";
 
 const SERIES_KEYS = new Set([
@@ -200,6 +202,120 @@ function requireUrl(errors: string[], id: string, value: unknown): void {
   } catch {
     errors.push(`${id}: source_url is not an http(s) URL`);
   }
+}
+
+export function validateFrontierFile(input: unknown): string[] {
+  const errors: string[] = [];
+  if (!isRecord(input)) return ["frontier file is not an object"];
+  if (input.schema_version !== 1) errors.push("frontier: schema_version must be 1");
+  if (input.source_org !== "Epoch AI") errors.push("frontier: source_org must be Epoch AI");
+  requireUrl(errors, "frontier", input.source_url);
+  requireUrl(errors, "frontier", input.csv_url);
+  if (typeof input.csv_url === "string" && !input.csv_url.includes("benchmarked_models.csv")) {
+    errors.push("frontier: csv_url must be Epoch's benchmarked_models.csv");
+  }
+  if (input.license !== "CC BY 4.0") errors.push("frontier: license must be CC BY 4.0");
+  requireUrl(errors, "frontier", input.license_url);
+  requireDate(errors, "frontier", "last_updated", input.last_updated);
+  requireText(errors, "frontier", "blend_formula", input.blend_formula);
+  if (typeof input.blend_formula === "string" && !/3 \* input \+ output/.test(input.blend_formula)) {
+    errors.push("frontier: blend_formula must be (3 * input + output) / 4");
+  }
+  requireText(errors, "frontier", "method_notes", input.method_notes);
+  if (typeof input.method_notes === "string" && !/Creative Commons Attribution 4\.0/.test(input.method_notes)) {
+    errors.push("frontier: method_notes must credit CC BY 4.0");
+  }
+  if (!Array.isArray(input.models)) {
+    errors.push("frontier: models must be an array");
+    return errors;
+  }
+  if (!Array.isArray(input.omitted_record_setters)) {
+    errors.push("frontier: omitted_record_setters must be an array");
+    return errors;
+  }
+  if (input.models.length === 0) errors.push("frontier: models is empty");
+
+  const seen = new Set<string>();
+  const events: { id: string; released: string; eci: number; flagged: boolean }[] = [];
+  for (const row of input.models) {
+    if (!isRecord(row)) {
+      errors.push("frontier: model is not an object");
+      continue;
+    }
+    const model = row as unknown as FrontierModel;
+    const id = typeof model.id_model_version === "string" ? model.id_model_version : "model";
+    if (typeof model.id_model_version !== "string" || model.id_model_version.trim() === "") {
+      errors.push("frontier: id_model_version is required");
+    } else if (seen.has(model.id_model_version)) {
+      errors.push(`frontier: duplicate id_model_version ${model.id_model_version}`);
+    } else {
+      seen.add(model.id_model_version);
+    }
+    requireText(errors, id, "name", model.name);
+    requireDate(errors, id, "released", model.released);
+    if (typeof model.eci !== "number" || !Number.isFinite(model.eci)) errors.push(`${id}: eci must be a finite number`);
+    if (typeof model.input_per_million !== "number" || !(model.input_per_million > 0)) {
+      errors.push(`${id}: input price must be a published number greater than 0`);
+    }
+    if (typeof model.output_per_million !== "number" || !(model.output_per_million > 0)) {
+      errors.push(`${id}: output price must be a published number greater than 0`);
+    }
+    if (
+      typeof model.input_per_million === "number" &&
+      typeof model.output_per_million === "number" &&
+      typeof model.blend_per_million === "number"
+    ) {
+      const expected = Math.round(blendPrice(model.input_per_million, model.output_per_million) * 1_000_000) / 1_000_000;
+      if (Math.abs(model.blend_per_million - expected) > 1e-9) {
+        errors.push(`${id}: blend_per_million must equal (3 * input + output) / 4`);
+      }
+    }
+    if (typeof model.record_setter !== "boolean") errors.push(`${id}: record_setter must be boolean`);
+    if (typeof model.eci === "number" && typeof model.released === "string") {
+      events.push({ id, released: model.released, eci: model.eci, flagged: model.record_setter === true });
+    }
+  }
+
+  for (const row of input.omitted_record_setters) {
+    if (!isRecord(row)) {
+      errors.push("frontier: omitted record is not an object");
+      continue;
+    }
+    const model = row as unknown as FrontierOmitted;
+    const id = typeof model.id_model_version === "string" ? model.id_model_version : "omitted";
+    if (typeof model.id_model_version !== "string" || model.id_model_version.trim() === "") {
+      errors.push("frontier: omitted id_model_version is required");
+    } else if (seen.has(model.id_model_version)) {
+      errors.push(`frontier: duplicate id_model_version ${model.id_model_version}`);
+    } else {
+      seen.add(model.id_model_version);
+    }
+    if (model.reason !== "no published price") errors.push(`${id}: omitted reason must be no published price`);
+    requireText(errors, id, "name", model.name);
+    requireDate(errors, id, "released", model.released);
+    if (typeof model.eci !== "number" || !Number.isFinite(model.eci)) errors.push(`${id}: eci must be a finite number`);
+    if ("input_per_million" in row || "output_per_million" in row || "blend_per_million" in row) {
+      errors.push(`${id}: omitted record-setter must not include a price`);
+    }
+    if (typeof model.eci === "number" && typeof model.released === "string") {
+      events.push({ id, released: model.released, eci: model.eci, flagged: true });
+    }
+  }
+
+  events.sort((left, right) => {
+    if (left.released !== right.released) return left.released < right.released ? -1 : 1;
+    if (left.eci !== right.eci) return left.eci - right.eci;
+    return left.id < right.id ? -1 : 1;
+  });
+  let best = Number.NEGATIVE_INFINITY;
+  for (const event of events) {
+    const isNew = event.eci > best;
+    if (isNew) best = event.eci;
+    if (isNew !== event.flagged) {
+      errors.push(`${event.id}: record_setter does not match a new all-time high ECI`);
+    }
+  }
+  return errors;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

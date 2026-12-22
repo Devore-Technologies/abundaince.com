@@ -1,8 +1,9 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { FrontierFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
 import { chartScript, renderSite, stylesheet } from "../src/templates/index.ts";
-import { validateSeries } from "../src/validate/index.ts";
+import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const root = process.cwd();
 const dataDir = path.join(root, "data", "series");
@@ -22,9 +23,17 @@ for (const file of files) {
   series.push(parsed as Series);
 }
 
+const frontierParsed: unknown = JSON.parse(await readFile(path.join(root, "data", "llm", "frontier.json"), "utf8"));
+const frontierErrors = validateFrontierFile(frontierParsed);
+if (frontierErrors.length > 0) {
+  failed = true;
+  for (const message of frontierErrors) console.error(message);
+}
+
 if (failed) process.exit(1);
 
-const pages = renderSite(series);
+const frontier = frontierParsed as FrontierFile;
+const pages = renderSite(series, frontier);
 await rm(dist, { recursive: true, force: true });
 await mkdir(path.join(dist, "data"), { recursive: true });
 await writeFile(path.join(dist, "styles.css"), stylesheet);
@@ -39,5 +48,6 @@ for (const page of pages) {
 for (const file of files) {
   await writeFile(path.join(dist, "data", file), await readFile(path.join(dataDir, file)));
 }
+await writeFile(path.join(dist, "data", "frontier.json"), `${JSON.stringify(frontier, null, 2)}\n`);
 const available = series.filter((item) => item.status === "available").length;
 console.log(`built ${pages.length} pages, ${available} charted series, ${series.length - available} missing`);
