@@ -169,8 +169,8 @@ describe("published series", () => {
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /min-height:\s*44px/);
     assert.match(css, /min-width:\s*44px/);
-    assert.match(css, /flex-wrap:\s*wrap/);
-    assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(css, /flex-wrap:\s*nowrap/);
+    assert.match(css, /border-bottom:\s*1px solid var\(--border\)/);
     assert.match(home.html, /<meta name="twitter:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta name="twitter:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.equal(home.html.includes("haven't gotten the memo"), false);

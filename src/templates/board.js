@@ -2,6 +2,7 @@
   const board = document.querySelector(".price-board");
   if (!board) return;
   const search = board.querySelector("#board-search");
+  const searchToggle = board.querySelector(".board-search-toggle");
   const filterPills = [...board.querySelectorAll(".board-pill")];
   const filterSelect = board.querySelector("#board-filter");
   const rangePills = [...board.querySelectorAll(".range-pill")];
@@ -1008,6 +1009,14 @@
   }
 
   if (search) search.addEventListener("input", resortVisible);
+  if (searchToggle) {
+    searchToggle.addEventListener("click", () => {
+      const open = board.classList.toggle("is-searching");
+      searchToggle.setAttribute("aria-expanded", open ? "true" : "false");
+      searchToggle.setAttribute("aria-label", open ? "Close search" : "Search prices");
+      if (open && search && "focus" in search) search.focus();
+    });
+  }
   for (const pill of filterPills) {
     pill.addEventListener("click", () => {
       syncFilterUi(pill.getAttribute("data-filter") || "all");
@@ -1062,7 +1071,7 @@
       applyAll();
       return;
     }
-    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-label, .board-share")) return;
+    if (target.closest("a, .chart, .chart-legend, .range-pill, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-label, .board-share, .board-toolbar, .board-search-toggle, .board-controls")) return;
     const button = target.closest(".ticker-toggle");
     if (!button) return;
     const article = button.closest(".ticker");

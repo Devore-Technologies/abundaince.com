@@ -126,16 +126,20 @@ describe("home spark y-axis", () => {
 });
 
 describe("section nav at 390px", () => {
-  it("wraps all section links into the viewport instead of a hidden sideways scroller", async () => {
+  it("keeps section links on one borderless row inside the viewport", async () => {
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /min-height:\s*44px/);
     assert.match(css, /min-width:\s*44px/);
     const navBlock = css.match(/\.section-nav \{([^}]+)\}/)?.[1] ?? "";
-    assert.match(navBlock, /flex-wrap:\s*wrap|display:\s*grid/);
+    assert.match(navBlock, /flex-wrap:\s*nowrap/);
+    assert.match(navBlock, /border-bottom:\s*1px solid var\(--border\)/);
+    const navLink = css.match(/\.section-nav a \{([^}]+)\}/)?.[1] ?? "";
+    assert.match(navLink, /border:\s*0/);
+    assert.match(navLink, /background:\s*transparent/);
+    assert.equal(/border-radius:\s*999px/.test(navLink), false);
     const mobile = [...css.matchAll(/@media \(max-width: \d+px\) \{([\s\S]*?)\n\}/g)]
       .map((match) => match[1] ?? "")
       .join("\n");
-    assert.match(mobile, /flex-wrap:\s*wrap|grid-template-columns:\s*repeat\(3/);
     assert.equal(/scrollbar-width:\s*none/.test(mobile) && /overflow-x:\s*auto/.test(navBlock + mobile), false);
     const series = await loadSeries();
     const home = renderSite(series).find((page) => page.path === "index.html");

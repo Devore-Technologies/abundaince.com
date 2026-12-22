@@ -4,7 +4,7 @@ Use this for abundAInce. The wordmark, palette, and voice in `docs/brand.md` sti
 
 ## Phone first
 
-Design the 360px chart and the 390px page first. A second layout at 720px appears only when the viewport is at least 800px wide, so a chart is never scaled below the size it was drawn. Body padding is 12px under 800px. Tap targets are at least 44px. At 390px the section nav keeps all six links in view, wrapping to two rows of three. Wider viewports keep a single row. Do not hide overflow behind a scrollbar with no cue.
+Design the 360px chart and the 390px page first. A second layout at 720px appears only when the viewport is at least 800px wide, so a chart is never scaled below the size it was drawn. Body padding is 12px under 800px. Primary actions stay easy to tap. At 390px the section nav is a single row of borderless text links with a hairline bottom rule. Do not hide overflow behind a scrollbar with no cue.
 
 ## Answer first
 

@@ -283,7 +283,8 @@ describe("snappy price board", () => {
 
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /\.economies \{[\s\S]*grid-template-columns:\s*1fr 1fr/);
-    assert.match(css, /\.board-controls \{[\s\S]*grid-template-columns:/);
+    assert.match(css, /\.board-controls \{[\s\S]*flex-direction:\s*column/);
+    assert.match(css, /\.board-toolbar \{[\s\S]*height:\s*36px/);
     assert.match(css, /\.board-pill \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /#c2410c/i);
     assert.match(css, /#0369a1/i);
@@ -291,15 +292,19 @@ describe("snappy price board", () => {
     assert.equal(/prefers-color-scheme:\s*dark/.test(css), false);
     assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
     assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
-    assert.match(css, /\.range-pills[\s\S]*border-radius:\s*999px/);
+    assert.match(css, /\.range-pills[\s\S]*border-radius:\s*10px/);
     assert.match(css, /\.range-pill\[data-range="chatgpt"\][\s\S]*padding:\s*0 0\.72rem/);
     assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*\.board-stage \{[\s\S]*grid-template-columns/);
     assert.match(css, /\.board-studio \{[\s\S]*position:\s*sticky/);
-    assert.match(css, /\.range-pill[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.range-pills[\s\S]*height:\s*38px/);
     assert.match(css, /\.range-start[\s\S]*font-variant-numeric:\s*tabular-nums/);
     assert.match(css, /\.range-pill \{[\s\S]*flex-direction:\s*column/);
-    assert.match(css, /\.board-sort-select \{[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.board-sort-select[\s\S]*min-height:\s*36px/);
     assert.match(css, /\.board-range-label \{[\s\S]*min-height:\s*44px/);
+    assert.match(css, /\.change-pill \{[\s\S]*border:\s*0/);
+    assert.match(css, /\.vs-cpi-track \{[\s\S]*display:\s*none/);
+    assert.match(css, /\.board-caret/);
+    assert.match(css, /\.board-search-toggle/);
     assert.match(css, /touch-action:\s*pan-y/);
     assert.match(css, /\.board-readout-cpi \{[\s\S]*white-space:\s*nowrap/);
     assert.match(css, /figure\.chart:focus-visible/);
@@ -372,7 +377,7 @@ describe("snappy price board", () => {
     assert.ok(boardAt >= 0 && basketAt > boardAt && helpsAt > basketAt);
   });
 
-  it("keeps the 390px board inside the viewport, with unclipped KPI cards and 44px tap targets", async (t) => {
+  it("keeps the 390px board inside the viewport, with unclipped KPI cards and compact controls", async (t) => {
     const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
     if (!chrome) {
       t.skip("google-chrome is not installed");
@@ -402,21 +407,24 @@ describe("snappy price board", () => {
     }
     if (measured.pills.length > 0) {
       for (const pill of measured.pills) {
-        assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
+        assert.ok(pill.height >= 32, `${pill.text} height ${pill.height}`);
         assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
       }
     } else {
-      assert.ok(measured.filterHeight >= 44, `filter height ${measured.filterHeight}`);
+      assert.ok(measured.filterHeight >= 32, `filter height ${measured.filterHeight}`);
+      assert.ok(measured.filterHeight <= 40, `filter height ${measured.filterHeight} should stay compact`);
       assert.ok(measured.filterRight <= 390, `filter right ${measured.filterRight}`);
     }
-    assert.ok(measured.sortHeight >= 44, `sort height ${measured.sortHeight}`);
+    assert.ok(measured.sortHeight >= 32, `sort height ${measured.sortHeight}`);
+    assert.ok(measured.sortHeight <= 40, `sort height ${measured.sortHeight} should stay compact`);
     assert.ok(measured.sortRight <= 390, `sort right ${measured.sortRight}`);
     assert.ok(measured.rangeLabelHeight >= 44, `range label height ${measured.rangeLabelHeight}`);
     assert.ok(measured.rangeLabelRight <= 390, `range label right ${measured.rangeLabelRight}`);
     assert.equal(measured.rangePills.length, 4);
     const rangeTop = measured.rangePills[0]?.top ?? 0;
     for (const pill of measured.rangePills) {
-      assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
+      assert.ok(pill.height >= 30, `${pill.text} height ${pill.height}`);
+      assert.ok(pill.height <= 40, `${pill.text} height ${pill.height} should stay compact`);
       assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
       assert.ok(Math.abs(pill.top - rangeTop) < 2, `${pill.text} wrapped to ${pill.top}`);
     }
@@ -439,10 +447,12 @@ describe("snappy price board", () => {
       assert.equal(wide.scrollWidth <= width, true, `${width}px scrollWidth ${wide.scrollWidth}`);
       assert.equal(wide.rangePills.length, 4);
       for (const pill of wide.rangePills) {
-        assert.ok(pill.height >= 44, `${width}px ${pill.text} height ${pill.height}`);
+        assert.ok(pill.height >= 30, `${width}px ${pill.text} height ${pill.height}`);
+        assert.ok(pill.height <= 40, `${width}px ${pill.text} height ${pill.height} should stay compact`);
         assert.ok(pill.right <= width, `${width}px ${pill.text} right ${pill.right}`);
       }
-      assert.ok(wide.sortHeight >= 44, `${width}px sort height ${wide.sortHeight}`);
+      assert.ok(wide.sortHeight >= 32, `${width}px sort height ${wide.sortHeight}`);
+      assert.ok(wide.sortHeight <= 40, `${width}px sort height ${wide.sortHeight} should stay compact`);
       assert.ok(wide.sortRight <= width, `${width}px sort right ${wide.sortRight}`);
     }
   });

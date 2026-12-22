@@ -9,13 +9,13 @@ import type { FrontierFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
 import { renderRealInflation } from "./basket.ts";
-import { DEEP_NAV, boardDataFile, renderPriceBoard, renderSources, themeToggle } from "./board.ts";
+import { boardDataFile, renderPriceBoard, renderSources, sectionNav, themeToggle } from "./board.ts";
 import { renderFanChart } from "./fan.ts";
 import { SECTION_PAGES } from "./sections.ts";
 import { renderWhereAi } from "./where-ai.ts";
 import { changeSince, EPOCH_LLM_ID, formatMagnitude, isStale, positiveDomain, type SinceBase } from "./stats.ts";
 
-export { DEEP_NAV, boardDataFile, themeToggle } from "./board.ts";
+export { DEEP_NAV, boardDataFile, sectionNav, themeToggle } from "./board.ts";
 export { SECTION_PAGES } from "./sections.ts";
 
 /** TODO(web-analytics): POST /accounts/{account_id}/rum/site_info returned 403 Authentication error (Account Settings Write). The site token is public; embed the beacon once a site exists. */
@@ -983,7 +983,7 @@ const WORD = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
 function document(options: { title: string; current: string; body: string; path: string }): string {
   const home = options.current === "home";
   const name = `<p class="wordmark"><a href="/">${MARK}${WORD}</a></p>`;
-  const nav = DEEP_NAV.map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("");
+  const nav = sectionNav(options.current);
   const pageTitle = home ? SITE_TITLE : `${options.title} | abundAInce`;
   const description = escapeHtml(TAGLINE);
   const socialTitle = escapeHtml(SITE_TITLE);
