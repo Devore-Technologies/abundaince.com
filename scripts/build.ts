@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FrontierFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
-import { chartScript, renderSite, renderSitemap, stylesheet } from "../src/templates/index.ts";
+import { boardScript, chartScript, renderSite, renderSitemap, stylesheet } from "../src/templates/index.ts";
 import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const root = process.cwd();
@@ -38,6 +38,7 @@ await rm(dist, { recursive: true, force: true });
 await mkdir(path.join(dist, "data"), { recursive: true });
 await writeFile(path.join(dist, "styles.css"), stylesheet);
 await writeFile(path.join(dist, "chart.js"), chartScript);
+await writeFile(path.join(dist, "board.js"), boardScript);
 await writeFile(path.join(dist, "favicon.svg"), await readFile(path.join(root, "src/brand/favicon.svg")));
 await writeFile(path.join(dist, "og.png"), await readFile(path.join(root, "src/brand/og.png")));
 await writeFile(path.join(dist, "sitemap.xml"), renderSitemap(pages));

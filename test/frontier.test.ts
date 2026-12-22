@@ -313,9 +313,9 @@ describe("Getting cheaper page", () => {
     assert.match(ai.html, /\(3 × input \+ output\) \/ 4/);
     assert.match(ai.html, /class="chart-legend"/);
     assert.match(ai.html, /kind":"frontier"/);
-    assert.equal(home.html.includes('id="cheaper"'), true);
+    assert.match(home.html, /class="price-board"/);
     const nav = home.html.match(/<nav class="section-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
-    assert.match(nav, /#hero">Overview[\s\S]*#cheaper">Cheaper[\s\S]*#pricier">Pricier[\s\S]*#housing">Housing[\s\S]*#cpi">CPI[\s\S]*#measure">Measure/);
+    assert.match(nav, /\/ai-deflation\/">Cheaper[\s\S]*\/realflation\/">Pricier[\s\S]*\/housing\/">Housing[\s\S]*\/cpi\/">CPI[\s\S]*\/sources\/">Sources/);
     const listed = SECTION_PAGES.find((section) => section.id === "ai-deflation")?.seriesIds ?? [];
     assert.equal(listed[0], "llm-token-mmlu-gpt3-blend");
     assert.equal(listed[3], "llm-token-mmlu-gpt4-blend");

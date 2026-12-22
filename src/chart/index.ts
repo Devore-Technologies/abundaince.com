@@ -45,6 +45,8 @@ export interface ChartOptions {
   dashIds?: readonly string[];
   /** Name each line at its last point. */
   lineLabels?: boolean;
+  /** Put line names in the right gutter instead of on the last point. */
+  gutterLabels?: boolean;
   /** Dollar labels on the first series' first and last points. */
   labelEnds?: boolean;
   /** Prefix for vertical tick labels, such as "$". */
@@ -232,6 +234,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const projected = withFedTarget(project(seriesList, options), options);
   const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows, options.size);
+  if (options.gutterLabels) frame.right = Math.max(frame.right, 102);
   const labelSize = sized || compact ? 12 : 18;
   const title = options.title ?? seriesList[0]?.title ?? "Series";
   const description = `${describe(projected, transform, scale, options.overlay === true, options.keepFrequency === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
@@ -355,12 +358,15 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
         const color = seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi);
         const x = xOf(last.date);
         const y = yOf(last.value);
-        const anchor = x > frame.width - 96 ? "end" : "start";
-        const labelX = anchor === "end" ? x - 6 : x + 6;
+        const plotRight = frame.width - frame.right;
+        const gutter = options.gutterLabels === true;
+        const anchor = gutter ? "start" : x > frame.width - 96 ? "end" : "start";
+        const labelX = gutter ? plotRight + 6 : anchor === "end" ? x - 6 : x + 6;
+        const labelY = gutter ? y + 4 : y - 8;
         const parts: string[] = [];
         const referenceLine = series.id === FED_TARGET_ID || series.id === LONG_RUN_ID;
         if ((options.lineLabels || (!compact && multi)) && !(options.labelEnds && index > 0) && !referenceLine) {
-          parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${(y - 8).toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
+          parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="${color}" font-size="12" font-family="${FONT}">${escapeXml(shortLabel(series.label, 22))}</text>`);
         }
         if (options.labelEnds && index === 0) {
           parts.push(`<text class="end-label" x="${(xOf(first.date) + 8).toFixed(1)}" y="${(yOf(first.value) + 16).toFixed(1)}" fill="${color}" font-size="12" font-weight="700" font-family="${FONT}">${escapeXml(dollarLabel(first.value))}</text>`);
@@ -591,6 +597,85 @@ export function percentSinceChart(
       }];
     }),
   };
+}
+
+/** Item vs official CPI, percent change since a published base. No Fed or long-run overlay. */
+export function boardCompareChart(
+  item: Series,
+  cpi: Series,
+  from: string,
+  size: 360 | 720 = 360,
+): ChartResult {
+  const itemBase = publishedBase(item, from);
+  const cpiBase = publishedBase(cpi, from);
+  if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
+  const itemPct = percentSeries(item, itemBase);
+  const cpiPct = percentSeries({ ...cpi, title: "Official CPI" }, cpiBase);
+  const chart = seriesToChart([itemPct, cpiPct], {
+    size,
+    keepFrequency: true,
+    dashIds: [cpi.id],
+    markZero: true,
+    tickSuffix: "%",
+    title: item.title,
+    from,
+    gutterLabels: true,
+  });
+  const cpiByMonth = new Map(cpiPct.observations.map((observation) => [observation.date.slice(0, 7), observation.value]));
+  const rawByDate = new Map(item.observations.map((observation) => [observation.date, observation.value]));
+  return {
+    svg: chart.svg,
+    title: chart.title,
+    legend: chart.legend,
+    points: chart.points.map((point) => (
+      point.seriesIndex === 0
+        ? {
+          ...point,
+          raw: rawByDate.get(point.date) ?? undefined,
+          cpiPercent: cpiByMonth.has(point.date.slice(0, 7)) ? cpiByMonth.get(point.date.slice(0, 7)) ?? null : null,
+        }
+        : point
+    )),
+  };
+}
+
+/** Mini trend from published points only. Each series uses its own vertical scale. */
+export function miniSparkline(
+  series: Series,
+  from: string,
+  options: { width?: number; height?: number; color?: string } = {},
+): string {
+  const width = options.width ?? 120;
+  const height = options.height ?? 36;
+  const padX = 2;
+  const padY = 3;
+  const color = options.color ?? "currentColor";
+  const windowed = series.observations.filter((observation) => observation.date >= from);
+  const numbered = windowed.filter((observation): observation is { date: string; value: number; provenance: string; note?: string } => observation.value !== null);
+  if (numbered.length === 0) {
+    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false"></svg>`;
+  }
+  const values = numbered.map((point) => point.value);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || Math.abs(max) || 1;
+  const first = numbered[0];
+  const last = numbered[numbered.length - 1];
+  const t0 = dayNumber(first.date);
+  const t1 = dayNumber(last.date);
+  const xOf = (date: string) => padX + ((dayNumber(date) - t0) / (t1 === t0 ? 1 : t1 - t0)) * (width - padX * 2);
+  const yOf = (value: number) => padY + ((max - value) / span) * (height - padY * 2);
+  const runs = contiguous(windowed, maxGapMonths(series.frequency));
+  const paths = runs
+    .filter((run) => run.length > 0)
+    .map((run) => {
+      const commands = run
+        .map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
+        .join(" ");
+      return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
+    })
+    .join("");
+  return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false">${paths}</svg>`;
 }
 
 function percentSeries(series: Series, base: { date: string; value: number }): Series {

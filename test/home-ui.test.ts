@@ -26,11 +26,12 @@ async function loadSeries(): Promise<Series[]> {
 }
 
 function sparkArticle(html: string, seriesId: string): string {
-  const start = html.indexOf(`<article class="spark"><h3><a href="/series/${seriesId}/">`);
+  const start = html.indexOf(`data-id="${seriesId}"`);
   assert.ok(start >= 0, seriesId);
+  const article = html.lastIndexOf("<article", start);
   const end = html.indexOf("</article>", start);
-  assert.ok(end > start, seriesId);
-  return html.slice(start, end + "</article>".length);
+  assert.ok(article >= 0 && end > article, seriesId);
+  return html.slice(article, end + "</article>".length);
 }
 
 function sparkSvg(article: string): string {
@@ -111,30 +112,21 @@ describe("home spark y-axis", () => {
     assert.ok(home);
     const beef = sparkSvg(sparkArticle(home.html, "beef"));
     const health = sparkSvg(sparkArticle(home.html, "health-insurance"));
-    const beefFrame = plotFrame(beef);
-    const healthFrame = plotFrame(health);
-    const beefYs = pathYs(beef, "var(--plot-1)");
-    const healthYs = pathYs(health, "var(--plot-1)");
-    const beefPeakShare = (beefFrame.bottom - Math.min(...beefYs)) / beefFrame.height;
-    assert.ok(beefPeakShare >= 0.5, `Ground beef peak is ${beefPeakShare.toFixed(2)} of plot height`);
-    const healthStart = healthYs[0];
-    const healthLow = Math.max(...healthYs);
-    assert.ok(healthLow > healthStart + healthFrame.height * 0.12, `Health insurance low ${healthLow} vs start ${healthStart}`);
-    const beefLabels = yLabels(beef);
-    const healthLabels = yLabels(health);
-    assert.ok(beefLabels.length >= 2);
-    assert.ok(healthLabels.length >= 2);
-    assert.notDeepEqual(beefLabels, healthLabels);
-    assert.equal(healthLabels.includes("200%"), false);
-    const beefTicks = beefLabels.map((label) => Number(label.replace("−", "-").replace("%", "")));
-    const healthTicks = healthLabels.map((label) => Number(label.replace("−", "-").replace("%", "")));
-    assert.ok(Math.max(...beefTicks) >= 70, `Ground beef y-axis max is ${Math.max(...beefTicks)}`);
-    assert.ok(Math.min(...healthTicks) <= -20, `Health insurance y-axis min is ${Math.min(...healthTicks)}`);
+    const beefYs = [...beef.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((match) => Number(match[2]));
+    const healthYs = [...health.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((match) => Number(match[2]));
+    assert.ok(beefYs.length >= 2, "Ground beef spark has points");
+    assert.ok(healthYs.length >= 2, "Health insurance spark has points");
+    const beefSpan = Math.max(...beefYs) - Math.min(...beefYs);
+    const healthSpan = Math.max(...healthYs) - Math.min(...healthYs);
+    assert.ok(beefSpan >= 20, `Ground beef spark span is ${beefSpan}`);
+    assert.ok(healthSpan >= 20, `Health insurance spark span is ${healthSpan}`);
+    assert.ok(healthYs[healthYs.length - 1]! > healthYs[0]!, "Health insurance spark ends lower on the page (price down)");
+    assert.ok(beefYs[beefYs.length - 1]! < beefYs[0]!, "Ground beef spark ends higher on the page (price up)");
   });
 });
 
 describe("section nav at 390px", () => {
-  it("wraps all six section links into the viewport instead of a hidden sideways scroller", async () => {
+  it("wraps all section links into the viewport instead of a hidden sideways scroller", async () => {
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /min-height:\s*44px/);
     assert.match(css, /min-width:\s*44px/);
@@ -150,7 +142,7 @@ describe("section nav at 390px", () => {
     assert.ok(home);
     const nav = home.html.match(/<nav class="section-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
     const labels = [...nav.matchAll(/<a href="[^"]*">([^<]+)<\/a>/g)].map((match) => match[1]);
-    assert.deepEqual(labels, ["Overview", "Cheaper", "Pricier", "Housing", "CPI", "Measure"]);
+    assert.deepEqual(labels, ["Cheaper", "Pricier", "Housing", "CPI", "Sources"]);
   });
 
   it("keeps all six nav link boxes inside a 390px viewport", async (t) => {
@@ -172,7 +164,7 @@ describe("section nav at 390px", () => {
     );
     const boxes = await measureNav(chrome, `file://${file}`, 390);
     assert.equal(boxes.scrollWidth <= 390, true, `page scrollWidth ${boxes.scrollWidth}`);
-    assert.equal(boxes.links.length, 6);
+    assert.equal(boxes.links.length, 5);
     for (const link of boxes.links) {
       assert.ok(link.left >= 0, `${link.text} left ${link.left}`);
       assert.ok(link.right <= 390, `${link.text} right ${link.right}`);

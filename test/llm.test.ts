@@ -125,9 +125,9 @@ describe("token prices", () => {
     const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
     const series: Series[] = [];
     for (const file of files) series.push(JSON.parse(await readFile(path.join(directory, file), "utf8")) as Series);
-    const home = renderSite(series).find((page) => page.path === "index.html");
-    assert.ok(home);
-    const payload = home.html.match(/<script type="application\/json" class="chart-data">([\s\S]*?)<\/script>/);
+    const aiPage = renderSite(series).find((page) => page.path === "ai-deflation/index.html");
+    assert.ok(aiPage);
+    const payload = aiPage.html.match(/<script type="application\/json" class="chart-data">([\s\S]*?)<\/script>/);
     assert.ok(payload?.[1]);
     const chart = JSON.parse(payload[1]) as {
       points: { date: string; lead: { kind: string; value: string; month: string; model: string; vendor: string; input: string; output: string; score: string; index: string } | null }[];

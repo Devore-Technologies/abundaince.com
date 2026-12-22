@@ -1,0 +1,447 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
+import type { Series } from "../src/schema/index.ts";
+import { BOARD_IDS, formatBoardMoney } from "../src/templates/board.ts";
+import { boardScript, renderSite, stylesheet } from "../src/templates/index.ts";
+import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
+import { availableSeries } from "./support.ts";
+import { validateSeries } from "../src/validate/index.ts";
+
+async function loadSeries(): Promise<Series[]> {
+  const directory = path.join(process.cwd(), "data", "series");
+  const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+  const series: Series[] = [];
+  for (const file of files) {
+    const parsed = JSON.parse(await readFile(path.join(directory, file), "utf8")) as Series;
+    assert.deepEqual(validateSeries(parsed, file), [], file);
+    series.push(parsed);
+  }
+  return series;
+}
+
+function ticker(html: string, id: string): string {
+  const start = html.indexOf(`data-id="${id}"`);
+  assert.ok(start >= 0, id);
+  const article = html.lastIndexOf("<article", start);
+  const end = html.indexOf("</article>", start);
+  assert.ok(article >= 0 && end > article, id);
+  return html.slice(article, end + "</article>".length);
+}
+
+describe("board money", () => {
+  it("prints whole dollars, two-decimal small dollars, and grouped mortgage-scale amounts", () => {
+    assert.equal(formatBoardMoney(60), "$60");
+    assert.equal(formatBoardMoney(0.2), "$0.20");
+    assert.equal(formatBoardMoney(6.761), "$6.76");
+    assert.equal(formatBoardMoney(3.886), "$3.89");
+    assert.equal(formatBoardMoney(2133.4), "$2,133");
+  });
+});
+
+describe("board compare chart", () => {
+  it("puts line names in the right gutter instead of on the last point", () => {
+    const item = availableSeries({
+      id: "beef",
+      title: "Ground beef",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2026-10-01", value: 174, provenance: "source" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Official CPI",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2026-10-01", value: 130, provenance: "source" },
+      ],
+    });
+    const svg = boardCompareChart(item, cpi, "2020-01-01", 360).svg;
+    const plotRight = Number(svg.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
+    const lastX = [...svg.matchAll(/<path d="([^"]*)"/g)]
+      .flatMap((match) => [...match[1].matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((point) => Number(point[1])))
+      .reduce((max, x) => Math.max(max, x), 0);
+    const labels = [...svg.matchAll(/<text class="line-label" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)];
+    assert.ok(labels.length >= 2);
+    for (const label of labels) {
+      const x = Number(label[1]);
+      assert.ok(x >= plotRight, `${label[3]} at ${x} overlaps the plot ending at ${plotRight}`);
+      assert.ok(x > lastX, `${label[3]} at ${x} sits on the line ending at ${lastX}`);
+    }
+  });
+});
+
+describe("mini sparkline", () => {
+  it("plots published points on an independent y-axis so a small swing still fills the spark", () => {
+    const steep = availableSeries({
+      id: "beef",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2021-01-01", value: 174, provenance: "source" },
+      ],
+    });
+    const mild = availableSeries({
+      id: "health-insurance",
+      observations: [
+        { date: "2020-01-01", value: 100, provenance: "source" },
+        { date: "2021-01-01", value: 90, provenance: "source" },
+      ],
+    });
+    const steepSvg = miniSparkline(steep, "2020-01-01", { width: 100, height: 36, color: "#C2410C" });
+    const mildSvg = miniSparkline(mild, "2020-01-01", { width: 100, height: 36, color: "#0F766E" });
+    assert.match(steepSvg, /<path d="/);
+    assert.match(mildSvg, /<path d="/);
+    const steepYs = [...steepSvg.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((match) => Number(match[2]));
+    const mildYs = [...mildSvg.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((match) => Number(match[2]));
+    const steepSpan = Math.max(...steepYs) - Math.min(...steepYs);
+    const mildSpan = Math.max(...mildYs) - Math.min(...mildYs);
+    assert.ok(steepSpan >= 28, `steep span ${steepSpan}`);
+    assert.ok(mildSpan >= 28, `mild span ${mildSpan}`);
+    const steepPath = [...steepSvg.matchAll(/<path d="([^"]*)"/g)].map((match) => match[1]).join(" ");
+    assert.equal(/[CSTQ]/.test(steepPath), false);
+  });
+
+  it("breaks the line across a missing month instead of filling it in", () => {
+    const gapped: Series = availableSeries({
+      observations: [
+        { date: "2020-01-01", value: 10, provenance: "source" },
+        { date: "2020-02-01", value: null, provenance: "source" },
+        { date: "2020-03-01", value: 12, provenance: "source" },
+      ],
+    });
+    const svg = miniSparkline(gapped, "2020-01-01");
+    const moves = [...svg.matchAll(/<path d="([^"]*)"/g)].reduce((count, path) => count + (path[1].match(/M/g)?.length ?? 0), 0);
+    assert.equal(moves, 2);
+  });
+});
+
+describe("snappy price board", () => {
+  it("renders KPI cards, live search, filter pills, sparklines, and an expanded Ground beef chart from published files", async () => {
+    const series = await loadSeries();
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    const html = home.html;
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const headline = byId.get("cpi-u-headline");
+    const llm = byId.get(HERO_LLM_ID);
+    const beef = byId.get("beef");
+    const payment = byId.get("mortgage-payment-median-home");
+    assert.ok(headline && llm && beef && payment);
+    const hero = heroComparison(llm, headline);
+    const cpiChange = changeSince(headline);
+    const mortgageChange = changeSince(payment);
+    const beefChange = changeSince(beef);
+    assert.ok(hero && cpiChange && mortgageChange && beefChange);
+
+    assert.match(html, /<body class="board">/);
+    assert.match(html, /Price Board · updated/);
+    assert.match(html, /Tracking the Cost of Goods and Services in the Age of Abundance/);
+    assert.match(html, /<input id="board-search"/);
+    assert.match(html, /placeholder="Search eggs, rent, insurance\.\.\."/);
+    assert.match(html, />All</);
+    assert.match(html, />Cheaper ↓</);
+    assert.match(html, />Pricier ↑</);
+    assert.match(html, />Housing</);
+    assert.match(html, />AI</);
+    assert.match(html, /src="\/board\.js"/);
+
+    const kpis = html.slice(html.indexOf('class="kpis"'), html.indexOf("price-board"));
+    assert.match(kpis, /AI tokens/);
+    assert.match(kpis, /Official CPI/);
+    assert.match(kpis, /Mortgage/);
+    assert.match(kpis, new RegExp(`↓[\\s\\S]*−${formatMagnitude(hero.llmPercent).replace(".", "\\.")}`));
+    assert.match(kpis, /cheaper · from Nov 2021/);
+    assert.match(kpis, new RegExp(`↑[\\s\\S]*\\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
+    assert.match(kpis, /pricier · from Jan 2020/);
+    assert.match(kpis, new RegExp(`\\+${formatMagnitude(mortgageChange.percent).replace(".", "\\.")}`));
+    assert.equal(kpis.includes("MORTGAGE30US"), false);
+    assert.equal(/\bPercent\b/.test(kpis), false);
+
+    const nav = html.match(/<nav class="section-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? "";
+    const labels = [...nav.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((match) => [match[1], match[2]]);
+    assert.deepEqual(labels, [
+      ["/ai-deflation/", "Cheaper"],
+      ["/realflation/", "Pricier"],
+      ["/housing/", "Housing"],
+      ["/cpi/", "CPI"],
+      ["/sources/", "Sources"],
+    ]);
+
+    for (const id of BOARD_IDS) {
+      const item = byId.get(id);
+      if (!item || item.status !== "available") continue;
+      assert.match(html, new RegExp(`data-id="${id}"`), id);
+    }
+    assert.equal(html.includes("data-id=\"mortgage-rate\""), false);
+    assert.equal(html.includes("MORTGAGE30US"), false);
+    assert.equal(html.includes("APU0000703112"), false);
+    assert.equal(html.includes("GPT-3 level / blend"), false);
+
+    const beefRow = ticker(html, "beef");
+    assert.match(beefRow, /Ground beef/);
+    assert.match(beefRow, /\$6\.76 a pound · pricier/);
+    assert.match(beefRow, new RegExp(`\\+${formatMagnitude(beefChange.percent).replace(".", "\\.")}`));
+    assert.match(beefRow, /class="sparkline"/);
+    assert.match(beefRow, /<path d="/);
+    assert.match(beefRow, /aria-expanded="true"/);
+    assert.match(beefRow, /<button type="button" class="ticker-toggle"/);
+    assert.match(beefRow, /Official CPI/);
+    assert.match(beefRow, /class="chart-legend"/);
+    assert.match(beefRow, /class="chart-sizes"/);
+    assert.match(beefRow, /class="x-label"/);
+    assert.match(beefRow, />2020</);
+    assert.match(beefRow, />2026</);
+    assert.match(beefRow, /stroke-dasharray="6 4"/);
+    const beefLabelX = Number(beefRow.match(/<text class="line-label" x="([\d.]+)"[^>]*>Ground beef/)?.[1]);
+    const plotRight = Number(beefRow.match(/<line class="x-axis"[^>]*x2="([\d.]+)"/)?.[1]);
+    assert.ok(beefLabelX >= plotRight, `Ground beef label x ${beefLabelX} should sit in the gutter past the plot ${plotRight}`);
+    assert.match(beefRow, /Source: U\.S\. Bureau of Labor Statistics/);
+    assert.match(beefRow, /a pound/i);
+    assert.match(beefRow, /Updated /);
+    assert.match(beefRow, /lapse in appropriations/);
+    assert.match(beefRow, /href="\/realflation\/"/);
+    assert.match(beefRow, new RegExp(`Up from \\$3\\.89 a pound in January 2020, compared with ↑ \\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")} for official CPI`));
+
+    const eggsRow = ticker(html, "eggs");
+    assert.match(eggsRow, /aria-expanded="false"/);
+    assert.match(eggsRow, / hidden/);
+
+    const tokenRow = ticker(html, HERO_LLM_ID);
+    assert.match(tokenRow, /AI tokens/);
+    assert.match(tokenRow, /\$0\.20 per 1M tokens · cheaper/);
+    assert.match(tokenRow, /\$60 per 1M tokens in November 2021/);
+    assert.equal(tokenRow.includes("(USD per 1M tokens)"), false);
+
+    const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
+    assert.match(css, /\.kpis \{[\s\S]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
+    assert.match(css, /\.board-pill \{[\s\S]*min-height:\s*44px/);
+    assert.match(css, /#c2410c/i);
+    assert.match(css, /#0f766e/i);
+    assert.match(css, /#fff7ed/i);
+    assert.match(css, /#f0fdfa/i);
+    assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
+    assert.match(css, /@media \(min-width: 768px\) \{[\s\S]*body\.board \.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
+    assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
+
+    const sources = pages.find((page) => page.path === "sources/index.html");
+    assert.ok(sources);
+    assert.match(sources.html, /<h1>Sources<\/h1>/);
+    assert.match(sources.html, /Ground beef/);
+    assert.match(sources.html, /href="\/methodology\/"/);
+
+    for (const pathName of ["ai-deflation/index.html", "cpi/index.html", "realflation/index.html", "housing/index.html", "methodology/index.html"]) {
+      assert.ok(pages.some((page) => page.path === pathName), pathName);
+    }
+  });
+
+  it("filters ticker rows from the board script as you type and press filter pills", () => {
+    assert.match(boardScript, /board-search/);
+    assert.match(boardScript, /data-filter/);
+    assert.match(boardScript, /aria-expanded/);
+    assert.match(boardScript, /aria-pressed/);
+    assert.match(boardScript, /row\.hidden/);
+    assert.match(boardScript, /ticker-toggle/);
+  });
+
+  it("keeps the 390px board inside the viewport, with unclipped KPI cards and 44px tap targets", async (t) => {
+    const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
+    if (!chrome) {
+      t.skip("google-chrome is not installed");
+      return;
+    }
+    const series = await loadSeries();
+    const home = renderSite(series).find((page) => page.path === "index.html");
+    assert.ok(home);
+    const dir = await mkdtemp(path.join(tmpdir(), "board-390-"));
+    const file = path.join(dir, "board.html");
+    const html = home.html
+      .replace('<link rel="stylesheet" href="/styles.css">', `<style>${stylesheet}</style>`)
+      .replace('<script src="/chart.js" defer></script>', "")
+      .replace('<script src="/board.js" defer></script>', `<script>${boardScript}</script>`);
+    await writeFile(file, html);
+    const measured = await measureBoard(chrome, `file://${file}`, 390);
+    assert.equal(measured.scrollWidth <= 390, true, `page scrollWidth ${measured.scrollWidth}`);
+    assert.equal(measured.kpis.length, 3);
+    for (const card of measured.kpis) {
+      assert.ok(card.left >= 0, `${card.name} left ${card.left}`);
+      assert.ok(card.right <= 390, `${card.name} clipped at ${card.right}`);
+      assert.ok(card.overflow === "none" || card.overflow === "visible", `${card.name} overflow ${card.overflow}`);
+    }
+    assert.ok(measured.pills.length >= 5);
+    for (const pill of measured.pills) {
+      assert.ok(pill.height >= 44, `${pill.text} height ${pill.height}`);
+      assert.ok(pill.right <= 390, `${pill.text} right ${pill.right}`);
+    }
+    assert.equal(measured.beefOpen, true);
+    assert.match(measured.beefHeadline, /Ground beef/);
+    assert.equal(measured.searchHidesBeef, true);
+    assert.equal(measured.cheaperHidesBeef, true);
+  });
+});
+
+async function measureBoard(chromePath: string, url: string, width: number): Promise<{
+  scrollWidth: number;
+  kpis: { name: string; left: number; right: number; overflow: string }[];
+  pills: { text: string; height: number; right: number }[];
+  beefOpen: boolean;
+  beefHeadline: string;
+  searchHidesBeef: boolean;
+  cheaperHidesBeef: boolean;
+}> {
+  const port = await freePort();
+  const userData = await mkdtemp(path.join(tmpdir(), "chrome-board-"));
+  const chrome = spawn(chromePath, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--hide-scrollbars",
+    "--remote-allow-origins=*",
+    `--remote-debugging-address=127.0.0.1`,
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userData}`,
+    `--window-size=${width},900`,
+    "about:blank",
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  chrome.stdout?.on("data", (chunk) => {
+    stdout += String(chunk);
+  });
+  chrome.stderr?.on("data", (chunk) => {
+    stderr += String(chunk);
+  });
+  try {
+    const page = await waitForPage(port, () => {
+      if (chrome.exitCode !== null) {
+        throw new Error(`chrome exited early (code ${chrome.exitCode}): ${stderr.trim() || stdout.trim() || "no output"}`);
+      }
+    });
+    const cdp = await openCdp(page.webSocketDebuggerUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: true,
+    });
+    await cdp.send("Page.navigate", { url });
+    await wait(600);
+    const result = await cdp.send("Runtime.evaluate", {
+      expression: `(() => {
+        const kpis = [...document.querySelectorAll(".kpi")].map((card) => {
+          const b = card.getBoundingClientRect();
+          return { name: card.querySelector(".kpi-name")?.textContent.trim() || "", left: b.left, right: b.right, overflow: getComputedStyle(card).overflow };
+        });
+        const pills = [...document.querySelectorAll(".board-pill")].map((pill) => {
+          const b = pill.getBoundingClientRect();
+          return { text: pill.textContent.trim(), height: b.height, right: b.right };
+        });
+        const beef = document.querySelector('[data-id="beef"]');
+        const beefButton = beef?.querySelector(".ticker-toggle");
+        const search = document.querySelector("#board-search");
+        const cheaper = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "cheaper");
+        const all = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "all");
+        if (search) {
+          search.value = "eggs";
+          search.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        const hiddenAfterSearch = beef?.hidden === true;
+        if (search) {
+          search.value = "";
+          search.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        cheaper?.click();
+        const hiddenAfterCheaper = beef?.hidden === true;
+        all?.click();
+        return {
+          scrollWidth: document.documentElement.scrollWidth,
+          kpis,
+          pills,
+          beefOpen: beefButton?.getAttribute("aria-expanded") === "true",
+          beefHeadline: beef?.querySelector(".drawer-headline")?.textContent.trim() || "",
+          searchHidesBeef: hiddenAfterSearch,
+          cheaperHidesBeef: hiddenAfterCheaper,
+        };
+      })()`,
+      returnByValue: true,
+    });
+    cdp.close();
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const logs = [stderr.trim(), stdout.trim()].filter(Boolean).join("\n");
+    throw new Error(`${reason}${logs ? ` Chrome output:\n${logs}` : ""}`);
+  } finally {
+    if (chrome.exitCode === null) chrome.kill("SIGTERM");
+  }
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  return port;
+}
+
+async function waitForPage(port: number, onTick?: () => void): Promise<{ webSocketDebuggerUrl: string }> {
+  const deadline = Date.now() + 25_000;
+  while (Date.now() < deadline) {
+    onTick?.();
+    try {
+      const pages = await fetch(`http://127.0.0.1:${port}/json/list`).then((response) => response.json()) as { type?: string; webSocketDebuggerUrl?: string }[];
+      const page = pages.find((item) => item.type === "page" && item.webSocketDebuggerUrl) ?? pages.find((item) => item.webSocketDebuggerUrl);
+      if (page?.webSocketDebuggerUrl) return { webSocketDebuggerUrl: page.webSocketDebuggerUrl };
+    } catch {
+      // chrome is still booting
+    }
+    await wait(200);
+  }
+  throw new Error("chrome did not open a page target");
+}
+
+async function openCdp(url: string): Promise<{ send: (method: string, params?: object) => Promise<any>; close: () => void }> {
+  const ws = new WebSocket(url);
+  await new Promise<void>((resolve, reject) => {
+    ws.addEventListener("open", () => resolve(), { once: true });
+    ws.addEventListener("error", () => reject(new Error("cdp websocket failed")), { once: true });
+  });
+  let next = 0;
+  const pending = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void }>();
+  ws.addEventListener("message", (event) => {
+    const message = JSON.parse(String(event.data));
+    if (message.id && pending.has(message.id)) {
+      const waiter = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) waiter?.reject(new Error(JSON.stringify(message.error)));
+      else waiter?.resolve(message.result);
+    }
+  });
+  return {
+    send(method, params = {}) {
+      const id = ++next;
+      ws.send(JSON.stringify({ id, method, params }));
+      return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
+    },
+    close() {
+      ws.close();
+    },
+  };
+}
+
