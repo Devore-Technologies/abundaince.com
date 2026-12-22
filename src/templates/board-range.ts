@@ -184,8 +184,36 @@ export function eventsInWindow(from: string | undefined, to: string): { date: st
 }
 
 export function cpiChangeAt(cpi: Series, fromDate: string, atDate: string): number | null {
-  const base = publishedBase(cpi, `${fromDate.slice(0, 7)}-01`) ?? firstPublished(cpi, fromDate);
-  const point = publishedBase(cpi, `${atDate.slice(0, 7)}-01`) ?? firstPublished(cpi, atDate);
+  const base = publishedBase(cpi, `${fromDate.slice(0, 7)}-01`);
+  const point = publishedBase(cpi, `${atDate.slice(0, 7)}-01`);
   if (!base || !point || base.value === 0) return null;
   return percentChange(base.value, point.value);
+}
+
+/** Item percent and CPI percent over the same published start and end months. */
+export function alignedItemCpi(
+  item: Series,
+  cpi: Series,
+  from: string | undefined,
+): { startDate: string; endDate: string; itemPercent: number; cpiPercent: number } | null {
+  const change = changeFromRange(item, from);
+  if (!change) return null;
+  const points = item.observations.filter((observation) => (
+    observation.value !== null
+    && observation.date >= change.startDate
+    && observation.date <= change.endDate
+  ));
+  for (let index = points.length - 1; index >= 0; index -= 1) {
+    const at = points[index];
+    if (!at) continue;
+    const cpiPercent = cpiChangeAt(cpi, change.startDate, at.date);
+    if (cpiPercent === null) continue;
+    return {
+      startDate: change.startDate,
+      endDate: change.endDate,
+      itemPercent: change.percent,
+      cpiPercent,
+    };
+  }
+  return null;
 }

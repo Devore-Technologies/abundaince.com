@@ -63,6 +63,29 @@ If Chrome is missing, use the computerUseV2 subagent at those widths. Then **ope
 
 Layout: 360px charts until 800px wide; 720px charts only at ≥800px. 390 and 768 must stay the phone layout; 1440 is the wide layout.
 
+## Expanded interactive charts (mandatory on every UI PR)
+
+A collapsed home ticker is **not** enough. Every UI PR must open at least one expanded Price Board chart and inspect it in the browser (or Chrome screenshots) before claiming the change works.
+
+Capture **expanded** interactive chart states, not just the collapsed home list:
+
+1. Expand `New-home price` (a 1963–present series).
+2. Shot `?range=2020` (Since 2020) **and** `?range=max` (Max).
+3. Do that at **390px and 1440px** (768px as well when layout or labels changed).
+4. On Max, scrub the chart so the vertical crosshair is visible.
+
+Then check each shot against this list. If any item fails, verification failed — do not ship.
+
+| | Check |
+|---|---|
+| (a) | Legend text contrast on the card surface. Legend sits on the card, not on a dark plot. Ink/muted text on the light card (or the matching dark-theme card) clears ≥7:1. Card background, chart background, legend, axis ticks, and event labels all come from the **same** theme tokens. Light text on a light card, or a dark charcoal plot inside a white card, is a fail. Check both `prefers-color-scheme: light` and `dark` if the page supports dark mode. |
+| (b) | Zero event-marker label collisions in `Max` on long 1963–2026 series. `COVID '20` and `ChatGPT '22` must not render as `COChatGPT '22` or any overlapping pair. Two-tier stagger with leader lines, or dropped/abbreviated labels, are allowed; overlapping glyphs are not. Repeat at 390px, 768px, and 1440px for `1Y`, `Since ChatGPT`, `Since 2020`, and `Max`. |
+| (c) | Scrub crosshair clipped strictly inside the plot box (`y1 = plotTop`, `y2 = plotBottom`, `overflow: hidden` on the SVG/wrapper). It must not stick through the legend above the chart. |
+| (d) | Subtitle CPI % matches the default (latest-point) readout CPI % to the decimal. Both use the series' own start-to-end months, not CPI's later last date. |
+| (e) | Focus ring is `:focus-visible` only. A mouse click or touch scrub must not leave a mint outline around the chart; keyboard Tab still shows a clean ring. |
+
+`npm test` covers CPI matching and event-label non-overlap. Screenshots still have to show the five checks; a passing test run is not a substitute for opening the PNGs.
+
 ## Repo rules
 
 Enforced by `npm test` / `npm run validate` (and documented in `docs/design-standard.md`):

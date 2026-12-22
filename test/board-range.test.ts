@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
 import {
+  alignedItemCpi,
   changeFromRange,
   compareBoardSort,
+  cpiChangeAt,
   dataStartsNote,
   eventsInWindow,
   kpiSinceLabel,
@@ -88,6 +90,38 @@ describe("board range helpers", () => {
     assert.deepEqual(recent, []);
     const afterCovid = eventsInWindow("2022-11-01", "2026-11-01");
     assert.deepEqual(afterCovid.map((event) => event.label), ["ChatGPT '22"]);
+  });
+
+  it("aligns CPI to the item's own start and end months so a later CPI print cannot diverge", () => {
+    const item = availableSeries({
+      id: "new-home-price",
+      title: "New-home price",
+      observations: [
+        { date: "1963-01-01", value: 17200, provenance: "source" },
+        { date: "2026-10-01", value: 391300, provenance: "source" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Official CPI",
+      observations: [
+        { date: "1963-01-01", value: 30.4, provenance: "source" },
+        { date: "2026-10-01", value: 337.5, provenance: "source" },
+        { date: "2026-11-01", value: 336.1, provenance: "source" },
+      ],
+    });
+    const aligned = alignedItemCpi(item, cpi, undefined);
+    assert.ok(aligned);
+    assert.equal(aligned.endDate, "2026-10-01");
+    assert.equal(aligned.cpiPercent, cpiChangeAt(cpi, "1963-01-01", "2026-10-01"));
+    assert.notEqual(aligned.cpiPercent, cpiChangeAt(cpi, "1963-01-01", "2026-11-01"));
+    const chart = boardCompareChart(item, { ...cpi, title: "Official CPI" }, aligned.startDate, 360, [
+      { date: "2020-03-01", label: "COVID '20" },
+      { date: "2022-11-01", label: "ChatGPT '22" },
+    ]);
+    const last = [...chart.points].reverse().find((point) => point.seriesIndex === 0);
+    assert.ok(last);
+    assert.equal(last.cpiPercent, aligned.cpiPercent);
   });
 
   it("starts the compared line at the first real reading when the series begins after the range", () => {
