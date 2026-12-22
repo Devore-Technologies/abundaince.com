@@ -424,40 +424,25 @@ function renderSinceGrid(byId: Map<string, Series>): string {
     .map((series) => changeSince(series))
     .filter((change): change is SinceBase => change !== null);
   if (changes.length === 0) return "";
-  const ranges = listed.flatMap((series) => {
-    const range = percentRange(series, cpi);
-    return range ? [range] : [];
-  });
-  let low = 0;
-  let high = 0;
   const peaks: { name: string; abs: number; extreme: number }[] = [];
   for (const change of changes) {
     const series = byId.get(change.id);
     const range = series ? percentRange(series, cpi) : null;
     if (!range) continue;
-    low = Math.min(low, range.min);
-    high = Math.max(high, range.max);
     const extreme = Math.abs(range.min) > Math.abs(range.max) ? range.min : range.max;
     peaks.push({ name: barName(series!, series!.title), abs: Math.abs(extreme), extreme });
   }
-  for (const range of ranges) {
-    low = Math.min(low, range.min);
-    high = Math.max(high, range.max);
-  }
-  const span = high - low;
-  const pad = span > 0 ? span * 0.08 : 1;
-  const yDomain = { min: low - pad, max: high + pad };
   const lower = changes.filter((change) => change.percent < 0).sort((left, right) => left.percent - right.percent);
   const higher = changes.filter((change) => change.percent >= 0).sort((left, right) => right.percent - left.percent);
   const weekly = listed.some((series) => series.frequency === "weekly" || series.frequency === "daily");
   const run = longRunInflation(cpi);
   const bench = run ? ` The dash-dot line is ${run.label}, ${run.about}.` : "";
-  const shared = `<p class="shared-note">Percent change versus January 2020. The legend under each chart names the lines. The long dash is the Fed 2% target, a reference path, not a published price.${bench} A month with no published value is a gap.${weekly ? " Weekly prices, not a monthly average, for gasoline." : ""}</p>`;
+  const shared = `<p class="shared-note">Percent change versus January 2020. Each chart uses its own vertical scale, printed on the axis. The legend under each chart names the lines. The long dash is the Fed 2% target, a reference path, not a published price.${bench} A month with no published value is a gap.${weekly ? " Weekly prices, not a monthly average, for gasoline." : ""}</p>`;
   const gap = gapNotes(listed);
   const lowerBlock = lower.length === 0
     ? ""
-    : `<section class="split sparks" id="lower"><h2>Lower than in January 2020</h2><div class="spark-grid">${lower.map((change) => sparkCard(change, byId, cpi, yDomain)).join("")}</div></section>`;
-  const higherBlock = `<section class="split sparks" id="pricier"><h2>Getting pricier</h2><p class="lede">These prices are higher than in January 2020.</p><p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${higher.map((change) => sparkCard(change, byId, cpi, yDomain)).join("")}</div></section>`;
+    : `<section class="split sparks" id="lower"><h2>Lower than in January 2020</h2><div class="spark-grid">${lower.map((change) => sparkCard(change, byId, cpi)).join("")}</div></section>`;
+  const higherBlock = `<section class="split sparks" id="pricier"><h2>Getting pricier</h2><p class="lede">These prices are higher than in January 2020.</p><p class="lede spark-link"><a href="/ai-deflation/">AI token-price chart</a></p><div class="spark-grid">${higher.map((change) => sparkCard(change, byId, cpi)).join("")}</div></section>`;
   return `${shared}${outlierNote(peaks)}${gap}${lowerBlock}${higherBlock}`;
 }
 
@@ -465,11 +450,10 @@ function sparkCard(
   change: SinceBase,
   byId: Map<string, Series>,
   cpi: Series,
-  yDomain: { min: number; max: number },
 ): string {
   const series = byId.get(change.id);
   if (!series) return "";
-  const chart = percentSinceChart(series, cpi, "2020-01-01", yDomain);
+  const chart = percentSinceChart(series, cpi);
   const sign = change.percent < 0 ? "−" : "+";
   const tone = change.percent < 0 ? "down" : "up";
   const name = barName(series, series.title);
@@ -484,7 +468,7 @@ function outlierNote(peaks: { name: string; abs: number; extreme: number }[]): s
   const next = sorted[1];
   if (!top || !next || top.abs <= next.abs * 3) return "";
   const sign = top.extreme < 0 ? "−" : "+";
-  return `<p class="outlier">${escapeHtml(top.name)} reached ${sign}${formatMagnitude(top.extreme)} versus January 2020. That is much larger than the other prices. The charts share one scale, and this value is on it.</p>`;
+  return `<p class="outlier">${escapeHtml(top.name)} reached ${sign}${formatMagnitude(top.extreme)} versus January 2020. That is much larger than the other prices. Its chart uses its own vertical scale.</p>`;
 }
 
 function sparkFigure(result: ChartResult, series: Series, name: string, cpi: Series): string {

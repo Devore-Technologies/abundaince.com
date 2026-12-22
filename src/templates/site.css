@@ -290,16 +290,17 @@ a:hover {
   top: 0;
   z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   gap: 0.4rem;
   margin: 0.75rem -1rem 0;
   padding: 0.45rem 1rem;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
+  overflow-x: hidden;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   border-bottom: 1px solid var(--line);
 }
 
 .section-nav a {
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -677,14 +678,22 @@ figure.chart svg {
     margin-left: -12px;
     margin-right: -12px;
     padding-left: 12px;
-    padding-right: 28px;
-    scroll-padding-inline: 28px;
-    scrollbar-width: none;
-    mask-image: linear-gradient(to right, transparent, #000 12px, #000 calc(100% - 32px), transparent);
+    padding-right: 12px;
+  }
+}
+
+@media (max-width: 599px) {
+  .section-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.35rem;
   }
 
   .section-nav a {
-    scroll-snap-align: start;
+    width: 100%;
+    min-width: 0;
+    padding: 0 0.3rem;
+    font-size: 0.82rem;
   }
 }
 

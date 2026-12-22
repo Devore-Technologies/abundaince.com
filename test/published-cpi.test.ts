@@ -196,8 +196,8 @@ describe("published series", () => {
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
     assert.match(css, /min-height:\s*44px/);
     assert.match(css, /min-width:\s*44px/);
-    assert.match(css, /overflow-x:\s*auto/);
-    assert.match(css, /mask-image:\s*linear-gradient/);
+    assert.match(css, /flex-wrap:\s*wrap/);
+    assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
     assert.match(home.html, /<meta name="twitter:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta name="twitter:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /These prices are higher than in January 2020\./);
@@ -228,8 +228,8 @@ describe("published series", () => {
     const eggRange = percentRange(eggs, headline);
     assert.ok(eggRange && eggRange.max > 300);
     assert.match(home.html, new RegExp(`Eggs reached \\+${formatMagnitude(eggRange.max).replace(".", "\\.")}`));
-    assert.match(home.html, /The charts share one scale/);
-    assert.match(lower, />200%</);
+    assert.match(home.html, /Each chart uses its own vertical scale/);
+    assert.match(home.html, /own vertical scale, printed on the axis/);
     assert.match(home.html, /October 2025: Data unavailable due to the 2025 lapse in appropriations/);
     assert.match(home.html, /class="sr-only"/);
     assert.match(home.html, /Biggest drop/);
