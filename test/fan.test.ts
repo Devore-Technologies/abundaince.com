@@ -1,0 +1,291 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { describe, it } from "node:test";
+import {
+  FAN_LABEL_GAP,
+  FAN_MOBILE_GAP,
+  FAN_SPECS,
+  SMARTPHONES_ID,
+  compareToCpi,
+  endPercent,
+  fanChart,
+  fanLines,
+  formatSignedPercent,
+  groupedFan,
+  labelsClip,
+  labelsOverlap,
+  loadFanCatalog,
+  mobileLabeledIds,
+  pathSegments,
+  percentPoints,
+  placeEndLabels,
+  publishedOn,
+  seriesVisibleInWindow,
+} from "../src/chart/fan.ts";
+import { blsRegistrationKey, blsYearWindows, buildFanSeries, fanApiWindows, fetchFan, mergeFanRows } from "../src/fetch/fan.ts";
+import { insertSkippedPeriods } from "../src/fetch/index.ts";
+import { parseCuSeriesCatalog } from "../src/fetch/parse.ts";
+import { renderFanChart } from "../src/templates/fan.ts";
+import { renderSite, stylesheet } from "../src/templates/index.ts";
+import { validateFanCatalog, validateSeries } from "../src/validate/index.ts";
+import type { Series } from "../src/schema/index.ts";
+
+const catalog = loadFanCatalog();
+
+function series(id: string): Series {
+  const row = catalog.series.find((item) => item.id === id);
+  assert.ok(row, id);
+  return row;
+}
+
+function moveCount(svg: string, id: string): number {
+  let count = 0;
+  for (const path of svg.matchAll(new RegExp(`class="fan-line" data-series="${id}" d="([^"]*)"`, "g"))) {
+    count += path[1].match(/M/g)?.length ?? 0;
+  }
+  return count;
+}
+
+async function loadSeries(): Promise<Series[]> {
+  const directory = path.join(process.cwd(), "data", "series");
+  const { readdir } = await import("node:fs/promises");
+  const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+  const seriesList: Series[] = [];
+  for (const file of files) {
+    seriesList.push(JSON.parse(await readFile(path.join(directory, file), "utf8")) as Series);
+  }
+  return seriesList;
+}
+
+async function homeHtml(): Promise<string> {
+  const home = renderSite(await loadSeries()).find((page) => page.path === "index.html");
+  assert.ok(home);
+  return home.html;
+}
+
+describe("fan catalog", () => {
+  it("validates the committed BLS fan dataset and keeps official gaps as null", () => {
+    assert.deepEqual(validateFanCatalog(catalog), []);
+    assert.equal(catalog.series.length, 16);
+    assert.deepEqual(
+      catalog.series.map((item) => item.id),
+      FAN_SPECS.map((spec) => spec.id),
+    );
+    for (const item of catalog.series) {
+      assert.deepEqual(validateSeries(item, `${item.id}.json`), [], item.id);
+      assert.equal(item.gap_treatment, "none");
+      assert.equal(item.ai_attribution, false);
+      assert.equal(item.estimate, false);
+    }
+    assert.equal(publishedOn(series("headline-cpi").observations, "2025-10-01"), null);
+    assert.equal(publishedOn(series("hospital-services").observations, "2022-10-01"), null);
+    assert.equal(publishedOn(series("hospital-services").observations, "2024-08-01"), null);
+    assert.equal(publishedOn(series("sporting-events").observations, "2020-07-01"), null);
+    assert.equal(publishedOn(series("sporting-events").observations, "2020-12-01"), null);
+    assert.notEqual(publishedOn(series("wireless-telephone").observations, "2025-10-01"), null);
+    assert.equal(series(SMARTPHONES_ID).observations[0]?.date, "2019-12-01");
+    assert.equal(publishedOn(series(SMARTPHONES_ID).observations, "2000-01-01"), null);
+  });
+
+  it("matches the verified one-decimal percent changes for both windows", () => {
+    const headline = series("headline-cpi");
+    assert.equal(formatSignedPercent(endPercent(headline.observations, "2000-01-01")!.percent), "+99.1%");
+    assert.equal(formatSignedPercent(endPercent(headline.observations, "2020-01-01")!.percent), "+30.3%");
+    assert.equal(formatSignedPercent(endPercent(series("hospital-services").observations, "2000-01-01")!.percent), "+314.2%");
+    assert.equal(formatSignedPercent(endPercent(series("food-at-home").observations, "2000-01-01")!.percent), "+94.6%");
+    assert.equal(formatSignedPercent(endPercent(series("college-tuition").observations, "2020-01-01")!.percent), "+14.8%");
+    assert.equal(formatSignedPercent(endPercent(series("sporting-events").observations, "2020-01-01")!.percent), "+14.5%");
+    assert.equal(formatSignedPercent(endPercent(series(SMARTPHONES_ID).observations, "2020-01-01")!.percent), "−64.7%");
+  });
+});
+
+describe("fan window grouping", () => {
+  it("omits smartphones from Since 2000 and includes them in Since 2020", () => {
+    assert.equal(seriesVisibleInWindow(SMARTPHONES_ID, "2000"), false);
+    assert.equal(seriesVisibleInWindow(SMARTPHONES_ID, "2020"), true);
+    const since2000 = fanLines(catalog, "2000");
+    const since2020 = fanLines(catalog, "2020");
+    assert.equal(since2000.some((line) => line.id === SMARTPHONES_ID), false);
+    assert.equal(since2020.some((line) => line.id === SMARTPHONES_ID), true);
+    assert.equal(since2000.some((line) => line.id === "headline-cpi"), true);
+    assert.equal(since2000.length, 15);
+    assert.equal(since2020.length, 16);
+  });
+
+  it("groups Food at home and college by the active window vs CPI, not a hardcoded list", () => {
+    const cpi2000 = endPercent(series("headline-cpi").observations, "2000-01-01")!.percent;
+    const cpi2020 = endPercent(series("headline-cpi").observations, "2020-01-01")!.percent;
+    const food2000 = endPercent(series("food-at-home").observations, "2000-01-01")!.percent;
+    const food2020 = endPercent(series("food-at-home").observations, "2020-01-01")!.percent;
+    const college2020 = endPercent(series("college-tuition").observations, "2020-01-01")!.percent;
+    const sport2020 = endPercent(series("sporting-events").observations, "2020-01-01")!.percent;
+    assert.equal(compareToCpi(food2000, cpi2000), "slower");
+    assert.equal(compareToCpi(food2020, cpi2020), "faster");
+    assert.equal(compareToCpi(college2020, cpi2020), "slower");
+    assert.equal(compareToCpi(sport2020, cpi2020), "slower");
+    const grouped2000 = groupedFan(fanLines(catalog, "2000"));
+    const grouped2020 = groupedFan(fanLines(catalog, "2020"));
+    assert.equal(grouped2000.slower.some((line) => line.id === "food-at-home"), true);
+    assert.equal(grouped2000.faster.some((line) => line.id === "food-at-home"), false);
+    assert.equal(grouped2020.faster.some((line) => line.id === "food-at-home"), true);
+    assert.equal(grouped2020.slower.some((line) => line.id === "college-tuition"), true);
+    assert.equal(grouped2020.slower.some((line) => line.id === "sporting-events"), true);
+    assert.equal(grouped2020.faster.some((line) => line.id === "hospital-services"), true);
+  });
+});
+
+describe("fan gaps and labels", () => {
+  it("breaks SVG paths on null months instead of interpolating", () => {
+    const hospital = percentPoints(series("hospital-services").observations, "2000-01-01");
+    const sport = percentPoints(series("sporting-events").observations, "2000-01-01");
+    assert.equal(hospital.find((point) => point.date === "2025-10-01")?.value, null);
+    assert.ok(pathSegments(hospital).length >= 4);
+    assert.ok(pathSegments(sport).length >= 3);
+    const connected = hospital.filter((point) => point.date === "2025-09-01" || point.date === "2025-11-01");
+    const fake = pathSegments([
+      { date: "2025-09-01", value: connected[0]?.value ?? 0 },
+      { date: "2025-10-01", value: 0 },
+      { date: "2025-11-01", value: connected[1]?.value ?? 0 },
+    ]);
+    assert.equal(fake.length, 1);
+    const honest = pathSegments(hospital.filter((point) => point.date >= "2025-09-01" && point.date <= "2025-11-01"));
+    assert.equal(honest.length, 2);
+    const svg = fanChart(catalog, "2000", 1100).svg;
+    assert.ok(moveCount(svg, "hospital-services") >= 4);
+    assert.ok(moveCount(svg, "sporting-events") >= 3);
+    assert.match(svg, /Oct 2025 not published by BLS/);
+  });
+
+  it("resolves right-edge labels so no two labels sit closer than the minimum gap", () => {
+    const stacked = placeEndLabels(
+      [
+        { id: "a", text: "A +1.0%", y: 100 },
+        { id: "b", text: "B +1.0%", y: 100 },
+        { id: "c", text: "C +1.0%", y: 101 },
+        { id: "d", text: "D +1.0%", y: 102 },
+      ],
+      { minGap: FAN_LABEL_GAP, top: 20, bottom: 400 },
+    );
+    assert.equal(labelsOverlap(stacked, FAN_LABEL_GAP), false);
+    assert.ok(stacked.every((label) => label.y >= 20 && label.y <= 400));
+    assert.ok(stacked.filter((label) => label.leader).length >= 2);
+    const wide = fanChart(catalog, "2000", 1100);
+    assert.equal(labelsOverlap(wide.labels, FAN_LABEL_GAP), false);
+    assert.equal(wide.labels.length, wide.lines.length);
+    const phone = fanChart(catalog, "2000", 360);
+    assert.equal(labelsOverlap(phone.labels, FAN_MOBILE_GAP), false);
+    const labeled = mobileLabeledIds(phone.lines);
+    assert.equal(labeled.length, 7);
+    assert.ok(labeled.includes("headline-cpi"));
+    assert.ok(labeled.includes("hospital-services"));
+    assert.ok(labeled.includes("televisions"));
+    assert.equal(phone.labels.length, 7);
+    const since2020 = fanChart(catalog, "2020", 1100);
+    assert.ok(since2020.labels.some((label) => label.id === SMARTPHONES_ID && /−64\.7%/.test(label.text)));
+    assert.equal(fanChart(catalog, "2000", 1100).labels.some((label) => label.id === SMARTPHONES_ID), false);
+    for (const window of ["2000", "2020"] as const) {
+      for (const size of [360, 1100] as const) {
+        const drawn = fanChart(catalog, window, size);
+        const fontSize = size === 360 ? 11 : 13;
+        assert.equal(
+          labelsClip(drawn.labels, { x: drawn.payload.plot.right + 10, fontSize, width: drawn.payload.plot.width }),
+          false,
+          `${window} ${size}`,
+        );
+        assert.equal(drawn.svg.includes(`font-size="${fontSize}"`), true);
+      }
+    }
+    assert.match(fanChart(catalog, "2000", 360).labels.find((label) => label.id === "hospital-services")?.text ?? "", /Hospital ▲ \+314\.2%/);
+  });
+});
+
+describe("fan fetch pipeline", () => {
+  it("requests two 20-year windows and skips when BLS_API_KEY is absent", async () => {
+    assert.deepEqual(blsYearWindows(2000, 2026, 20), [
+      { startyear: 2000, endyear: 2019 },
+      { startyear: 2020, endyear: 2026 },
+    ]);
+    assert.deepEqual(fanApiWindows(new Date("2026-12-22T00:00:00Z")), [
+      { startyear: 2000, endyear: 2019 },
+      { startyear: 2020, endyear: 2026 },
+    ]);
+    assert.equal(blsRegistrationKey({}), undefined);
+    assert.equal(blsRegistrationKey({ BLS_API_KEY: "   " }), undefined);
+    assert.equal(blsRegistrationKey({ BLS_API_KEY: "secret-key" }), "secret-key");
+    const previous = process.env.BLS_API_KEY;
+    delete process.env.BLS_API_KEY;
+    try {
+      assert.equal(await fetchFan(), null);
+    } finally {
+      if (previous === undefined) delete process.env.BLS_API_KEY;
+      else process.env.BLS_API_KEY = previous;
+    }
+    const merged = insertSkippedPeriods(
+      mergeFanRows([
+        [
+          { date: "2025-09-01", value: 100 },
+          { date: "2025-11-01", value: 102 },
+        ],
+        [{ date: "2026-01-01", value: 103 }],
+      ]),
+      "monthly",
+    );
+    assert.deepEqual(
+      merged.map((row) => [row.date, row.value]),
+      [
+        ["2025-09-01", 100],
+        ["2025-10-01", null],
+        ["2025-11-01", 102],
+        ["2025-12-01", null],
+        ["2026-01-01", 103],
+      ],
+    );
+    const built = buildFanSeries(
+      FAN_SPECS[1],
+      parseCuSeriesCatalog("series_id\tfoo\tbar\tseasonal_code\tperiodicity_code\tbaz\tbase_period\tseries_title\tx\tbegin_year\tbegin_period\tend_year\tend_period\nCUUR0000SEMD01\t.\t.\tU\tR\t.\tDecember 1996=100\tHospital services\t.\t1996\tM12\t2026\tM11\n"),
+      [[{ date: "2000-01-01", value: 100 }], [{ date: "2020-01-01", value: 200 }]],
+      "2026-12-22",
+      "2026-12-22",
+    );
+    assert.equal(built.observations.find((row) => row.date === "2019-12-01")?.value, null);
+    assert.equal(built.observations.find((row) => row.date === "2000-01-01")?.value, 100);
+    assert.equal(built.observations.find((row) => row.date === "2020-01-01")?.value, 200);
+    assert.equal(built.gap_treatment, "none");
+  });
+});
+
+describe("fan homepage section", () => {
+  it("places the fan after household inflation and before Where AI, with both windows and no causal AI copy", async () => {
+    const html = await homeHtml();
+    const century = html.indexOf('id="chart-of-the-century"');
+    const inflation = html.indexOf('id="real-inflation"');
+    const where = html.indexOf('id="where-ai-helps"');
+    assert.ok(century > inflation && where > century);
+    assert.match(html, /What got more expensive, what got cheaper/);
+    assert.match(html, /Since 2000/);
+    assert.match(html, /Since 2020/);
+    assert.match(html, /data-window="2000" aria-pressed="true"/);
+    assert.match(html, /Rose faster than CPI/);
+    assert.match(html, /Fell or rose slower than CPI/);
+    assert.match(html, /dashed Official CPI/);
+    assert.match(html, /U\.S\. Bureau of Labor Statistics, CPI-U, not seasonally adjusted/);
+    assert.match(html, /% change since Jan 2000/);
+    assert.match(html, /Oct 2025 not published by BLS/);
+    assert.match(html, /BLS smartphones index starts Dec 2019/);
+    assert.match(html, /size-wide/);
+    assert.match(html, /−64\.7%/);
+    assert.match(html, /\+314\.2%/);
+    const section = html.slice(century, where);
+    assert.equal(section.includes("—"), false);
+    assert.equal(/because of AI|AI caused|AI moved|driven by AI/i.test(section), false);
+    assert.match(stylesheet, /min-height:\s*44px/);
+    assert.match(stylesheet, /\.century-ranks \{[\s\S]*display:\s*none/);
+    assert.match(html, /<script src="\/fan-charts\.js" defer>/);
+    assert.match(html, /<script src="\/fan\.js" defer>/);
+    assert.match(renderFanChart(), /chart-of-the-century/);
+    const source = await readFile(path.join(process.cwd(), "scripts/fetch-fan.ts"), "utf8");
+    assert.match(source, /BLS_API_KEY is not set/);
+    assert.match(source, /process\.exit\(0\)/);
+  });
+});

@@ -2,8 +2,9 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { FrontierFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
-import { basketScript, boardDataFile, boardScript, chartScript, renderSite, renderSitemap, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
-import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
+import { fanChart, loadFanCatalog } from "../src/chart/fan.ts";
+import { basketScript, boardDataFile, boardScript, chartScript, fanScript, renderSite, renderSitemap, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
+import { validateFanCatalog, validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const root = process.cwd();
 const dataDir = path.join(root, "data", "series");
@@ -30,6 +31,18 @@ if (frontierErrors.length > 0) {
   for (const message of frontierErrors) console.error(message);
 }
 
+try {
+  const fanParsed: unknown = JSON.parse(await readFile(path.join(root, "data", "fan", "chart-of-the-century.json"), "utf8"));
+  const fanErrors = validateFanCatalog(fanParsed);
+  if (fanErrors.length > 0) {
+    failed = true;
+    for (const message of fanErrors) console.error(message);
+  }
+} catch (error) {
+  failed = true;
+  console.error(`chart-of-the-century.json: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 if (failed) process.exit(1);
 
 const frontier = frontierParsed as FrontierFile;
@@ -43,6 +56,16 @@ await writeFile(path.join(dist, "chart.js"), chartScript);
 await writeFile(path.join(dist, "board.js"), boardScript);
 await writeFile(path.join(dist, "basket.js"), basketScript);
 await writeFile(path.join(dist, "where-ai.js"), whereAiScript);
+await writeFile(path.join(dist, "fan.js"), fanScript);
+const fanCatalog = loadFanCatalog();
+const fanCharts: Record<string, { svg: string; payload: ReturnType<typeof fanChart>["payload"] }> = {};
+for (const window of ["2000", "2020"] as const) {
+  for (const size of [360, 1100] as const) {
+    const drawn = fanChart(fanCatalog, window, size);
+    fanCharts[`${window}-${size}`] = { svg: drawn.svg, payload: drawn.payload };
+  }
+}
+await writeFile(path.join(dist, "fan-charts.js"), `window.FAN_CHARTS = ${JSON.stringify(fanCharts).replaceAll("<", "\\u003c")};\n`);
 await writeFile(path.join(dist, "theme.js"), themeScript);
 await writeFile(path.join(dist, board.path), board.json);
 await writeFile(path.join(dist, "favicon.svg"), await readFile(path.join(root, "src/brand/favicon.svg")));
@@ -57,5 +80,10 @@ for (const file of files) {
   await writeFile(path.join(dist, "data", file), await readFile(path.join(dataDir, file)));
 }
 await writeFile(path.join(dist, "data", "frontier.json"), `${JSON.stringify(frontier, null, 2)}\n`);
+await mkdir(path.join(dist, "data", "fan"), { recursive: true });
+await writeFile(
+  path.join(dist, "data", "fan", "chart-of-the-century.json"),
+  await readFile(path.join(root, "data", "fan", "chart-of-the-century.json")),
+);
 const available = series.filter((item) => item.status === "available").length;
 console.log(`built ${pages.length} pages, ${available} charted series, ${series.length - available} missing`);

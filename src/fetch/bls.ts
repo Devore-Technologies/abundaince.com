@@ -1,6 +1,7 @@
 /**
  * Public BLS item indexes that FRED does not host.
  * Unregistered API v2 is limited to a 10-year window. Writes nothing.
+ * Registered keys allow 20-year windows; Chart of the Century uses those in fetch/fan.ts.
  */
 
 import type { SectionId, Series } from "../schema/index.ts";
@@ -17,6 +18,23 @@ export interface BlsItemSpec {
   section: SectionId;
   seriesId: string;
   seasonalCode: "S" | "U";
+}
+
+export function blsRegistrationKey(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const value = env.BLS_API_KEY?.trim();
+  return value ? value : undefined;
+}
+
+/** Registered BLS API v2 allows 20 years per request. Unregistered stays at 10. */
+export function blsYearWindows(startYear: number, endYear: number, span = 20): { startyear: number; endyear: number }[] {
+  if (!Number.isInteger(startYear) || !Number.isInteger(endYear) || startYear > endYear || span < 1) {
+    throw new Error(`BLS year window is invalid: ${startYear}-${endYear} span ${span}`);
+  }
+  const windows: { startyear: number; endyear: number }[] = [];
+  for (let year = startYear; year <= endYear; year += span) {
+    windows.push({ startyear: year, endyear: Math.min(year + span - 1, endYear) });
+  }
+  return windows;
 }
 
 export async function fetchBlsItems(specs: readonly BlsItemSpec[], retrieved: string): Promise<Series[]> {
