@@ -1712,42 +1712,45 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   letter-spacing: 0.02em;
 }
 
-.vs-cpi {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
+.annual-rate,
+.board-bench-pace {
+  display: inline;
   min-width: 0;
   color: var(--muted);
   font-size: 0.68rem;
   font-weight: 600;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.vs-cpi-track {
-  display: none;
-  width: 36px;
-  height: 3px;
-  border-radius: 99px;
-  background: var(--line);
-  overflow: hidden;
-  flex: 0 0 auto;
+.board-bench {
+  background: var(--surface-subtle);
+  border-top: 1px dashed var(--line);
+  border-bottom: 1px dashed var(--line);
 }
 
-.vs-cpi-fill {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--scarcity);
+.board-bench + .ticker {
+  border-top: 0;
 }
 
-.vs-cpi.under .vs-cpi-fill {
-  background: var(--abundance);
+.board-bench-row {
+  display: grid;
+  grid-template-columns: 2px minmax(0, 1fr) 56px auto;
+  gap: 0.4rem;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: default;
 }
 
-.vs-cpi-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.board-bench .ticker-name,
+.board-bench .board-bench-pace {
   white-space: nowrap;
 }
 
@@ -2095,7 +2098,8 @@ body.board footer {
     padding-right: 1.5rem;
   }
 
-  .ticker-toggle {
+  .ticker-toggle,
+  .board-bench-row {
     grid-template-columns: 2px minmax(0, 1fr) 88px auto;
     gap: 0.55rem;
     min-height: 0;
@@ -2166,7 +2170,12 @@ body.board footer {
     display: inline;
   }
 
-  .ticker-toggle {
+  .ticker-cat + .annual-rate::before {
+    content: " · ";
+  }
+
+  .ticker-toggle,
+  .board-bench-row {
     grid-template-columns: 2px minmax(0, 1fr) 120px auto;
   }
 

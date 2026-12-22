@@ -14,7 +14,8 @@
   const sortSelect = board.querySelector("#board-sort");
   const desktopQuery = window.matchMedia("(min-width: 1024px)");
   const PREVIEW = 5;
-  const PTS_CAP = 80;
+  const CAGR_MIN_YEARS = 0.75;
+  const FED_TARGET_PACE = "Fed target 2%";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const FONT = "ui-sans-serif, system-ui, \"Segoe UI\", sans-serif";
   const INK = "var(--ink)";
@@ -392,7 +393,7 @@
     return spaced;
   }
 
-  function sparkline(points, from, color) {
+  function sparkline(points, from, color, dash) {
     const width = 160;
     const height = 36;
     const windowed = points.filter((point) => !from || point.date >= from);
@@ -408,8 +409,25 @@
     const yOf = (value) => 3 + ((max - value) / span) * (height - 6);
     const last = numbered[numbered.length - 1];
     const commands = numbered.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
+    const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
     const end = last ? `<circle class="spark-end" cx="${xOf(last.date).toFixed(1)}" cy="${yOf(last.value).toFixed(1)}" r="2.4" fill="${color}"/>` : "";
-    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>${end}</svg>`;
+    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>${end}</svg>`;
+  }
+
+  function annualizedPercent(start, end, startDate, endDate) {
+    if (!(start > 0) || !(end > 0)) return null;
+    const years = (monthIndex(endDate) - monthIndex(startDate)) / 12;
+    if (!(years >= CAGR_MIN_YEARS)) return null;
+    return ((end / start) ** (1 / years) - 1) * 100;
+  }
+
+  function formatAnnualRate(value) {
+    if (value === null || value === undefined || !Number.isFinite(value)) return "n/a";
+    return `${signed(value)}/yr`;
+  }
+
+  function annualRateHtml(value) {
+    return `<span class="annual-rate">${escapeXml(formatAnnualRate(value))}</span>`;
   }
 
   function lineChart(itemPoints, cpiPoints, from, size, events, name, frequency) {
@@ -619,15 +637,26 @@
     return `${escapeXml(when)} · ${escapeXml(price)} · ${escapeXml(change)} · <span class="board-readout-cpi">${escapeXml(cpi)}</span>`;
   }
 
-  function vsCpiHtml(pts) {
-    if (pts === null || !Number.isFinite(pts)) {
-      return `<span class="vs-cpi"><span class="vs-cpi-track" aria-hidden="true"></span><span class="vs-cpi-label">vs CPI</span></span>`;
+  function paintBench() {
+    const bench = board.querySelector(".board-bench");
+    if (!bench || !data) return;
+    const from = rangeFrom(data.latest);
+    const itemBase = basePoint(data.cpi, from, "monthly");
+    const end = lastPoint(data.cpi);
+    if (!itemBase || !end || !(itemBase.value > 0) || !(end.value > 0)) return;
+    const percent = (end.value / itemBase.value - 1) * 100;
+    const cheaper = percent < 0;
+    const tone = cheaper ? "cheaper" : "pricier";
+    const arrow = cheaper ? "▼" : "▲";
+    const annual = annualizedPercent(itemBase.value, end.value, itemBase.date, end.date);
+    const figure = bench.querySelector(".ticker-figure");
+    if (figure) {
+      figure.innerHTML = `<span class="ticker-value ${tone}"><span aria-hidden="true">${arrow}</span> ${signed(percent)}</span><span class="ticker-index-note">BLS CPI-U</span>`;
     }
-    const sign = pts < 0 ? "−" : "+";
-    const mag = (Math.round(Math.abs(pts) * 10) / 10).toFixed(1);
-    const width = Math.max(6, Math.min(100, (Math.abs(pts) / PTS_CAP) * 100));
-    const tone = pts < 0 ? "under" : "over";
-    return `<span class="vs-cpi ${tone}"><span class="vs-cpi-track" aria-hidden="true"><span class="vs-cpi-fill" style="width:${width.toFixed(0)}%"></span></span><span class="vs-cpi-label">${sign}${mag} pts vs CPI</span></span>`;
+    const spark = bench.querySelector(".ticker-spark");
+    if (spark) spark.innerHTML = sparkline(data.cpi, from || itemBase.date, CPI, "6 4");
+    const pace = bench.querySelector(".board-bench-pace");
+    if (pace) pace.textContent = `${formatAnnualRate(annual)} · ${FED_TARGET_PACE}`;
   }
 
   function tickerFigureHtml(row, end, percent, tone, arrow) {
@@ -698,9 +727,11 @@
       if (figure) figure.innerHTML = tickerFigureHtml(row, end, percent, tone, arrow);
       const spark = host.querySelector(".ticker-spark");
       if (spark) spark.innerHTML = sparkline(row.points, from || itemBase.date, cheaper ? DOWN : UP);
-      const vs = host.querySelector(".vs-cpi");
-      const pts = cpiPercent !== null && Number.isFinite(cpiPercent) ? percent - cpiPercent : null;
-      if (vs) vs.outerHTML = vsCpiHtml(pts);
+      const annual = row.rate || host.getAttribute("data-rate") === "true"
+        ? null
+        : annualizedPercent(itemBase.value, end.value, itemBase.date, end.date);
+      const pace = host.querySelector(".annual-rate");
+      if (pace) pace.outerHTML = annualRateHtml(annual);
     }
     const headline = host.querySelector(".studio-headline, .drawer-headline");
     const priceBit = row.index ? "" : (priceText(end.value, row) ? `${priceText(end.value, row)}, ` : "");
@@ -809,6 +840,7 @@
     if (rangeLabel) rangeLabel.textContent = rangeHeader();
     for (const pill of rangePills) pill.setAttribute("aria-pressed", pill.getAttribute("data-range") === range ? "true" : "false");
     for (const node of rows) applyRow(node);
+    paintBench();
     sortRows();
     applyFilter();
     applyPreview();

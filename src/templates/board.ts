@@ -11,12 +11,16 @@ import {
   MAX_BOARD_EVENTS,
   SINCE_2020,
   alignedItemCpi,
+  annualizedPercent,
   boardAsOf,
   changeFromRange,
   compareBoardSort,
   dataStartsNote,
   eventsForBoard,
+  fedTargetPace,
+  formatAnnualRate,
   formatSignedPercent,
+  isRateSeries,
   maxStartCaption,
   publishedStartYear,
   rangeHeader,
@@ -78,7 +82,7 @@ const DEFAULT_SELECTED = "beef";
 export const BOARD_PREVIEW = 5;
 const SPARK_CHEAPER = "var(--abundance)";
 const SPARK_PRICIER = "var(--scarcity)";
-const PTS_BAR_CAP = 80;
+const SPARK_CPI = "var(--cpi-line)";
 
 const PLAIN_NAMES: Record<string, string> = {
   beef: "Ground beef",
@@ -293,6 +297,7 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   const moreCount = Math.max(0, rows.length - BOARD_PREVIEW);
   const more = `<button type="button" class="board-more"${moreCount === 0 ? " hidden" : ""}>Show all ${rows.length} items (${moreCount} more)</button>`;
   const studio = selected ? `<aside class="board-studio" data-id="${escapeHtml(selected.id)}" aria-label="Studio chart">${chartCard(selected, cpi, true)}</aside>` : "";
+  const bench = cpiBenchHtml(cpi);
   const aiSeries = byId.get(HERO_AI_ID);
   const aiChange = aiSeries && aiSeries.status === "available" ? changeFromRange(aiSeries, undefined) : null;
   const cheaperFloor = Math.floor(Math.abs((aiChange ?? (hero ? { percent: hero.llmPercent } : { percent: 99 })).percent) + 1e-9);
@@ -301,7 +306,7 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
     ? `Official CPI is up +${formatMagnitude(cpiChange.percent)}.`
     : "Official CPI is the comparison line on every chart.";
   const subhead = `<p class="board-subhead"><span class="board-asof">Updated ${escapeHtml(formatShortDate(updated))}.</span> Verified U.S. public data since Jan 2020. ${escapeHtml(cpiLine)} Every chart lists its source, units, and date.</p>`;
-  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><div class="board-brand-copy"><p class="wordmark">${word}</p><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div><div class="board-brand-meta">${themeToggle()}</div></div><nav class="section-nav" aria-label="Sections">${nav}</nav>${headline}${subhead}${twoEconomies({ aiSeries, aiChange, mortgage, beef, hero, cpiChange })}</div></header><main id="content"><section class="price-board" aria-label="Price board" data-board-src="${escapeHtml(src)}" data-selected="${escapeHtml(selectedId ?? "")}"><div class="board-card">${controls}<div class="board-stage"><div class="board-list">${listHead}<div class="tickers">${rows.map((row, index) => tickerRow(row, cpi, row.id === selectedId, index >= BOARD_PREVIEW)).join("")}</div>${more}</div>${studio}</div></div></section></main>`;
+  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><div class="board-brand-copy"><p class="wordmark">${word}</p><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div><div class="board-brand-meta">${themeToggle()}</div></div><nav class="section-nav" aria-label="Sections">${nav}</nav>${headline}${subhead}${twoEconomies({ aiSeries, aiChange, mortgage, beef, hero, cpiChange })}</div></header><main id="content"><section class="price-board" aria-label="Price board" data-board-src="${escapeHtml(src)}" data-selected="${escapeHtml(selectedId ?? "")}"><div class="board-card">${controls}<div class="board-stage"><div class="board-list">${listHead}<div class="tickers">${bench}${rows.map((row, index) => tickerRow(row, cpi, row.id === selectedId, index >= BOARD_PREVIEW)).join("")}</div>${more}</div>${studio}</div></div></section></main>`;
 }
 
 export interface BoardPoint {
@@ -321,6 +326,7 @@ export interface CompactBoardRow {
   frequency: string;
   source: string;
   updated: string;
+  rate: boolean;
   points: BoardPoint[];
 }
 
@@ -357,6 +363,7 @@ export function compactBoardData(byId: Map<string, Series>): CompactBoardData | 
       frequency: series.frequency,
       source: series.source_org,
       updated: series.last_updated,
+      rate: isRateSeries(series),
       points: series.observations.map((observation) => ({ date: observation.date, value: observation.value })),
     });
   }
@@ -459,29 +466,38 @@ function tickerRow(row: BoardRow, cpi: Series | undefined, selected: boolean, co
   const phrase = UNIT_PHRASE[row.id] ?? "";
   const aligned = cpi && cpi.status === "available" ? alignedItemCpi(row.series, cpi, row.from) : null;
   const cpiPercent = aligned?.cpiPercent ?? null;
-  const pts = cpiPercent !== null && Number.isFinite(cpiPercent) ? row.change.percent - cpiPercent : null;
+  const annual = isRateSeries(row.series)
+    ? null
+    : annualizedPercent(row.change.start, row.change.end, row.change.startDate, row.change.endDate);
   const changeAttr = Number.isFinite(row.change.percent) ? ` data-change="${row.change.percent}"` : "";
   const cpiAttr = cpiPercent !== null ? ` data-cpi="${cpiPercent}"` : "";
   const figure = row.index
     ? `<span class="ticker-value ${tone}"><span aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(row.change.percent)}</span><span class="ticker-index-note">${escapeHtml(row.indexLabel)}</span>`
     : `<span class="ticker-value">${escapeHtml(row.headlinePrice)}</span><span class="change-pill ${tone}"><span aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(row.change.percent)}</span>`;
-  const vs = ptsHtml(pts);
+  const pace = annualRateHtml(annual);
   const collapsedClass = collapsed ? " is-collapsed" : "";
   const selectedClass = selected ? " is-selected" : "";
   const startYear = publishedStartYear(firstPublished(row.series)?.date);
   const startAttr = startYear ? ` data-start-year="${startYear}"` : "";
-  return `<article class="ticker${selectedClass}${collapsedClass}" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(search)}" data-label="${escapeHtml(row.name)}" data-tone="${tone}" data-group="${row.group}" data-category="${escapeHtml(row.category)}" data-unit="${escapeHtml(unit)}" data-phrase="${escapeHtml(phrase)}" data-index="${row.index ? "true" : "false"}" data-index-label="${escapeHtml(row.indexLabel)}" data-frequency="${escapeHtml(row.series.frequency)}"${startAttr}${changeAttr}${cpiAttr}><h3 class="ticker-heading"><button type="button" class="ticker-toggle" aria-expanded="false" aria-controls="${drawerId}" aria-pressed="${selected ? "true" : "false"}"><span class="ticker-accent" aria-hidden="true"></span><span class="ticker-copy"><span class="ticker-name">${escapeHtml(row.name)}</span><span class="ticker-meta"><span class="ticker-cat">${escapeHtml(row.category)}</span>${vs}</span></span><span class="ticker-spark">${spark}</span><span class="ticker-figure">${figure}</span></button></h3><div class="ticker-drawer" id="${drawerId}" hidden>${drawerBody(row, cpi)}</div></article>`;
+  const rateAttr = isRateSeries(row.series) ? ` data-rate="true"` : "";
+  return `<article class="ticker${selectedClass}${collapsedClass}" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(search)}" data-label="${escapeHtml(row.name)}" data-tone="${tone}" data-group="${row.group}" data-category="${escapeHtml(row.category)}" data-unit="${escapeHtml(unit)}" data-phrase="${escapeHtml(phrase)}" data-index="${row.index ? "true" : "false"}" data-index-label="${escapeHtml(row.indexLabel)}" data-frequency="${escapeHtml(row.series.frequency)}"${startAttr}${changeAttr}${cpiAttr}${rateAttr}><h3 class="ticker-heading"><button type="button" class="ticker-toggle" aria-expanded="false" aria-controls="${drawerId}" aria-pressed="${selected ? "true" : "false"}"><span class="ticker-accent" aria-hidden="true"></span><span class="ticker-copy"><span class="ticker-name">${escapeHtml(row.name)}</span><span class="ticker-meta"><span class="ticker-cat">${escapeHtml(row.category)}</span>${pace}</span></span><span class="ticker-spark">${spark}</span><span class="ticker-figure">${figure}</span></button></h3><div class="ticker-drawer" id="${drawerId}" hidden>${drawerBody(row, cpi)}</div></article>`;
 }
 
-function ptsHtml(pts: number | null): string {
-  if (pts === null || !Number.isFinite(pts)) {
-    return `<span class="vs-cpi"><span class="vs-cpi-track" aria-hidden="true"></span><span class="vs-cpi-label">vs CPI</span></span>`;
-  }
-  const sign = pts < 0 ? "−" : "+";
-  const mag = (Math.round(Math.abs(pts) * 10) / 10).toFixed(1);
-  const width = Math.max(6, Math.min(100, (Math.abs(pts) / PTS_BAR_CAP) * 100));
-  const tone = pts < 0 ? "under" : "over";
-  return `<span class="vs-cpi ${tone}"><span class="vs-cpi-track" aria-hidden="true"><span class="vs-cpi-fill" style="width:${width.toFixed(0)}%"></span></span><span class="vs-cpi-label">${sign}${mag} pts vs CPI</span></span>`;
+function annualRateHtml(value: number | null): string {
+  return `<span class="annual-rate">${escapeHtml(formatAnnualRate(value))}</span>`;
+}
+
+function cpiBenchHtml(cpi: Series | undefined): string {
+  if (!cpi || cpi.status !== "available") return "";
+  const change = changeSince(cpi, HOUSEHOLD_BASE);
+  if (!change) return "";
+  const annual = annualizedPercent(change.start, change.end, change.startDate, change.endDate);
+  const cheaper = change.percent < 0;
+  const tone = cheaper ? "cheaper" : "pricier";
+  const arrow = cheaper ? "▼" : "▲";
+  const spark = miniSparkline(cpi, HOUSEHOLD_BASE, { width: 160, height: 36, color: SPARK_CPI, dash: "6 4" });
+  const figure = `<span class="ticker-value ${tone}"><span aria-hidden="true">${arrow}</span> ${formatSignedPercent(change.percent)}</span><span class="ticker-index-note">BLS CPI-U</span>`;
+  return `<article class="board-bench" data-id="cpi-u-headline" aria-label="Official inflation (CPI) benchmark"><div class="board-bench-row"><span class="ticker-accent" aria-hidden="true"></span><span class="ticker-copy"><span class="ticker-name">Official inflation (CPI)</span><span class="ticker-meta"><span class="board-bench-pace">${escapeHtml(fedTargetPace(annual))}</span></span></span><span class="ticker-spark">${spark}</span><span class="ticker-figure">${figure}</span></div></article>`;
 }
 
 function drawerBody(row: BoardRow, cpi: Series | undefined): string {
