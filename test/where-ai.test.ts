@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { basketScript, boardScript, renderSite, stylesheet, whereAiScript } from "../src/templates/index.ts";
+import { basketScript, boardScript, fanScript, renderSite, stylesheet, whereAiScript } from "../src/templates/index.ts";
 import {
   ALPHA_POINTS,
   ALPHA_LATEST,
@@ -370,6 +370,8 @@ describe("where AI helps home section", () => {
       .replace('<script src="/chart.js" defer></script>', "")
       .replace('<script src="/board.js" defer></script>', `<script>${boardScript}</script>`)
       .replace('<script src="/basket.js" defer></script>', `<script>${basketScript}</script>`)
+      .replace('<script src="/fan-charts.js" defer></script>', "<script>window.FAN_CHARTS={};</script>")
+      .replace('<script src="/fan.js" defer></script>', `<script>${fanScript}</script>`)
       .replace('<script src="/where-ai.js" defer></script>', `<script>${whereAiScript}</script>`);
     await writeFile(file, html);
     const measured = await measureHelps(chrome, `file://${file}`, 390);

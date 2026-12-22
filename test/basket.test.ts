@@ -21,7 +21,7 @@ import {
 } from "../src/templates/basket.ts";
 import { boardDataFile } from "../src/templates/board.ts";
 import { changeFromRange, rangeFromDate } from "../src/templates/board-range.ts";
-import { basketScript, boardScript, chartScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
+import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { formatMagnitude } from "../src/templates/stats.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
@@ -261,6 +261,16 @@ async function measureBasket(chromePath: string, files: {
       response.end(whereAiScript);
       return;
     }
+    if (url.pathname === "/fan-charts.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end("window.FAN_CHARTS = {};\n");
+      return;
+    }
+    if (url.pathname === "/fan.js") {
+      response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
+      response.end(fanScript);
+      return;
+    }
     if (url.pathname === "/theme.js") {
       response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
       response.end(themeScript);
@@ -303,7 +313,7 @@ async function measureBasket(chromePath: string, files: {
     await cdp.send("Runtime.enable");
     await cdp.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 900, deviceScaleFactor: 1, mobile: true });
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/` });
-    await wait(700);
+    await waitFor(cdp, `document.querySelectorAll(".basket-chip").length >= 5 && Boolean(document.querySelector(".basket-figure:not(.cpi) .basket-figure-value")?.textContent.trim())`);
     const snapshot = await evalPage(cdp, `(() => {
       const card = document.querySelector("#real-inflation");
       const chips = [...document.querySelectorAll(".basket-chip")];
@@ -342,7 +352,7 @@ async function measureBasket(chromePath: string, files: {
       };
     })()`);
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${httpPort}/?range=max&basket=renting` });
-    await wait(700);
+    await waitFor(cdp, `document.querySelector('.basket-chip[data-item="renting"]')?.getAttribute("aria-pressed") === "true"`);
     const restored = await evalPage(cdp, `(() => {
       const chips = [...document.querySelectorAll(".basket-chip")];
       const pressed = chips.filter((chip) => chip.getAttribute("aria-pressed") === "true").map((chip) => chip.getAttribute("data-item"));
@@ -393,6 +403,21 @@ async function measureBasket(chromePath: string, files: {
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(
+  cdp: { send: (method: string, params?: object) => Promise<any> },
+  expression: string,
+  timeout = 8_000,
+): Promise<void> {
+  const deadline = Date.now() + timeout;
+  let last: unknown;
+  while (Date.now() < deadline) {
+    last = await evalPage(cdp, expression);
+    if (last) return;
+    await wait(100);
+  }
+  throw new Error(`timed out waiting for ${expression} (last=${String(last)})`);
 }
 
 async function freePort(): Promise<number> {
