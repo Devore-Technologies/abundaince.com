@@ -188,6 +188,7 @@
   }
 
   document.querySelectorAll("figure.chart").forEach((chart) => {
+    if (chart.classList.contains("board-chart")) return;
     const svg = chart.querySelector("svg");
     if (!svg) return;
     let hovering = false;

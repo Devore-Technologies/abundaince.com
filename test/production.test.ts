@@ -30,10 +30,21 @@ describe("production worker", () => {
     assert.equal(response.headers.get("location"), null);
   });
 
+  it("caches hashed board JSON for a year and leaves HTML uncached by that rule", async () => {
+    const json = await worker.fetch(
+      new Request("https://abundaince.com/data/board.0123456789abcdef.json"),
+      env() as never,
+    );
+    assert.equal(json.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
+    const home = await worker.fetch(new Request("https://abundaince.com/"), env() as never);
+    assert.notEqual(home.headers.get("Cache-Control"), "public, max-age=31536000, immutable");
+  });
+
   it("allows the cookieless Web Analytics beacon in CSP", async () => {
     const response = await worker.fetch(new Request("https://abundaince.com/"), env() as never);
     const csp = response.headers.get("Content-Security-Policy") ?? "";
     assert.match(csp, /script-src[^;]*https:\/\/static\.cloudflareinsights\.com/);
+    assert.match(csp, /connect-src[^;]*'self'/);
     assert.match(csp, /connect-src[^;]*https:\/\/cloudflareinsights\.com/);
   });
 });

@@ -8,11 +8,11 @@ import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, frontierToChart, LONG
 import type { FrontierFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
-import { DEEP_NAV, renderPriceBoard, renderSources } from "./board.ts";
+import { DEEP_NAV, boardDataFile, renderPriceBoard, renderSources } from "./board.ts";
 import { SECTION_PAGES } from "./sections.ts";
 import { changeSince, EPOCH_LLM_ID, formatMagnitude, isStale, positiveDomain, type SinceBase } from "./stats.ts";
 
-export { DEEP_NAV } from "./board.ts";
+export { DEEP_NAV, boardDataFile } from "./board.ts";
 export { SECTION_PAGES } from "./sections.ts";
 
 /** TODO(web-analytics): POST /accounts/{account_id}/rum/site_info returned 403 Authentication error (Account Settings Write). The site token is public; embed the beacon once a site exists. */
@@ -124,7 +124,7 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null): Si
 }
 
 function renderHome(byId: Map<string, Series>): string {
-  return renderPriceBoard(byId);
+  return renderPriceBoard(byId, boardDataFile(byId).url);
 }
 
 function isInterestRate(series: Series): boolean {

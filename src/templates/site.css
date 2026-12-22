@@ -1014,7 +1014,7 @@ body.board .section-nav a:hover {
 
 .kpi {
   min-width: 0;
-  padding: 0.5rem 0.4rem 0.45rem;
+  padding: 0.42rem 0.32rem 0.38rem;
   border: 1px solid #334155;
   border-radius: 0.7rem;
   background: #1e293b;
@@ -1024,7 +1024,8 @@ body.board .section-nav a:hover {
 .kpi-change,
 .kpi-hint {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 
 .kpi-name {
@@ -1057,9 +1058,9 @@ body.board .section-nav a:hover {
 .kpi-hint {
   margin: 0;
   color: #94a3b8;
-  font-size: 0.65rem;
-  line-height: 1.25;
-  white-space: normal;
+  font-size: 0.62rem;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .board-tagline {
@@ -1078,6 +1079,94 @@ body.board .section-nav a:hover {
   border: 1px solid #e2e8f0;
   border-radius: 1rem;
   padding: 0.75rem 0.65rem 0.35rem;
+}
+
+.range-pills,
+.view-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.28rem;
+}
+
+.range-pills {
+  margin: 0 0 0.65rem;
+}
+
+.range-pill,
+.view-pill {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.22rem;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 650;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.range-pill[aria-pressed="true"],
+.view-pill[aria-pressed="true"] {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #f8fafc;
+  font-weight: 800;
+}
+
+.view-pills {
+  margin: 0 0 0.45rem;
+}
+
+.view-pill {
+  font-size: 0.82rem;
+}
+
+.board-range-label {
+  margin: 0.15rem 0 0.2rem;
+  color: #64748b;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.board-readout {
+  margin: 0 0 0.35rem;
+  min-height: 2.6em;
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.board-plot {
+  position: relative;
+  touch-action: pan-y;
+}
+
+.board-crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: #0f172a;
+  pointer-events: none;
+  will-change: transform;
+  transform: translate3d(-999px, 0, 0);
+}
+
+.drawer-note {
+  margin: 0 0 0.45rem;
+  color: #475569;
+  font-size: 0.82rem;
 }
 
 .board-search {
@@ -1287,16 +1376,14 @@ body.board footer {
 }
 
 @media (min-width: 768px) {
-  body.board .chart-sizes .size-360 {
-    display: none;
-  }
-
-  body.board .chart-sizes .size-720 {
-    display: block;
-  }
-
   .board-pill {
     flex: 1 1 auto;
+  }
+
+  .range-pill,
+  .view-pill {
+    font-size: 0.86rem;
+    padding: 0 0.6rem;
   }
 
   .board-mast {

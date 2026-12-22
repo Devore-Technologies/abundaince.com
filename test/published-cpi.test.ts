@@ -70,8 +70,8 @@ describe("published series", () => {
     assert.equal((home.html.match(/Series not available yet/g) ?? []).length, 0);
     assert.match(home.html, /class="price-board"/);
     assert.match(home.html, /class="chart-sizes"/);
-    assert.match(home.html, /class="chart size-360"/);
-    assert.match(home.html, /class="chart size-720"/);
+    assert.match(home.html, /class="chart[^"]*size-360"/);
+    assert.match(home.html, /class="chart[^"]*size-720"/);
     assert.match(home.html, /stroke-dasharray="6 4"/);
     assert.match(home.html, /class="chart-legend"/);
     const aiPageCharts = pages.find((page) => page.path === "ai-deflation/index.html");
@@ -116,7 +116,7 @@ describe("published series", () => {
     const script = await readFile(path.join(process.cwd(), "src/templates/chart.js"), "utf8");
     assert.match(script, /date,series,series_id,value,units,source,updated,note/);
     assert.match(home.html, /<svg/);
-    assert.match(home.html, /cheaper · from Nov 2021/);
+    assert.match(home.html, /since Nov &#39;21/);
     const hero = heroComparison(series.find((item) => item.id === HERO_LLM_ID)!, headline);
     assert.ok(hero);
     assert.equal(hero.llmStartDate, "2021-11-20");

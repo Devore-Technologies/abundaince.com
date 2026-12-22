@@ -1,9 +1,22 @@
 /** Snappy Price Board home page. Numbers come from published series files. */
 
-import { boardCompareChart, miniSparkline } from "../chart/index.ts";
+import { createHash } from "node:crypto";
+import { boardCompareChart, firstPublished, miniSparkline } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
-import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID, isStale, type SinceBase } from "./stats.ts";
+import {
+  BOARD_EVENTS,
+  DEFAULT_RANGE,
+  SINCE_2020,
+  boardAsOf,
+  dataStartsNote,
+  eventsInWindow,
+  formatSignedPercent,
+  kpiSinceLabel,
+  rangeHeader,
+  shortMonthYear,
+} from "./board-range.ts";
+import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID, type SinceBase } from "./stats.ts";
 
 export const BOARD_IDS = [
   "beef",
@@ -60,7 +73,7 @@ const PLAIN_NAMES: Record<string, string> = {
   [HERO_LLM_ID]: "AI tokens",
 };
 
-const UNIT_PHRASE: Record<string, string> = {
+export const UNIT_PHRASE: Record<string, string> = {
   beef: "a pound",
   eggs: "a dozen",
   electricity: "a kilowatt-hour",
@@ -69,7 +82,7 @@ const UNIT_PHRASE: Record<string, string> = {
   [HERO_LLM_ID]: "per 1M tokens",
 };
 
-const HEADLINE_UNIT: Record<string, string> = {
+export const HEADLINE_UNIT: Record<string, string> = {
   beef: "/lb",
   eggs: "/dozen",
   electricity: "/kWh",
@@ -139,7 +152,7 @@ export function boardRows(byId: Map<string, Series>): BoardRow[] {
   return rows;
 }
 
-export function renderPriceBoard(byId: Map<string, Series>): string {
+export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): string {
   const cpi = byId.get("cpi-u-headline");
   const rows = boardRows(byId);
   const llm = byId.get(HERO_LLM_ID);
@@ -148,20 +161,99 @@ export function renderPriceBoard(byId: Map<string, Series>): string {
   const cpiChange = cpi && cpi.status === "available" ? changeSince(cpi, HOUSEHOLD_BASE) : null;
   const updated = latestUpdated(rows, cpi);
   const openId = rows.some((row) => row.id === DEFAULT_OPEN) ? DEFAULT_OPEN : rows[0]?.id;
+  const src = boardSrc ?? boardDataFile(byId).url;
   const kpis = [
     hero && llm
-      ? kpiCard("AI tokens", hero.llmPercent, "Nov 2021")
+      ? kpiCard("AI tokens", hero.llmPercent, kpiSinceLabel(hero.llmStartDate))
       : "",
     cpiChange
-      ? kpiCard("Official CPI", cpiChange.percent, "Jan 2020")
+      ? kpiCard("Official CPI", cpiChange.percent, kpiSinceLabel(cpiChange.startDate))
       : "",
     mortgage
-      ? kpiCard("Mortgage", mortgage.change.percent, "Jan 2020")
+      ? kpiCard("Mortgage", mortgage.change.percent, kpiSinceLabel(mortgage.change.startDate))
       : "",
   ].join("");
   const word = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
   const nav = DEEP_NAV.map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join("");
-  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><h1 class="wordmark">${word}</h1><p class="board-updated">Price Board · updated ${escapeHtml(formatShortDate(updated))}</p></div><nav class="section-nav" aria-label="Sections">${nav}</nav><section class="kpis" aria-label="Headline prices">${kpis}</section><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div></header><main id="content"><section class="price-board" aria-label="Price board"><div class="board-card"><label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off"><div class="board-filters" role="group" aria-label="Price filters"><button type="button" class="board-pill" data-filter="all" aria-pressed="true">All</button><button type="button" class="board-pill" data-filter="cheaper" aria-pressed="false">Cheaper ↓</button><button type="button" class="board-pill" data-filter="pricier" aria-pressed="false">Pricier ↑</button><button type="button" class="board-pill" data-filter="housing" aria-pressed="false">Housing</button><button type="button" class="board-pill" data-filter="ai" aria-pressed="false">AI</button></div><div class="tickers">${rows.map((row) => tickerRow(row, cpi, openId === row.id)).join("")}</div></div></section></main>`;
+  const ranges = [
+    ["1y", "1Y", "Last 12 months"],
+    ["chatgpt", "Since ChatGPT", "Since ChatGPT"],
+    ["2020", "Since 2020", "Since 2020"],
+    ["max", "Max", "Since first reading"],
+  ] as const;
+  const rangePills = ranges.map(([id, label, full]) => {
+    const on = id === DEFAULT_RANGE;
+    return `<button type="button" class="range-pill" data-range="${id}" aria-pressed="${on ? "true" : "false"}" aria-label="${escapeHtml(full)}">${escapeHtml(label)}</button>`;
+  }).join("");
+  return `<header class="board-mast"><div class="board-inner"><div class="board-brand"><h1 class="wordmark">${word}</h1><p class="board-updated">Price Board · updated ${escapeHtml(formatShortDate(updated))}</p></div><nav class="section-nav" aria-label="Sections">${nav}</nav><section class="kpis" aria-label="Headline prices">${kpis}</section><p class="board-tagline">Tracking the Cost of Goods and Services in the Age of Abundance</p></div></header><main id="content"><section class="price-board" aria-label="Price board" data-board-src="${escapeHtml(src)}"><div class="board-card"><div class="range-pills" role="group" aria-label="Timeframe">${rangePills}</div><label class="sr-only" for="board-search">Search prices</label><input id="board-search" class="board-search" type="search" placeholder="Search eggs, rent, insurance..." autocomplete="off"><div class="board-filters" role="group" aria-label="Price filters"><button type="button" class="board-pill" data-filter="all" aria-pressed="true">All</button><button type="button" class="board-pill" data-filter="cheaper" aria-pressed="false">Cheaper ↓</button><button type="button" class="board-pill" data-filter="pricier" aria-pressed="false">Pricier ↑</button><button type="button" class="board-pill" data-filter="housing" aria-pressed="false">Housing</button><button type="button" class="board-pill" data-filter="ai" aria-pressed="false">AI</button></div><p class="board-range-label">${escapeHtml(rangeHeader(DEFAULT_RANGE))}</p><div class="tickers">${rows.map((row) => tickerRow(row, cpi, openId === row.id)).join("")}</div></div></section></main>`;
+}
+
+export interface BoardPoint {
+  date: string;
+  value: number | null;
+}
+
+export interface CompactBoardRow {
+  id: string;
+  name: string;
+  unit: string;
+  phrase: string;
+  index: boolean;
+  group: "household" | "housing" | "ai";
+  frequency: string;
+  source: string;
+  updated: string;
+  points: BoardPoint[];
+}
+
+export interface CompactBoardData {
+  latest: string;
+  chatgpt: string;
+  events: { date: string; label: string }[];
+  cpi: BoardPoint[];
+  rows: CompactBoardRow[];
+}
+
+export function compactBoardData(byId: Map<string, Series>): CompactBoardData | null {
+  const cpi = byId.get("cpi-u-headline");
+  if (!cpi || cpi.status !== "available") return null;
+  const rows: CompactBoardRow[] = [];
+  for (const id of BOARD_IDS) {
+    const series = byId.get(id);
+    if (!series || series.status !== "available") continue;
+    const from = id === HERO_LLM_ID ? series.observations.find((observation) => observation.value !== null)?.date ?? SINCE_2020 : HOUSEHOLD_BASE;
+    const change = changeSince(series, from);
+    if (!change && !firstPublished(series)) continue;
+    rows.push({
+      id,
+      name: boardItemName(id, series.title),
+      unit: HEADLINE_UNIT[id] ?? "",
+      phrase: UNIT_PHRASE[id] ?? "",
+      index: isIndexUnits(series.units),
+      group: id === HERO_LLM_ID ? "ai" : series.section === "housing" ? "housing" : "household",
+      frequency: series.frequency,
+      source: series.source_org,
+      updated: series.last_updated,
+      points: series.observations.map((observation) => ({ date: observation.date, value: observation.value })),
+    });
+  }
+  if (rows.length === 0) return null;
+  const listed = [cpi, ...rows.map((row) => byId.get(row.id)).filter((series): series is Series => series !== undefined)];
+  return {
+    latest: boardAsOf(listed),
+    chatgpt: "2022-11-01",
+    events: BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
+    cpi: cpi.observations.map((observation) => ({ date: observation.date, value: observation.value })),
+    rows,
+  };
+}
+
+export function boardDataFile(byId: Map<string, Series>): { url: string; path: string; json: string } {
+  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], cpi: [], rows: [] };
+  const json = JSON.stringify(payload);
+  const hash = createHash("sha256").update(json).digest("hex").slice(0, 16);
+  const file = `board.${hash}.json`;
+  return { url: `/data/${file}`, path: `data/${file}`, json };
 }
 
 export function renderSources(byId: Map<string, Series>): string {
@@ -190,8 +282,7 @@ function kpiCard(name: string, percent: number, fromLabel: string): string {
   const cheaper = percent < 0;
   const arrow = cheaper ? "↓" : "↑";
   const sign = cheaper ? "−" : "+";
-  const word = cheaper ? "cheaper" : "pricier";
-  return `<article class="kpi ${cheaper ? "cheaper" : "pricier"}"><p class="kpi-name">${escapeHtml(name)}</p><p class="kpi-change"><span aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(percent)}</p><p class="kpi-hint">${word} · from ${escapeHtml(fromLabel)}</p></article>`;
+  return `<article class="kpi ${cheaper ? "cheaper" : "pricier"}"><p class="kpi-name">${escapeHtml(name)}</p><p class="kpi-change"><span aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(percent)}</p><p class="kpi-hint">${escapeHtml(fromLabel)}</p></article>`;
 }
 
 function tickerRow(row: BoardRow, cpi: Series | undefined, open: boolean): string {
@@ -206,7 +297,10 @@ function tickerRow(row: BoardRow, cpi: Series | undefined, open: boolean): strin
   const sub = row.priceLine
     ? `${row.priceLine} · ${word}`
     : `price index · ${word}`;
-  return `<article class="ticker" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(search)}" data-tone="${tone}" data-group="${row.group}"><h3 class="ticker-heading"><button type="button" class="ticker-toggle" aria-expanded="${open ? "true" : "false"}" aria-controls="${drawerId}"><span class="ticker-copy"><span class="ticker-name">${escapeHtml(row.name)}</span><span class="ticker-sub">${escapeHtml(sub)}</span></span><span class="ticker-spark">${spark}</span><span class="change-pill ${tone}"><span aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(row.change.percent)}</span></button></h3><div class="ticker-drawer" id="${drawerId}"${open ? "" : " hidden"}>${drawerBody(row, cpi)}</div></article>`;
+  const unit = HEADLINE_UNIT[row.id] ?? "";
+  const phrase = UNIT_PHRASE[row.id] ?? "";
+  const index = isIndexUnits(row.series.units) ? "true" : "false";
+  return `<article class="ticker" data-id="${escapeHtml(row.id)}" data-name="${escapeHtml(search)}" data-tone="${tone}" data-group="${row.group}" data-unit="${escapeHtml(unit)}" data-phrase="${escapeHtml(phrase)}" data-index="${index}" data-frequency="${escapeHtml(row.series.frequency)}"><h3 class="ticker-heading"><button type="button" class="ticker-toggle" aria-expanded="${open ? "true" : "false"}" aria-controls="${drawerId}"><span class="ticker-copy"><span class="ticker-name">${escapeHtml(row.name)}</span><span class="ticker-sub">${escapeHtml(sub)}</span></span><span class="ticker-spark">${spark}</span><span class="change-pill ${tone}"><span aria-hidden="true">${arrow}</span> ${sign}${formatMagnitude(row.change.percent)}</span></button></h3><div class="ticker-drawer" id="${drawerId}"${open ? "" : " hidden"}>${drawerBody(row, cpi)}</div></article>`;
 }
 
 function drawerBody(row: BoardRow, cpi: Series | undefined): string {
@@ -221,69 +315,38 @@ function drawerBody(row: BoardRow, cpi: Series | undefined): string {
   const startPhrase = startCopy(row);
   const direction = row.cheaper ? "Down" : "Up";
   const compare = `${direction} ${startPhrase}, ${cpiBit}`;
-  const charts = cpi && cpi.status === "available"
-    ? `<div class="board-legend">${legendHtml(boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360).legend)}</div><div class="chart-sizes">${boardFigure(row, cpi, 360)}${boardFigure(row, cpi, 720)}</div>`
+  const first = firstPublished(row.series, row.from);
+  const note = first ? dataStartsNote(HOUSEHOLD_BASE, first.date) : "";
+  const noteHtml = note ? `<p class="drawer-note">${escapeHtml(note)}</p>` : `<p class="drawer-note" hidden></p>`;
+  const events = cpi ? eventsInWindow(row.from, boardAsOf([row.series, cpi])) : [...BOARD_EVENTS];
+  const chart = cpi && cpi.status === "available"
+    ? boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360, events)
+    : null;
+  const charts = cpi && cpi.status === "available" && chart
+    ? `<div class="board-chart-card"><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total change</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div><p class="board-readout">${escapeHtml(readoutLine(row, cpiChange))}</p><div class="board-plot"><div class="board-crosshair" hidden aria-hidden="true"></div><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes">${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
     : "";
   const href = SECTION_HREF[row.series.section] ?? "/";
   const sectionLabel = row.group === "ai" ? "All AI prices" : row.group === "housing" ? "Housing charts" : "Household prices";
-  return `<p class="drawer-headline">${escapeHtml(headline)}</p><p class="drawer-compare">${escapeHtml(compare)}</p>${charts}<p class="drawer-foot">${escapeHtml(footerLine(row, cpi))}</p><p class="drawer-more"><a href="${escapeHtml(href)}">${escapeHtml(sectionLabel)}</a></p>`;
+  return `<p class="drawer-headline">${escapeHtml(headline)}</p><p class="drawer-compare">${escapeHtml(compare)}</p>${noteHtml}${charts}<p class="drawer-foot">${escapeHtml(footerLine(row, cpi))}</p><p class="drawer-more"><a href="${escapeHtml(href)}">${escapeHtml(sectionLabel)}</a></p>`;
 }
 
 function namedSeries(row: BoardRow): Series {
   return { ...row.series, title: row.name, series_id: "" };
 }
 
-function boardFigure(row: BoardRow, cpi: Series, size: 360 | 720): string {
-  const chart = boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, size);
-  const payload = {
-    series: [
-      {
-        name: row.name,
-        units: row.series.units,
-        id: "",
-        source: row.series.source_org,
-        url: "",
-        frequency: row.series.frequency,
-        updated: row.series.last_updated,
-        stale: isStale(row.series, cpi),
-        notes: [],
-      },
-      {
-        name: "Official CPI",
-        units: cpi.units,
-        id: "",
-        source: cpi.source_org,
-        url: "",
-        frequency: cpi.frequency,
-        updated: cpi.last_updated,
-        stale: false,
-        notes: [],
-      },
-    ],
-    points: chart.points.flatMap((point) => {
-      if (point.seriesIndex !== 0) return [];
-      const raw = point.raw ?? point.value;
-      const since = `${point.value < 0 ? "−" : "+"}${formatMagnitude(point.value)} since ${shortWhen(row.from)}`;
-      const cpiLine = point.cpiPercent == null
-        ? "Official CPI has no published value for that month."
-        : `Official CPI ${point.cpiPercent < 0 ? "−" : "+"}${formatMagnitude(point.cpiPercent)} that month`;
-      return [{
-        s: 0,
-        date: point.date,
-        value: raw,
-        x: Math.round(point.x * 10) / 10,
-        y: Math.round(point.y * 10) / 10,
-        when: whenLabel(point.date, row.series.frequency),
-        price: quantityLine(raw, row.series),
-        since,
-        cpi: cpiLine,
-        note: "",
-        reference: false,
-      }];
-    }),
-  };
+function boardFigure(row: BoardRow, cpi: Series, size: 360 | 720, events: readonly { date: string; label: string }[]): string {
+  const chart = boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, size, events);
   const caption = `Percent change since ${formatMonth(row.from)}. The solid line is ${row.name}. The dashed line is official CPI.`;
-  return `<figure class="chart size-${size}" data-snap="x" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${chart.svg}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script></figure>`;
+  return `<figure class="chart board-chart size-${size}" data-snap="x" data-id="${escapeHtml(row.id)}" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${chart.svg}</figure>`;
+}
+
+function readoutLine(row: BoardRow, cpiChange: SinceBase | null): string {
+  const when = shortMonthYear(row.change.endDate);
+  const price = row.headlinePrice || "price index";
+  const arrow = row.cheaper ? "↓" : "↑";
+  const change = `${arrow} ${formatSignedPercent(row.change.percent)} since ${shortMonthYear(row.change.startDate)}`;
+  const cpi = cpiChange ? `CPI ${formatSignedPercent(cpiChange.percent)}` : "CPI";
+  return `${when} · ${price} · ${change} · ${cpi}`;
 }
 
 function legendHtml(items: { label: string; color: string; dash: string; dots: boolean }[]): string {
@@ -366,32 +429,6 @@ function unitFromUnits(units: string): string {
   return "";
 }
 
-function quantityLine(value: number, series: Series): string {
-  if (isIndexUnits(series.units)) return `${formatIndex(value)} on the price index`;
-  const money = formatBoardMoney(value);
-  const unit = UNIT_PHRASE[series.id] ?? unitFromUnits(series.units);
-  return unit ? `${money} ${unit}` : money;
-}
-
-function formatIndex(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
-}
-
-function whenLabel(date: string, frequency: string): string {
-  const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
-  const year = date.slice(0, 4);
-  if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") {
-    return `${month} ${Number(date.slice(8, 10))}, ${year}`;
-  }
-  return `${month} ${year}`;
-}
-
-function shortWhen(date: string): string {
-  const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
-  return `${month} ${date.slice(0, 4)}`;
-}
-
 function formatShortDate(date: string): string {
   if (!date) return "";
   const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
@@ -407,10 +444,6 @@ function latestUpdated(rows: BoardRow[], cpi: Series | undefined): string {
 
 function capitalize(value: string): string {
   return value.charAt(0).toUpperCase() + value.slice(1);
-}
-
-function jsonForScript(value: unknown): string {
-  return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
 
 function escapeHtml(value: string): string {

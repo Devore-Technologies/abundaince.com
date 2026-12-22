@@ -57,6 +57,10 @@ export interface ChartOptions {
   longRun?: { rate: number; label: string; note: string };
   /** Name for the dotted zero line in the legend. */
   zeroLabel?: string;
+  /** Horizontal domain, so a late-starting series does not shrink the x-axis. */
+  xDomain?: { min: string; max?: string };
+  /** Factual date pins. Only dates inside the plotted window are drawn. */
+  events?: readonly { date: string; label: string }[];
 }
 
 export interface ChartLegendItem {
@@ -235,6 +239,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
   const frame = layout(compact, legendRows, options.size);
   if (options.gutterLabels) frame.right = Math.max(frame.right, 102);
+  if (options.events && options.events.length > 0) frame.top = Math.max(frame.top, 28);
   const labelSize = sized || compact ? 12 : 18;
   const title = options.title ?? seriesList[0]?.title ?? "Series";
   const description = `${describe(projected, transform, scale, options.overlay === true, options.keepFrequency === true)}${options.unconnectedIds && options.unconnectedIds.length > 0 ? " Dots with no line are observation dates and are not connected." : ""}`;
@@ -250,6 +255,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   }
 
   const dates = projected.flatMap((series) => series.points.map((point) => point.date));
+  if (options.xDomain?.min) dates.push(options.xDomain.min);
+  if (options.xDomain?.max) dates.push(options.xDomain.max);
   const xMin = Math.min(...dates.map(dayNumber));
   const xMax = Math.max(...dates.map(dayNumber));
   const y = options.yDomain ?? domain(values, scale);
@@ -327,8 +334,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     : scale === "log"
       ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">Log scale.</text>`
       : "";
-  const sortedDates = [...dates].sort();
-  const axis = xAxisMarkup(sortedDates[0] ?? "", sortedDates.at(-1) ?? "", xOf, frame, labelSize);
+  const axisDates = [...dates].sort();
+  const axis = xAxisMarkup(axisDates[0] ?? "", axisDates.at(-1) ?? "", xOf, frame, labelSize);
   const legendItems = projected.map((series, index) => ({
     label: series.label,
     color: seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi),
@@ -378,12 +385,13 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const zeroLine = options.markZero && scale === "linear" && y.min < 0 && y.max > 0
     ? `<line class="zero" x1="${frame.left}" y1="${yOf(0).toFixed(1)}" x2="${frame.width - frame.right}" y2="${yOf(0).toFixed(1)}" stroke="${MUTED}" stroke-width="1.25" stroke-dasharray="3 4"/>`
     : "";
+  const eventMarks = eventMarkup(options.events ?? [], xOf, frame, axisDates[0] ?? "", axisDates.at(-1) ?? "");
   return {
     svg: svgShell(
       frame,
       title,
       `${description}${axisNote}${axisSentence}`,
-      `${titleText}${legend}<line class="y-axis" x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${zeroLine}${drawings}${marks}${axis.markup}${axisDisclosure}`,
+      `${titleText}${legend}<line class="y-axis" x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${frame.height - frame.bottom}" x2="${frame.width - frame.right}" y2="${frame.height - frame.bottom}" stroke="${GRID}"/>${grid}${zeroLine}${eventMarks}${drawings}${marks}${axis.markup}${axisDisclosure}`,
     ),
     points,
     title,
@@ -605,12 +613,18 @@ export function boardCompareChart(
   cpi: Series,
   from: string,
   size: 360 | 720 = 360,
+  events: readonly { date: string; label: string }[] = [],
 ): ChartResult {
-  const itemBase = publishedBase(item, from);
-  const cpiBase = publishedBase(cpi, from);
+  const itemBase = firstPublished(item, from);
+  const cpiBase = itemBase ? firstPublished(cpi, itemBase.date) : firstPublished(cpi, from);
   if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
   const itemPct = percentSeries(item, itemBase);
   const cpiPct = percentSeries({ ...cpi, title: "Official CPI" }, cpiBase);
+  const latest = [...item.observations, ...cpi.observations]
+    .filter((observation) => observation.value !== null)
+    .map((observation) => observation.date)
+    .sort()
+    .at(-1);
   const chart = seriesToChart([itemPct, cpiPct], {
     size,
     keepFrequency: true,
@@ -618,8 +632,10 @@ export function boardCompareChart(
     markZero: true,
     tickSuffix: "%",
     title: item.title,
-    from,
+    from: itemBase.date,
+    xDomain: { min: from, max: latest },
     gutterLabels: true,
+    events,
   });
   const cpiByMonth = new Map(cpiPct.observations.map((observation) => [observation.date.slice(0, 7), observation.value]));
   const rawByDate = new Map(item.observations.map((observation) => [observation.date, observation.value]));
@@ -691,6 +707,94 @@ function percentSeries(series: Series, base: { date: string; value: number }): S
   };
 }
 
+const YOY_UP = "#C2410C";
+const YOY_DOWN = "#0F766E";
+const YOY_ZERO = "#334155";
+
+/** Calendar-year percent-change bars. Positive years sit above 0%; negative years below. */
+export function boardYearlyChart(
+  bars: readonly { year: number; label: string; shortLabel: string; partial: boolean; percent: number }[],
+  size: 360 | 720 = 360,
+  key = "yoy",
+): ChartResult {
+  const width = size;
+  const height = size === 720 ? 340 : 248;
+  const left = size === 720 ? 56 : 48;
+  const right = 16;
+  const top = 28;
+  const bottom = 58;
+  const title = "By year";
+  const hatchId = `yoy-hatch-${key}-${size}`;
+  const partialId = `yoy-partial-${key}-${size}`;
+  if (bars.length === 0) {
+    return {
+      svg: svgShell({ width, height: 120 }, title, "No published yearly change", `<text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published yearly change</text>`),
+      points: [],
+      title,
+      legend: [
+        { label: "Up from a year earlier", color: YOY_UP, dash: "", dots: false },
+        { label: "Down from a year earlier", color: YOY_DOWN, dash: "", dots: false },
+      ],
+    };
+  }
+  const values = bars.map((bar) => bar.percent);
+  const y = domain([...values, 0], "linear");
+  const plotWidth = width - left - right;
+  const plotHeight = height - top - bottom;
+  const yOf = (value: number) => top + ((y.max - value) / (y.max - y.min)) * plotHeight;
+  const zeroY = yOf(0);
+  const slot = plotWidth / bars.length;
+  const barWidth = Math.min(36, Math.max(10, slot * 0.55));
+  const defs = `<defs><pattern id="${hatchId}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f0fdfa"/><line x1="0" y1="0" x2="0" y2="6" stroke="${YOY_DOWN}" stroke-width="2"/></pattern><pattern id="${partialId}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#e2e8f0"/><line x1="0" y1="0" x2="6" y2="6" stroke="#64748b" stroke-width="1.25"/></pattern></defs>`;
+  const grid = rangeTicks(y.min, y.max, 4).map((tick) => {
+    const yPosition = yOf(tick);
+    const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
+    return `<line x1="${left}" y1="${yPosition.toFixed(1)}" x2="${width - right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(yPosition + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(label)}</text>`;
+  }).join("");
+  const points: ChartPoint[] = [];
+  const columns = bars.map((bar, index) => {
+    const cx = left + slot * index + slot / 2;
+    const yValue = yOf(bar.percent);
+    const up = bar.percent >= 0;
+    const rectY = up ? yValue : zeroY;
+    const rectH = Math.max(1.5, Math.abs(yValue - zeroY));
+    const fill = bar.partial ? `url(#${partialId})` : up ? YOY_UP : `url(#${hatchId})`;
+    const stroke = bar.partial ? "#64748b" : up ? YOY_UP : YOY_DOWN;
+    const dash = bar.partial ? ` stroke-dasharray="3 2"` : "";
+    const sign = up ? "+" : "−";
+    const label = `${sign}${Math.abs(bar.percent).toFixed(1)}%`;
+    const labelY = up ? yValue - 6 : yValue + 14;
+    const yearY = height - bottom + 16;
+    const year = bar.partial ? `${bar.shortLabel}` : bar.shortLabel;
+    const partial = bar.partial ? `<text class="x-label" x="${cx.toFixed(1)}" y="${(yearY + 12).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="10" font-family="${FONT}">(partial)</text>` : "";
+    points.push({
+      seriesIndex: 0,
+      date: `${bar.year}-12-01`,
+      value: bar.percent,
+      x: cx,
+      y: up ? yValue : yValue,
+      note: bar.label,
+    });
+    return `<rect class="yoy-bar${bar.partial ? " partial" : up ? " up" : " down"}" x="${(cx - barWidth / 2).toFixed(1)}" y="${rectY.toFixed(1)}" width="${barWidth.toFixed(1)}" height="${rectH.toFixed(1)}" rx="2" fill="${fill}" stroke="${stroke}" stroke-width="1.5"${dash}/><text class="yoy-value" x="${cx.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${up ? YOY_UP : YOY_DOWN}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(label)}</text><text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(year)}</text>${partial}`;
+  }).join("");
+  const zero = `<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${YOY_ZERO}" stroke-width="1.5"/>`;
+  const description = `Year-over-year percent change. ${bars.map((bar) => `${bar.label}: ${bar.percent >= 0 ? "+" : "−"}${Math.abs(bar.percent).toFixed(1)} percent`).join(". ")}.`;
+  return {
+    svg: svgShell(
+      { width, height },
+      title,
+      description,
+      `${defs}<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" stroke="${GRID}"/>${grid}${zero}${columns}`,
+    ),
+    points,
+    title,
+    legend: [
+      { label: "Up from a year earlier", color: YOY_UP, dash: "", dots: false },
+      { label: "Down from a year earlier", color: YOY_DOWN, dash: "", dots: false },
+    ],
+  };
+}
+
 export function barsToChart(bars: readonly BarSpec[], options: { title?: string; showTitle?: boolean } = {}): ChartResult {
   const drawn = bars.filter((bar): bar is { label: string; value: number } => bar.value !== null && Number.isFinite(bar.value));
   const title = options.title ?? "Percent change";
@@ -747,6 +851,20 @@ export function barsToChart(bars: readonly BarSpec[], options: { title?: string;
       ...(drawn.some((bar) => bar.value >= 0) ? [{ label: "Higher", color: SCARCITY, dash: "", dots: false }] : []),
     ],
   };
+}
+
+/** First published value on or after `from`, or the first published value when `from` is omitted. Never interpolates. */
+export function firstPublished(series: Series, from?: string): { date: string; value: number } | null {
+  if (from) {
+    const exact = publishedBase(series, from);
+    if (exact) return exact;
+  }
+  for (const observation of series.observations) {
+    if (observation.value === null) continue;
+    if (from && observation.date < from) continue;
+    return { date: observation.date, value: observation.value };
+  }
+  return null;
 }
 
 /** Published value used as 100, or as the start of a percent change. A missing base month stays missing. */
@@ -1322,6 +1440,36 @@ function layoutTicks(
     if (boxes[index].left < boxes[index - 1].right + LABEL_GAP) return null;
   }
   return boxes.map((box) => box.placed);
+}
+
+function eventMarkup(
+  events: readonly { date: string; label: string }[],
+  xOf: (date: string) => number,
+  frame: { width: number; height: number; left: number; right: number; top: number; bottom: number },
+  minDate: string,
+  maxDate: string,
+): string {
+  const visible = events.filter((event) => event.date >= minDate && event.date <= maxDate);
+  if (visible.length === 0 || !minDate || !maxDate) return "";
+  const axisY = frame.height - frame.bottom;
+  const plotRight = frame.width - frame.right;
+  const placed: { x: number; label: string; y: number }[] = [];
+  for (const event of visible) {
+    const x = xOf(event.date);
+    if (x < frame.left - 1 || x > plotRight + 1) continue;
+    let y = frame.top - 4;
+    const width = event.label.length * 12 * 0.58;
+    for (const other of placed) {
+      if (Math.abs(x - other.x) < (width + other.label.length * 12 * 0.58) / 2 + 8 && Math.abs(y - other.y) < 12) {
+        y = other.y + 12;
+      }
+    }
+    placed.push({ x, label: event.label, y });
+  }
+  return placed.map((item) => {
+    const anchor = item.x < frame.left + 36 ? "start" : item.x > plotRight - 36 ? "end" : "middle";
+    return `<line class="event-mark" x1="${item.x.toFixed(1)}" y1="${frame.top.toFixed(1)}" x2="${item.x.toFixed(1)}" y2="${axisY.toFixed(1)}" stroke="#334155" stroke-width="1.25" stroke-dasharray="2 5" pointer-events="none"/><text class="event-label" x="${item.x.toFixed(1)}" y="${item.y.toFixed(1)}" text-anchor="${anchor}" fill="#334155" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(item.label)}</text>`;
+  }).join("");
 }
 
 function svgShell(
