@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { benchmarkWindow, longRunInflation, type LongRunInflation } from "../benchmark.ts";
-import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
+import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, frontierToChart, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
+import type { FrontierFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
 import { SECTION_PAGES } from "./sections.ts";
@@ -63,7 +64,7 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
   return `<article class="series">${badge}<${heading}>${escapeHtml(series.title)}</${heading}><p class="caption">${escapeHtml(series.description)}</p>${latestLine(series)}${charts.join("")}${notesBlock(series, partner, options?.reference)}${dataBlock(series)}<p><a href="/data/${escapeHtml(series.id)}.json">Data file</a></p></article>`;
 }
 
-export function renderSite(series: Series[]): SitePage[] {
+export function renderSite(series: Series[], frontier?: FrontierFile | null): SitePage[] {
   assertCatalog(series);
   const byId = new Map(series.map((item) => [item.id, item]));
   const reference = byId.get("cpi-u-headline");
@@ -80,7 +81,7 @@ export function renderSite(series: Series[]): SitePage[] {
       html: document({
         title: section.title,
         current: section.id,
-        body: renderSection(section.id, byId, reference),
+        body: renderSection(section.id, byId, reference, frontier),
       }),
     });
   }
@@ -262,10 +263,10 @@ function renderMeasure(): string {
   return `<section class="section home-section" id="measure"><details class="notes"><summary>How we measure</summary><p>Every figure is copied from a public source, and a month with no source value is left blank.</p><p><a href="/methodology/">Methodology and sources</a></p></details></section>`;
 }
 
-function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined): string {
+function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined, frontier?: FrontierFile | null): string {
   const section = SECTION_PAGES.find((item) => item.id === id);
   if (!section) return "";
-  if (id === "ai-deflation") return renderAi(section.lede, byId, reference);
+  if (id === "ai-deflation") return renderAi(section.lede, byId, reference, frontier);
   if (id === "cpi") return renderCpi(section.lede, byId, reference);
   if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   if (id === "housing") return `<section class="section section-housing" id="housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Since January 2020", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.")}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
@@ -296,7 +297,7 @@ function featuredTokenChart(byId: Map<string, Series>, reference: Series | undef
   );
 }
 
-function renderAi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
+function renderAi(lede: string, byId: Map<string, Series>, reference: Series | undefined, frontier?: FrontierFile | null): string {
   const llm = [...byId.values()].filter((series) => series.id.startsWith("llm-price-") && series.status === "available");
   const token = [...byId.values()].filter((series) => series.id.startsWith("llm-token-") && series.id.endsWith("-blend") && series.status === "available");
   const domain = positiveDomain(token.length > 0 ? token : llm);
@@ -329,7 +330,99 @@ function renderAi(lede: string, byId: Map<string, Series>, reference: Series | u
   const soon = missing.length === 0
     ? ""
     : `<p class="soon"><strong>No public data yet.</strong> ${missing.map((series) => `<a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a>`).join(", ")}.</p>`;
-  return `<section class="section section-ai-deflation" id="cheaper"><h1>Getting cheaper</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${otherGrid}${tokenGrid}<h2>${escapeHtml(epochHeading)}</h2>${grids}${taxChart}${soon}</section>`;
+  return `<section class="section section-ai-deflation" id="cheaper"><h1>Getting cheaper</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${frontierChart(frontier)}${otherGrid}${tokenGrid}<h2>${escapeHtml(epochHeading)}</h2>${grids}${taxChart}${soon}</section>`;
+}
+
+function frontierChart(frontier: FrontierFile | null | undefined): string {
+  if (!frontier || frontier.models.length === 0) return "";
+  return `<h2>Intelligence and cost</h2><p class="lede">Each dot is a model version with a published ECI score and a published token price. Large outlined dots set a new all-time high ECI on the day they were released.</p><div class="chart-sizes">${frontierFigure(frontierToChart(frontier, { size: 360 }), frontier, "size-360")}${frontierFigure(frontierToChart(frontier, { size: 720 }), frontier, "size-720")}</div>`;
+}
+
+function frontierFigure(result: ChartResult, frontier: FrontierFile, sizeClass: string): string {
+  const source = frontierSeries(frontier);
+  const payload = {
+    series: [{
+      name: source.title,
+      units: source.units,
+      id: source.series_id,
+      source: source.source_org,
+      url: source.source_url,
+      frequency: source.frequency,
+      updated: source.last_updated,
+      stale: false,
+      notes: [source.method_notes],
+    }],
+    points: result.points.map((point) => {
+      const model = frontier.models.find((row) => row.id_model_version === point.modelId);
+      const ci = model && model.eci_ci_low !== null && model.eci_ci_high !== null
+        ? `${formatFull(model.eci_ci_low)} to ${formatFull(model.eci_ci_high)}`
+        : "";
+      return {
+        s: 0,
+        date: point.date,
+        value: point.value,
+        x: Math.round(point.x * 10) / 10,
+        y: Math.round(point.y * 10) / 10,
+        modelId: point.modelId,
+        panel: point.panel,
+        note: "",
+        lead: model
+          ? {
+            kind: "frontier",
+            name: model.name,
+            org: model.organization || "no published organization",
+            released: formatDay(model.released),
+            eci: formatFull(model.eci),
+            ci,
+            input: formatMoney(model.input_per_million),
+            output: formatMoney(model.output_per_million),
+            blend: formatMoney(model.blend_per_million),
+            formula: "(3 × input + output) / 4",
+            record: model.record_setter,
+            source: frontier.csv_url,
+            sourceLabel: "Epoch AI benchmarked models CSV",
+          }
+          : null,
+      };
+    }),
+  };
+  const omitted = omittedCaption(frontier);
+  const caption = `ECI is the Epoch Capabilities Index. Cost is dollars per 1M blended tokens, (3 × input + output) / 4, marked derived. Source: Epoch AI, CC BY 4.0. Updated ${frontier.last_updated}.${omitted}`;
+  return `<figure class="chart ${sizeClass}" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each model. Escape closes the tip.</p>${chartChrome(result)}${result.svg}${legendHtml(result.legend)}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p>${sourceLine(source, source.units, undefined, true)}<p class="chart-tools">${citeControl(source)}${csvButton()}</p><p><a href="/data/frontier.json">Data file</a></p></figcaption></figure>`;
+}
+
+function frontierSeries(frontier: FrontierFile): Series {
+  return {
+    schema_version: 1,
+    id: "llm-frontier-eci-cost",
+    title: "Intelligence and cost",
+    section: "ai-deflation",
+    description: "Published ECI scores and blended token prices for each model version.",
+    status: "available",
+    source_org: frontier.source_org,
+    source_url: frontier.source_url,
+    series_id: frontier.series_id,
+    units: frontier.units,
+    frequency: "irregular",
+    last_updated: frontier.last_updated,
+    method_notes: frontier.method_notes,
+    estimate: false,
+    ai_attribution: false,
+    gap_treatment: "none",
+    derived: true,
+    observations: [],
+  };
+}
+
+function omittedCaption(frontier: FrontierFile): string {
+  if (frontier.omitted_record_setters.length === 0) return "";
+  const names = frontier.omitted_record_setters.map((row) => row.name);
+  const listed = names.length === 1
+    ? names[0]
+    : `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
+  const count = frontier.omitted_record_setters.length;
+  const noun = count === 1 ? "model" : "models";
+  return ` ${count} new-top-score ${noun} ${count === 1 ? "has" : "have"} no published price, so ${count === 1 ? "it is" : "they are"} not on the cost plot: ${listed}.`;
 }
 
 function renderCpi(lede: string, byId: Map<string, Series>, reference: Series | undefined): string {
@@ -630,7 +723,7 @@ function renderMethod(cpi: Series | undefined): string {
   const run = cpi && cpi.status === "available" ? longRunInflation(cpi) : null;
   const benchName = run ? run.label : "the long-run CPI average";
   const bench = run ? ` The dash-dot line is ${run.label}, ${run.about}. It compounds that rounded rate from the chart's base month. The citation names the two December indexes and the BLS source. The headline and core CPI chart draws the same two reference paths from January 2000, in index points, starting from that month's headline CPI.` : "";
-  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>The headline</h2><p>The home page compares the lowest published price to match GPT-3 on MMLU with headline CPI. The AI percent is the last token price in a month that also has a published CPI value, divided by the first price, minus one. CPI uses the published index for those two calendar months. If the first month has no CPI, or no later price shares a month with CPI, the headline is not shown. Percents on the page are rounded to one decimal. The raw values are printed beside them.</p><p>The home page uses our own GPT-3 level series: the cheapest model at or above GPT-3’s published MMLU score on each day a price was read. The percent runs from the first of those prices to the last one whose calendar month also has a published headline CPI value. A later dot can sit past that month, and it stays on the chart. Headline CPI is published through November 2026, so a December 2026 token price is not in the percent. The home chart shows those prices in dollars on a log scale, with the first and last prices labeled. Epoch’s GPT-3 series is a dashed line labeled Epoch AI estimate. The file date stays in the citation. It is not the headline. Headline CPI is not on that chart. The panel under it says what $100 of the November 2021 basket costs in the latest month both series share.</p><h2>Since January 2020</h2><p>The household cards are the percent change since January 2020. Each card is one price. The legend names the price, all prices (headline CPI), the Fed 2% target, ${benchName}, and the line at 0%. The Fed line compounds 2% a year from January 2020. It is a reference path, not a published price.${bench} A monthly series needs a published value on January 1, 2020. A weekly series uses the last published week in January 2020 and is drawn as weekly points, not a monthly average. A series without that base is left off. The percent is the latest published value divided by that base, minus one. A month the source did not publish is a gap. The housing page still uses a bar chart for its own comparison. The smaller index charts use January 2020 as 100.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes. A note can link to the price snapshot and the score source. On an indexed token-price chart, the big number is the published dollar price, and the index versus 100 is a smaller line. On the CPI line of that chart, the big number is the published CPI index and the line under it is the month.</li><li>On a household card, hover or tap anywhere on the chart. The tip names the month, the published price and its units, the percent since January 2020, and headline CPI for that month.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>Teal, with a down arrow, is a lower price. Coral, with an up arrow, is a higher price. The gray line is headline CPI when it is the comparison. The words name them too.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>On a year-over-year chart, a weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li><li>Token-price charts use a log scale. The Epoch regression column is not copied and is not drawn. The new token series are dots. A line is not drawn between them.</li></ul><h2>Token prices</h2><p>The AI page’s main chart is calculated from prices read on vendor pages and from dated Wayback snapshots, plus scores read from papers and open leaderboards. Nothing is filled in between those dates. The blend is three parts input plus one part output, divided by four. The headline bar is MMLU at or above 43.9, GPT-3 X-Large’s few-shot score in Hendrycks et al. A second bar is MMLU at or above 86.4, GPT-4’s score in the GPT-4 technical report. A third bar is GPQA Diamond few-shot at or above 84.85, Claude Haiku 5.5’s score on Kaggle’s few-shot diamond board. Two older bars use the LMArena text overall rating: at or above gpt-3.5-turbo-1106 on the 2024-05-27 leaderboard, and at or above gpt-4-0613 on that same date. Another uses FrontierSWE v2 from Anthropic’s November 9, 2026 table, at or above Claude Fable 5.1’s score on that table. A model counts on a date only when that date has its price and a score published on or before that date. A score is not copied onto a different model id. Arena names that are only an effort setting are not used. OpenRouter is a cross-check in the price file, not the source of the number. DeepSeek uses the cache-miss peak rate. A page with a short-context price and a long-context price uses the short-context price.</p><p>Each dot is the cheapest qualifying model among the pages read that day. Most days are one vendor. Groq, Mistral, Together, and other Meta hosts did not publish a token table in the pages that could be read. A day is left off a bar when none of the models priced that day has a stored score for that bar.</p><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0. Machine translation, speech transcription, stock images, freelance coding, and customer support have no public time series yet.</p><p><a href="/">Back to the tracker</a></p></article>`;
+  return `<article class="method-page"><h1>Methodology</h1><p class="lede">Every number on this site is copied from a public source, or calculated from those copies. Nothing is filled in.</p><h2>The headline</h2><p>The home page compares the lowest published price to match GPT-3 on MMLU with headline CPI. The AI percent is the last token price in a month that also has a published CPI value, divided by the first price, minus one. CPI uses the published index for those two calendar months. If the first month has no CPI, or no later price shares a month with CPI, the headline is not shown. Percents on the page are rounded to one decimal. The raw values are printed beside them.</p><p>The home page uses our own GPT-3 level series: the cheapest model at or above GPT-3’s published MMLU score on each day a price was read. The percent runs from the first of those prices to the last one whose calendar month also has a published headline CPI value. A later dot can sit past that month, and it stays on the chart. Headline CPI is published through November 2026, so a December 2026 token price is not in the percent. The home chart shows those prices in dollars on a log scale, with the first and last prices labeled. Epoch’s GPT-3 series is a dashed line labeled Epoch AI estimate. The file date stays in the citation. It is not the headline. Headline CPI is not on that chart. The panel under it says what $100 of the November 2021 basket costs in the latest month both series share.</p><h2>Since January 2020</h2><p>The household cards are the percent change since January 2020. Each card is one price. The legend names the price, all prices (headline CPI), the Fed 2% target, ${benchName}, and the line at 0%. The Fed line compounds 2% a year from January 2020. It is a reference path, not a published price.${bench} A monthly series needs a published value on January 1, 2020. A weekly series uses the last published week in January 2020 and is drawn as weekly points, not a monthly average. A series without that base is left off. The percent is the latest published value divided by that base, minus one. A month the source did not publish is a gap. The housing page still uses a bar chart for its own comparison. The smaller index charts use January 2020 as 100.</p><h2>What a chart shows</h2><ul><li>The line is the published series. A month with no published value is a gap, not a guess.</li><li>Hover a point on a large screen, or tap it on a phone. Arrow keys move across points. The tip shows the value, date, units, series ID, source, frequency, last updated date, and notes. A note can link to the price snapshot and the score source. On an indexed token-price chart, the big number is the published dollar price, and the index versus 100 is a smaller line. On the CPI line of that chart, the big number is the published CPI index and the line under it is the month.</li><li>On a household card, hover or tap anywhere on the chart. The tip names the month, the published price and its units, the percent since January 2020, and headline CPI for that month.</li><li>The source line under the chart stays visible. Notes and the data table sit behind the chart.</li><li>Teal, with a down arrow, is a lower price. Coral, with an up arrow, is a higher price. The gray line is headline CPI when it is the comparison. The words name them too.</li><li>Indexing to 100, or a percent change, only rescales published pairs. If either value is missing, that point is omitted.</li><li>On a year-over-year chart, a weekly or irregular series drawn with a monthly series uses the last published value in each month. Values are not averaged.</li><li>Token-price charts use a log scale. The Epoch regression column is not copied and is not drawn. The new token series are dots. A line is not drawn between them.</li></ul><h2>Token prices</h2><p>The AI page’s main chart is calculated from prices read on vendor pages and from dated Wayback snapshots, plus scores read from papers and open leaderboards. Nothing is filled in between those dates. The blend is three parts input plus one part output, divided by four. The headline bar is MMLU at or above 43.9, GPT-3 X-Large’s few-shot score in Hendrycks et al. A second bar is MMLU at or above 86.4, GPT-4’s score in the GPT-4 technical report. A third bar is GPQA Diamond few-shot at or above 84.85, Claude Haiku 5.5’s score on Kaggle’s few-shot diamond board. Two older bars use the LMArena text overall rating: at or above gpt-3.5-turbo-1106 on the 2024-05-27 leaderboard, and at or above gpt-4-0613 on that same date. Another uses FrontierSWE v2 from Anthropic’s November 9, 2026 table, at or above Claude Fable 5.1’s score on that table. A model counts on a date only when that date has its price and a score published on or before that date. A score is not copied onto a different model id. Arena names that are only an effort setting are not used. OpenRouter is a cross-check in the price file, not the source of the number. DeepSeek uses the cache-miss peak rate. A page with a short-context price and a long-context price uses the short-context price.</p><p>Each dot is the cheapest qualifying model among the pages read that day. Most days are one vendor. Groq, Mistral, Together, and other Meta hosts did not publish a token table in the pages that could be read. A day is left off a bar when none of the models priced that day has a stored score for that bar.</p><h2>Intelligence and cost</h2><p>The Getting cheaper page also charts Epoch AI’s benchmarked models file (CC BY 4.0). Each dot is one model version with a published Epoch Capabilities Index (ECI) score, a published input price, a published output price, and a version release date. Variants stay as separate dots. They are not averaged. A missing score, price, or date is left out. The blended cost is derived as (3 × input + output) / 4. Large outlined dots are versions that set a new all-time high ECI on their release date. The step line connects those record-setters. Record-setters with no published price, such as the February 2023 LLaMA models, are named in the caption and are not drawn on the cost panel.</p><h2>Flags</h2><ul><li>Derived means the value is calculated from other published series. The formula is in Notes. A missing input stays blank.</li><li>Estimate means a number attributes a change to AI. The method is printed with it.</li><li>Stale means an Epoch AI file was last updated more than six months before the latest headline CPI month.</li></ul><h2>What is left out</h2><p>Case-Shiller, Zillow, NAR existing-home prices, KBB, Manheim, and Truflation are not shown. The tracker uses U.S. government series, the public Freddie Mac mortgage rate, and Epoch AI prices under Creative Commons Attribution 4.0. Machine translation, speech transcription, stock images, freelance coding, and customer support have no public time series yet.</p><p><a href="/">Back to the tracker</a></p></article>`;
 }
 
 function responsiveFigure(
@@ -703,7 +796,9 @@ function figure(
 function legendHtml(items: ChartLegendItem[]): string {
   if (items.length === 0) return "";
   const rows = items.map((item) => {
-    const swatch = item.dots
+    const swatch = item.outlined
+      ? `<svg class="legend-swatch" width="28" height="12" aria-hidden="true" focusable="false"><line x1="1" y1="6" x2="27" y2="6" stroke="${item.color}" stroke-width="2" stroke-linecap="square"/><circle cx="14" cy="6" r="3.2" fill="var(--paper)" stroke="${item.color}" stroke-width="1.6"/></svg>`
+      : item.dots
       ? `<svg class="legend-swatch" width="28" height="12" aria-hidden="true" focusable="false"><circle cx="5" cy="6" r="2.2" fill="${item.color}"/><circle cx="14" cy="6" r="2.2" fill="${item.color}"/><circle cx="23" cy="6" r="2.2" fill="${item.color}"/></svg>`
       : `<svg class="legend-swatch" width="28" height="12" aria-hidden="true" focusable="false"><line x1="1" y1="6" x2="27" y2="6" stroke="${item.color}" stroke-width="2.5" stroke-linecap="round"${item.dash ? ` stroke-dasharray="${item.dash}"` : ""}/></svg>`;
     return `<li>${swatch}<span>${escapeHtml(item.label)}</span></li>`;

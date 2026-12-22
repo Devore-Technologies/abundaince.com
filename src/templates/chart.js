@@ -69,6 +69,15 @@
     if (lead.kind === "cpi") {
       return `<p class="tip-value">${escapeHtml(lead.value)}</p><p class="tip-date">${escapeHtml(lead.month)}</p><p class="tip-index">${escapeHtml(lead.index)}</p>`;
     }
+    if (lead.kind === "frontier") {
+      const mark = lead.record ? "New top score" : "All models";
+      const ci = lead.ci ? ` (CI ${escapeHtml(lead.ci)})` : "";
+      const org = lead.org ? `<p>${escapeHtml(lead.org)}</p>` : "";
+      const source = lead.source
+        ? `<p><a href="${escapeHtml(lead.source)}">${escapeHtml(lead.sourceLabel || "Epoch AI")}</a></p>`
+        : "";
+      return `<p class="tip-kicker">${escapeHtml(mark)}</p><p class="tip-value">${escapeHtml(lead.name)}</p>${org}<p class="tip-date">${escapeHtml(lead.released || point.date)}</p><p>ECI ${escapeHtml(lead.eci)}${ci}</p><p>Input ${escapeHtml(lead.input)} per 1M tokens. Output ${escapeHtml(lead.output)} per 1M tokens.</p><p>Blend ${escapeHtml(lead.blend)} per 1M tokens. ${escapeHtml(lead.formula)}.</p>${source}`;
+    }
     const who = [lead.model, lead.vendor].filter(Boolean).join(", ");
     const prices = [lead.input ? `Input ${lead.input}` : "", lead.output ? `Output ${lead.output}` : ""].filter(Boolean).join(". ");
     const links = (point.links || [])
@@ -161,15 +170,20 @@
       cross.setAttribute("pointer-events", "none");
       svg.appendChild(cross);
     }
-    const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
-    dot.setAttribute("class", "focus-dot");
-    dot.setAttribute("cx", String(point.x));
-    dot.setAttribute("cy", String(point.y));
-    dot.setAttribute("r", "7");
-    dot.setAttribute("fill", "none");
-    dot.setAttribute("stroke", "var(--ink)");
-    dot.setAttribute("stroke-width", "2.5");
-    svg.appendChild(dot);
+    const mates = point.modelId
+      ? data.points.filter((item) => item.modelId === point.modelId)
+      : [point];
+    for (const mate of mates) {
+      const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+      dot.setAttribute("class", "focus-dot");
+      dot.setAttribute("cx", String(mate.x));
+      dot.setAttribute("cy", String(mate.y));
+      dot.setAttribute("r", "7");
+      dot.setAttribute("fill", "none");
+      dot.setAttribute("stroke", "var(--ink)");
+      dot.setAttribute("stroke-width", "2.5");
+      svg.appendChild(dot);
+    }
   }
 
   document.querySelectorAll("figure.chart").forEach((chart) => {
@@ -295,8 +309,32 @@
   function downloadCsv(chart) {
     const data = read(chart);
     if (!data) return;
-    const lines = ["date,series,series_id,value,units,source,updated,note"];
+    const frontier = data.points.some((point) => point.lead && point.lead.kind === "frontier");
+    const lines = frontier
+      ? ["date,model,organization,eci,eci_ci,input_per_1m,output_per_1m,blend_per_1m,formula,record_setter,source"]
+      : ["date,series,series_id,value,units,source,updated,note"];
+    const seen = new Set();
     for (const point of data.points) {
+      if (frontier) {
+        const key = point.modelId || `${point.date}:${point.s}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const lead = point.lead || {};
+        lines.push([
+          point.date,
+          lead.name,
+          lead.org,
+          lead.eci,
+          lead.ci,
+          lead.input,
+          lead.output,
+          lead.blend,
+          lead.formula,
+          lead.record ? "yes" : "no",
+          lead.source,
+        ].map(csvCell).join(","));
+        continue;
+      }
       const series = data.series[point.s] || {};
       lines.push([point.date, series.name, series.id, point.value, series.units, series.source, series.updated, point.note].map(csvCell).join(","));
     }

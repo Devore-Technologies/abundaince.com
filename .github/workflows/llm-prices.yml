@@ -32,7 +32,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="llm-prices-$(date -u +%Y%m%d)"
           git checkout -b "$branch"
-          git add data/llm/prices.json data/llm/benchmarks.json data/llm/thresholds.json data/series/llm-token-*.json
+          git add data/llm/prices.json data/llm/benchmarks.json data/llm/thresholds.json data/llm/frontier.json data/series/llm-token-*.json
           git commit -m "Update LLM token prices."
           git push origin "$branch"
-          gh pr create --title "Update LLM token prices" --body "Weekly refresh of the vendor pricing pages and the OpenRouter cross-check. Wayback snapshot rows are left as they were. No secrets are stored in the repo."
+          gh pr create --title "Update LLM token prices" --body "Weekly refresh of the vendor pricing pages, the OpenRouter cross-check, and Epoch AI’s benchmarked-models ECI file (CC BY 4.0). Wayback snapshot rows are left as they were. No secrets are stored in the repo."

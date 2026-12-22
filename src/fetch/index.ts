@@ -14,5 +14,6 @@ export { CPI_ITEM_SPECS, fetchCpiItems } from "./cpi-items.ts";
 export { fetchBlsItems } from "./bls.ts";
 export { fetchBasket } from "./basket.ts";
 export { fetchHousing, mortgagePayment, priceToIncome, monthlyPrincipalAndInterest } from "./housing.ts";
-export { buildEpochSeries, fetchAiSeries } from "./epoch.ts";
+export { buildEpochSeries, fetchAiSeries, parseCsv } from "./epoch.ts";
+export { buildFrontierFile, fetchFrontierFile, readFrontierUpdated } from "./epoch-frontier.ts";
 export { parseCuSeriesCatalog } from "./parse.ts";

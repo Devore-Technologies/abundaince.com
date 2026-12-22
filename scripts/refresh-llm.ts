@@ -10,10 +10,11 @@
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
+import { fetchFrontierFile } from "../src/fetch/epoch-frontier.ts";
 import { deriveTokenSeries } from "../src/llm/derive.ts";
 import { parseAnthropicPrices, parseDeepSeekPrices, parseGooglePrices, parseGrokPrice, parseOpenAiStandard, type ParsedPrice } from "../src/llm/parse.ts";
 import type { BenchmarkScore, ThresholdFile, TokenPrice } from "../src/llm/types.ts";
-import { validateSeries } from "../src/validate/index.ts";
+import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const USER_AGENT = "abundAInce-fetch/0.1 (public price tracker; weekly vendor price refresh)";
 const PAUSE_MS = 1500;
@@ -151,6 +152,14 @@ async function main(): Promise<void> {
     return 0;
   });
   await writeFile(path.join(root, "data/llm/prices.json"), `${JSON.stringify(prices, null, 2)}\n`);
+  const frontier = await fetchFrontierFile(today);
+  const frontierErrors = validateFrontierFile(frontier);
+  if (frontierErrors.length > 0) {
+    console.error(frontierErrors.join("\n"));
+    process.exit(1);
+  }
+  await writeFile(path.join(root, "data/llm/frontier.json"), `${JSON.stringify(frontier, null, 2)}\n`);
+  console.log(`frontier ${frontier.models.length} priced models, ${frontier.omitted_record_setters.length} unpriced record-setters, updated ${frontier.last_updated}`);
   const scores = JSON.parse(await readFile(path.join(root, "data/llm/benchmarks.json"), "utf8")) as BenchmarkScore[];
   const thresholds = JSON.parse(await readFile(path.join(root, "data/llm/thresholds.json"), "utf8")) as ThresholdFile;
   for (const series of deriveTokenSeries(prices, scores, thresholds)) {
