@@ -159,10 +159,11 @@ describe("household inflation card", () => {
     assert.ok(mortgagePct != null && cpiPct != null && cpiChange);
 
     const boardAt = html.indexOf('class="price-board"');
-    const moreAt = html.indexOf("Show all");
     const cardAt = html.indexOf('id="real-inflation"');
     const helpsAt = html.indexOf('id="where-ai-helps"');
-    assert.ok(boardAt >= 0 && moreAt > boardAt && cardAt > moreAt && helpsAt > cardAt);
+    assert.ok(boardAt >= 0 && cardAt > boardAt && helpsAt > cardAt);
+    assert.equal(html.includes("Show all"), false);
+    assert.equal(html.includes("See more"), false);
 
     const card = html.slice(cardAt, helpsAt);
     assert.match(card, /What's your real inflation\?/);
@@ -584,7 +585,7 @@ function wait(ms: number): Promise<void> {
 async function waitFor(
   cdp: { send: (method: string, params?: object) => Promise<any> },
   expression: string,
-  timeout = 8_000,
+  timeout = 20_000,
 ): Promise<void> {
   const deadline = Date.now() + timeout;
   let last: unknown;

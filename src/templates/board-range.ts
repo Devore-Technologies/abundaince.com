@@ -28,6 +28,8 @@ export const FED_TARGET_PACE = "Fed target 2%";
 export interface BoardSortable {
   name: string;
   percent: number | null;
+  /** Compound annual rate. Used for increase/drop/move when present. */
+  annual?: number | null;
 }
 
 export const SHORT_BOARD_EVENTS = [
@@ -71,13 +73,18 @@ export function sortablePercent(value: number | null | undefined): number | null
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+/** Rank by annualized %/yr when that rate exists, else by total %. */
+export function sortKey(item: BoardSortable): number | null {
+  return sortablePercent(item.annual) ?? sortablePercent(item.percent);
+}
+
 export function compareBoardSort(left: BoardSortable, right: BoardSortable, sort: BoardSortId): number {
   if (sort === "az") {
     const names = left.name.localeCompare(right.name, "en");
     if (names !== 0) return names;
   }
-  const leftPercent = sortablePercent(left.percent);
-  const rightPercent = sortablePercent(right.percent);
+  const leftPercent = sortKey(left);
+  const rightPercent = sortKey(right);
   const leftOk = leftPercent !== null;
   const rightOk = rightPercent !== null;
   if (leftOk !== rightOk) return leftOk ? -1 : 1;
@@ -125,7 +132,7 @@ export function rangeHeader(range: BoardRangeId): string {
 }
 
 /** Visible label for the site-wide Since … dropdown. */
-export function rangeMenuLabel(range: BoardRangeId, latest = "", maxStart = ""): string {
+export function rangeMenuLabel(range: BoardRangeId, latest = "", _maxStart = ""): string {
   if (range === "2020") return "Since 2020 · COVID";
   if (range === "1y") {
     const from = latest ? rangeFromDate("1y", latest) : undefined;
@@ -134,7 +141,7 @@ export function rangeMenuLabel(range: BoardRangeId, latest = "", maxStart = ""):
   }
   if (range === "chatgpt") return "Since 2022 · ChatGPT";
   if (range === "2000") return "Since 2000 · This century";
-  return maxStart ? `All history · Max (${maxStart})` : "All history · Max";
+  return "All history · Max";
 }
 
 export function rangeSinceLabel(range: BoardRangeId): string {
@@ -348,6 +355,29 @@ export function publishedStartYear(date: string | undefined): number | null {
   return Number.isFinite(year) ? year : null;
 }
 
+/** Uppercased by CSS on hero kickers: `Mar 2023–Feb 2025`. */
+export function kickerMonthSpan(startDate: string, endDate: string): string {
+  return `${shortMonthYear(startDate)}–${shortMonthYear(endDate)}`;
+}
+
+/** Row meta such as `since 1963` on Max, or when a series starts after the window. */
+export function startYearNote(range: BoardRangeId, firstDate: string, windowStart?: string): string {
+  const year = publishedStartYear(firstDate);
+  if (year === null) return "";
+  if (range === "max") return `since ${year}`;
+  if (windowStart && firstDate.slice(0, 7) > windowStart.slice(0, 7)) return `since ${year}`;
+  return "";
+}
+
+/** Latest published 12-month change. Null when either month is missing. */
+export function yearOverYearPercent(series: Series, atDate: string): number | null {
+  const month = `${atDate.slice(0, 7)}-01`;
+  const end = publishedBase(series, month);
+  const prior = publishedBase(series, addMonths(month, -12));
+  if (!end || !prior || prior.value === 0) return null;
+  return percentChange(prior.value, end.value);
+}
+
 export function maxStartCaption(year: number | null | undefined): string {
   return year ? `${year}+` : "";
 }
@@ -379,7 +409,7 @@ export function alignedItemCpi(
     if (cpiPercent === null) continue;
     return {
       startDate: change.startDate,
-      endDate: change.endDate,
+      endDate: at.date,
       itemPercent: change.percent,
       cpiPercent,
     };

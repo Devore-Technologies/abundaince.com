@@ -27,7 +27,7 @@ import { blsRegistrationKey, blsYearWindows, buildFanSeries, fanApiWindows, fetc
 import { insertSkippedPeriods } from "../src/fetch/index.ts";
 import { parseCuSeriesCatalog } from "../src/fetch/parse.ts";
 import { renderFanChart } from "../src/templates/fan.ts";
-import { renderSite, stylesheet } from "../src/templates/index.ts";
+import { fanScript, renderSite, stylesheet } from "../src/templates/index.ts";
 import { validateFanCatalog, validateSeries } from "../src/validate/index.ts";
 import type { Series } from "../src/schema/index.ts";
 
@@ -263,6 +263,7 @@ describe("fan homepage section", () => {
     const where = html.indexOf('id="where-ai-helps"');
     assert.ok(century > inflation && where > century);
     assert.match(html, /What got more expensive, what got cheaper/);
+    assert.match(html, /Price change <span class="century-since">since Jan 2000<\/span>/);
     assert.match(html, /Since 2000/);
     assert.match(html, /Since 2020/);
     assert.match(html, /data-window="2000" aria-pressed="true"/);
@@ -283,6 +284,7 @@ describe("fan homepage section", () => {
     assert.match(stylesheet, /\.century-ranks \{[\s\S]*display:\s*none/);
     assert.match(html, /<script src="\/fan-charts\.js" defer>/);
     assert.match(html, /<script src="\/fan\.js" defer>/);
+    assert.match(fanScript, /century-since/);
     assert.match(renderFanChart(), /chart-of-the-century/);
     const source = await readFile(path.join(process.cwd(), "scripts/fetch-fan.ts"), "utf8");
     assert.match(source, /BLS_API_KEY is not set/);

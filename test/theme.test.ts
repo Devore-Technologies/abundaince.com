@@ -93,12 +93,14 @@ describe("editorial theme system", () => {
     assert.ok(aiChange && mortgageChange && beefChange && cpiChange);
     assert.match(home.html, new RegExp(`−${formatMagnitude(aiChange.percent).replace(".", "\\.")}`));
     assert.match(home.html, /\$37\.50 → \$0\.175 \/ 1M tok/);
-    assert.match(home.html, new RegExp(`\\+${formatMagnitude(mortgageChange.percent).replace(".", "\\.")}`));
+    const mast = home.html.slice(0, home.html.indexOf("price-board"));
+    assert.match(mast, /Total inflation \(CPI\)/);
+    assert.match(mast, /Headline CPI-U/);
+    assert.match(mast, new RegExp(`\\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
+    assert.equal(mast.includes("Mortgage payment"), false);
     assert.match(home.html, /Mortgage payment/);
-    assert.match(home.html, new RegExp(`Official CPI \\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
     assert.match(home.html, /class="board-controls"/);
     assert.match(home.html, /<select id="board-filter"/);
-    const mast = home.html.slice(0, home.html.indexOf("price-board"));
     assert.equal(mast.includes("\u2014"), false);
   });
 });

@@ -154,6 +154,8 @@
     }
     const units = root.querySelector(".century-units");
     if (units) units.textContent = windowId === "2020" ? "% change since Jan 2020" : "% change since Jan 2000";
+    const since = root.querySelector(".century-since");
+    if (since) since.textContent = windowId === "2020" ? "since Jan 2020" : "since Jan 2000";
     const block = visibleWindow();
     if (block) lockSeries(block, "");
   }

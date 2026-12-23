@@ -164,6 +164,11 @@
     const ai = card.querySelector(".helps-ai-cost");
     if (human) human.textContent = row.human;
     if (ai) ai.textContent = row.ai;
+    const stat = card.querySelector(".helps-stat");
+    const hint = card.querySelector(".helps-stat-hint");
+    const length = row.length || "1 hour";
+    if (stat) stat.textContent = `${row.human} vs ${row.ai}`;
+    if (hint) hint.textContent = `for ${length} of audio in Dec 2026 · human $1.99/min vs AI APIs $0.0045–$0.006/min`;
   }
 
   function report(button, ok) {
