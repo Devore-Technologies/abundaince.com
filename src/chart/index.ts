@@ -578,7 +578,7 @@ export function frontierToChart(frontier: FrontierFile, options: { size?: 360 | 
   };
 }
 
-/** Year-end leading-frontier blend prices. Monthly points stay in the payload for hover only. */
+/** Year-end leading-frontier blend prices, with a small dot for every priced monthly leader. */
 export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { size?: 360 | 720 } = {}): ChartResult {
   const size = options.size === 720 ? 720 : 360;
   const width = size;
@@ -610,7 +610,8 @@ export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { 
     ...months.map((row) => row.blend_per_million as number),
   ];
   const costDomain = domain(values, "log");
-  const xOf = (date: string) => left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth;
+  const xEndPad = 8;
+  const xOf = (date: string) => left + ((dayNumber(date) - xMin) / (xMax - xMin)) * (plotWidth - xEndPad);
   const yOf = (value: number) => {
     const logMin = Math.log10(costDomain.min);
     const logMax = Math.log10(costDomain.max);
@@ -628,6 +629,14 @@ export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { 
   const line = anchors
     .map((row, index) => `${index === 0 ? "M" : "L"}${xOf(row.as_of).toFixed(1)},${yOf(row.blend_per_million).toFixed(1)}`)
     .join(" ");
+  const monthRadius = size === 720 ? 3 : 2.5;
+  const monthDots = months
+    .map((row) => {
+      const x = xOf(row.as_of);
+      const y = yOf(row.blend_per_million as number);
+      return `<circle class="leader-month" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${monthRadius}" fill="${MUTED}" fill-opacity="0.78"/>`;
+    })
+    .join("");
   const markers = anchors
     .map((row) => {
       const x = xOf(row.as_of);
@@ -643,8 +652,15 @@ export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { 
       const x = xOf(row.as_of);
       const y = yOf(row.blend_per_million);
       const text = leaderDollar(row.blend_per_million);
-      const labelY = index === 0 ? y + 18 : index === anchors.length - 1 ? y + 20 : y - 12;
-      const dx = index === 0 ? -2 : index === anchors.length - 1 ? -12 : 0;
+      const last = index === anchors.length - 1;
+      const labelY = index === 0
+        ? y + 18
+        : last
+          ? y + (size === 360 ? 42 : 20)
+          : index === 2
+            ? y - (size === 360 ? 18 : 12)
+            : y - 12;
+      const dx = index === 0 ? -2 : last ? -12 : 0;
       const anchor = index === 0 ? "start" : index === anchors.length - 1 ? "end" : "middle";
       return `<text class="leader-label" x="${(x + dx).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="${INK}" font-size="12" font-family="${FONT}">${escapeXml(text)}</text>`;
     })
@@ -668,13 +684,14 @@ export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { 
     seriesId: "llm-frontier-leaders",
   }));
 
-  const body = `<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${top + plotHeight}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${top + plotHeight}" x2="${width - right}" y2="${top + plotHeight}" stroke="${GRID}"/>${grid}<path class="leader-line" d="${line}" fill="none" stroke="${LINE_1}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${markers}${labels}${yearMarks}<text class="axis-note" x="${left}" y="${(height - 4).toFixed(1)}" fill="${MUTED}" font-size="12" font-family="${FONT}">Log scale.</text>`;
+  const body = `<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${top + plotHeight}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${top + plotHeight}" x2="${width - right}" y2="${top + plotHeight}" stroke="${GRID}"/>${grid}${monthDots}<path class="leader-line" d="${line}" fill="none" stroke="${LINE_1}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${markers}${labels}${yearMarks}<text class="axis-note" x="${left}" y="${(height - 4).toFixed(1)}" fill="${MUTED}" font-size="12" font-family="${FONT}">Log scale.</text>`;
   return {
-    svg: svgShell({ width, height, top, bottom }, title, "Year-end leading frontier blended token price on a log scale. Hover a month from March 2023 through December 2026.", body),
+    svg: svgShell({ width, height, top, bottom }, title, "Monthly leading frontier blended token prices as small dots, with a year-end line, on a log scale. Hover a month from March 2023 through December 2026.", body),
     points,
     title,
     legend: [
       { label: "Year-end leading frontier", color: LINE_1, dash: "", dots: false },
+      { label: "Monthly leader", color: MUTED, dash: "", dots: true },
       { label: "Dec 2026 priced fallback", color: LINE_1, dash: "", dots: true, outlined: true },
     ],
   };
