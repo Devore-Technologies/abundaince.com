@@ -9,11 +9,10 @@
   const rows = [...board.querySelectorAll(".ticker")];
   const tickers = board.querySelector(".tickers");
   const studio = board.querySelector(".board-studio");
-  const moreBtn = board.querySelector(".board-more");
+  const empty = board.querySelector(".board-empty");
   const rangeLabel = board.querySelector(".board-range-label");
   const sortSelect = board.querySelector("#board-sort");
   const desktopQuery = window.matchMedia("(min-width: 1024px)");
-  const PREVIEW = 5;
   const CAGR_MIN_YEARS = 0.75;
   const FED_TARGET_PACE = "Fed target 2%";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -40,7 +39,6 @@
   let sort = "increase";
   let pending = null;
   let raf = 0;
-  let previewAll = false;
   let selectedId = board.getAttribute("data-selected") || rows.find((row) => row.classList.contains("is-selected"))?.getAttribute("data-id") || "beef";
 
   function parseRange(value) {
@@ -66,8 +64,8 @@
       const names = left.name.localeCompare(right.name, "en");
       if (names !== 0) return names;
     }
-    const leftPercent = sortablePercent(left.percent);
-    const rightPercent = sortablePercent(right.percent);
+    const leftPercent = sortablePercent(left.annual) ?? sortablePercent(left.percent);
+    const rightPercent = sortablePercent(right.annual) ?? sortablePercent(right.percent);
     const leftOk = leftPercent !== null;
     const rightOk = rightPercent !== null;
     if (leftOk !== rightOk) return leftOk ? -1 : 1;
@@ -86,6 +84,7 @@
     return {
       name: node.getAttribute("data-label") || node.querySelector(".ticker-name")?.textContent.trim() || "",
       percent: sortablePercent(node.getAttribute("data-change")),
+      annual: sortablePercent(node.getAttribute("data-annual")),
     };
   }
 
@@ -180,7 +179,15 @@
     }
     if (id === "chatgpt") return "Since 2022 · ChatGPT";
     if (id === "2000") return "Since 2000 · This century";
-    return maxStart ? `All history · Max (${maxStart})` : "All history · Max";
+    return "All history · Max";
+  }
+
+  function startYearNote(firstDate, windowFrom) {
+    const year = firstDate ? firstDate.slice(0, 4) : "";
+    if (!year) return "";
+    if (range === "max") return `since ${year}`;
+    if (windowFrom && firstDate.slice(0, 7) > windowFrom.slice(0, 7)) return `since ${year}`;
+    return "";
   }
 
   function shortWhen(date) {
@@ -494,9 +501,14 @@
 
   function lineChart(itemPoints, cpiPoints, from, size, events, name, frequency) {
     const itemBase = basePoint(itemPoints, from, frequency);
+    const itemEndObs = lastPoint(itemPoints);
+    const itemLastMonth = itemEndObs ? itemEndObs.date.slice(0, 7) : "";
+    const cpiWindow = itemLastMonth
+      ? cpiPoints.filter((point) => point.date.slice(0, 7) <= itemLastMonth)
+      : cpiPoints;
     const cpiBase = itemBase
-      ? (pointInMonth(cpiPoints, itemBase.date) || basePoint(cpiPoints, itemBase.date, "monthly"))
-      : (from ? pointInMonth(cpiPoints, from) : null) || basePoint(cpiPoints, from, "monthly");
+      ? (pointInMonth(cpiWindow, itemBase.date) || basePoint(cpiWindow, itemBase.date, "monthly"))
+      : (from ? pointInMonth(cpiWindow, from) : null) || basePoint(cpiWindow, from, "monthly");
     const width = size;
     const height = size === 720 ? 340 : 248;
     const left = size === 720 ? 56 : 48;
@@ -512,14 +524,13 @@
       raw: point.value,
       value: point.value === null ? null : (point.value / itemBase.value - 1) * 100,
     }));
-    const cpiSeries = cpiPoints.filter((point) => point.date >= cpiBase.date).map((point) => ({
+    const cpiSeries = cpiWindow.filter((point) => point.date >= cpiBase.date).map((point) => ({
       date: point.date,
       value: point.value === null ? null : (point.value / cpiBase.value - 1) * 100,
     }));
     const dates = [...itemSeries, ...cpiSeries].map((point) => point.date).filter(Boolean);
     if (from) dates.push(from);
-    const last = lastPoint(itemPoints);
-    if (last) dates.push(last.date);
+    if (itemEndObs) dates.push(itemEndObs.date);
     if (!dates.length) {
       return { svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"></svg>`, points: [] };
     }
@@ -565,11 +576,12 @@
       cpiLast ? { y: yOf(cpiLast.value) + 4, color: CPI, text: `${endLabelName("Official CPI")} ${signed(cpiLast.value)}` } : null,
     ].filter(Boolean);
     ends.sort((left, right) => left.y - right.y);
+    const labelGap = 18;
     for (let index = 1; index < ends.length; index += 1) {
-      if (ends[index].y - ends[index - 1].y < 14) ends[index].y = Math.min(axisY - 4, ends[index - 1].y + 14);
+      if (ends[index].y - ends[index - 1].y < labelGap) ends[index].y = Math.min(axisY - 4, ends[index - 1].y + labelGap);
     }
     for (let index = ends.length - 2; index >= 0; index -= 1) {
-      if (ends[index + 1].y - ends[index].y < 14) ends[index].y = Math.max(top + 10, ends[index + 1].y - 14);
+      if (ends[index + 1].y - ends[index].y < labelGap) ends[index].y = Math.max(top + 10, ends[index + 1].y - labelGap);
     }
     const labels = ends.map((item) => `<text class="line-label" x="${labelX.toFixed(1)}" y="${item.y.toFixed(1)}" fill="${item.color}" font-size="12" font-family="${FONT}">${escapeXml(item.text)}</text>`).join("");
     const xTicks = yearLabels([...dates].sort()[0], [...dates].sort().at(-1), xOf).map((tick) => (
@@ -801,8 +813,17 @@
         ? null
         : annualizedPercent(itemBase.value, end.value, itemBase.date, end.date);
       const annual = headlineAnnual(percent, rawAnnual, years);
+      if (annual !== null && Number.isFinite(annual)) host.setAttribute("data-annual", String(annual));
+      else host.removeAttribute("data-annual");
       const pace = host.querySelector(".annual-rate");
       if (pace) pace.outerHTML = annualRateHtml(annual);
+      const since = host.querySelector(".ticker-since");
+      if (since) {
+        const first = seriesStartDate(row, host);
+        const note = startYearNote(first, from);
+        since.textContent = note;
+        since.hidden = !note;
+      }
     }
     const headline = host.querySelector(".studio-headline, .drawer-headline");
     const priceBit = row.index ? "" : (priceText(end.value, row) ? `${priceText(end.value, row)}, ` : "");
@@ -856,16 +877,9 @@
     return catalog.filter((event) => (!windowFrom || event.date >= windowFrom) && event.date <= windowTo);
   }
 
-  function syncMaxStart(node) {
+  function syncMaxStart() {
     const option = rangeSelect && rangeSelect.querySelector('option[value="max"]');
-    const packed = node && data ? data.rows.find((row) => row.id === node.getAttribute("data-id")) : null;
-    const start = seriesStartDate(packed, node);
-    const year = start ? start.slice(0, 4) : "";
-    const caption = year ? `${year}+` : "";
-    if (option) {
-      option.setAttribute("data-max-start", caption);
-      option.textContent = rangeMenuLabel("max", data ? data.latest : "", caption);
-    }
+    if (option) option.textContent = rangeMenuLabel("max", data ? data.latest : "", "");
   }
 
   function selectedTicker() {
@@ -875,7 +889,7 @@
   function selectRow(node) {
     selectedId = node.getAttribute("data-id") || selectedId;
     board.setAttribute("data-selected", selectedId);
-    syncMaxStart(node);
+    syncMaxStart();
     for (const row of rows) {
       const on = row === node;
       row.classList.toggle("is-selected", on);
@@ -897,19 +911,7 @@
   }
 
   function applyPreview() {
-    const desktop = isDesktop();
-    const ordered = tickers ? [...tickers.querySelectorAll(".ticker")] : rows;
-    const shown = ordered.filter((row) => !row.hidden);
-    const collapse = !desktop && !previewAll;
-    for (const row of ordered) {
-      const index = shown.indexOf(row);
-      row.classList.toggle("is-collapsed", collapse && index >= PREVIEW);
-    }
-    if (moreBtn) {
-      const extra = Math.max(0, shown.length - PREVIEW);
-      moreBtn.hidden = desktop || previewAll || extra === 0;
-      moreBtn.textContent = `Show all ${shown.length} items (${extra} more)`;
-    }
+    for (const row of rows) row.classList.remove("is-collapsed");
   }
 
   function applyAll() {
@@ -976,6 +978,31 @@
         || (filter === "housing" && group === "housing")
         || (filter === "ai" && group === "ai");
       row.hidden = !(matchesQuery && matchesFilter);
+    }
+    const shown = rows.filter((row) => !row.hidden).length;
+    if (empty) {
+      if (query && shown === 0) {
+        empty.hidden = false;
+        empty.replaceChildren();
+        empty.append("No items match “", query, "”. Try another term, or ");
+        const clear = document.createElement("button");
+        clear.type = "button";
+        clear.className = "board-empty-clear";
+        clear.textContent = "clear search";
+        clear.addEventListener("click", () => {
+          if (search && "value" in search) search.value = "";
+          board.classList.remove("is-searching");
+          if (searchToggle) {
+            searchToggle.setAttribute("aria-expanded", "false");
+            searchToggle.setAttribute("aria-label", "Search prices");
+          }
+          resortVisible();
+        });
+        empty.append(clear, ".");
+      } else {
+        empty.hidden = true;
+        empty.replaceChildren();
+      }
     }
     applyPreview();
   }
@@ -1170,11 +1197,6 @@
     if (shareBtn) {
       event.preventDefault();
       shareChart(shareBtn);
-      return;
-    }
-    if (target.closest(".board-more")) {
-      previewAll = true;
-      applyPreview();
       return;
     }
     const viewPill = target.closest(".view-pill");

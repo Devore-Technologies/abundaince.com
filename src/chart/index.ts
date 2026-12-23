@@ -426,13 +426,13 @@ function endLabelMarkup(
       const prev = ordered[index - 1];
       const current = ordered[index];
       if (!prev || !current) continue;
-      if (current.y - prev.y < 14) current.y = Math.min(plotBottom - 4, prev.y + 14);
+      if (current.y - prev.y < 18) current.y = Math.min(plotBottom - 4, prev.y + 18);
     }
     for (let index = ordered.length - 2; index >= 0; index -= 1) {
       const next = ordered[index + 1];
       const current = ordered[index];
       if (!next || !current) continue;
-      if (next.y - current.y < 14) current.y = Math.max(plotTop + 10, next.y - 14);
+      if (next.y - current.y < 18) current.y = Math.max(plotTop + 10, next.y - 18);
     }
   }
   return placed.map((item) => {
@@ -688,17 +688,22 @@ export function boardCompareChart(
   events: readonly { date: string; label: string }[] = [],
 ): ChartResult {
   const itemBase = firstPublished(item, from);
+  const itemLast = [...item.observations].reverse().find((observation) => observation.value !== null);
+  const cpiWindow = itemLast
+    ? { ...cpi, observations: cpi.observations.filter((observation) => observation.date.slice(0, 7) <= itemLast.date.slice(0, 7)) }
+    : cpi;
   const cpiBase = itemBase
-    ? publishedBase(cpi, `${itemBase.date.slice(0, 7)}-01`) ?? firstPublished(cpi, itemBase.date)
-    : publishedBase(cpi, `${from.slice(0, 7)}-01`) ?? firstPublished(cpi, from);
+    ? publishedBase(cpiWindow, `${itemBase.date.slice(0, 7)}-01`) ?? firstPublished(cpiWindow, itemBase.date)
+    : publishedBase(cpiWindow, `${from.slice(0, 7)}-01`) ?? firstPublished(cpiWindow, from);
   if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
   const itemPct = percentSeries(item, itemBase);
-  const cpiPct = percentSeries({ ...cpi, title: "Official CPI" }, cpiBase);
-  const latest = [...item.observations, ...cpi.observations]
-    .filter((observation) => observation.value !== null)
-    .map((observation) => observation.date)
-    .sort()
-    .at(-1);
+  const cpiPct = percentSeries({ ...cpiWindow, title: "Official CPI" }, cpiBase);
+  const latest = itemLast?.date
+    ?? [...item.observations, ...cpiWindow.observations]
+      .filter((observation) => observation.value !== null)
+      .map((observation) => observation.date)
+      .sort()
+      .at(-1);
   const chart = seriesToChart([itemPct, cpiPct], {
     size,
     keepFrequency: true,

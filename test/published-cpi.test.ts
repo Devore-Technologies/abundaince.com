@@ -242,6 +242,11 @@ describe("published series", () => {
     assert.ok(household && housingPage);
     assert.match(household.html, /class="spark-grid"/);
     assert.match(housingPage.html, /Tap a bar/);
+    assert.match(housingPage.html, /class="bar-cites"/);
+    assert.match(housingPage.html, /class="bar-cite"/);
+    const housingTools = housingPage.html.match(/<p class="chart-tools">([\s\S]*?)<\/p>/)?.[1] ?? "";
+    assert.equal((housingTools.match(/class="cite"/g) ?? []).length, 0);
+    assert.ok((housingPage.html.match(/class="bar-cite"/g) ?? []).length >= 5);
     const aiPage = pages.find((page) => page.path === "ai-deflation/index.html");
     assert.ok(aiPage);
     assert.match(aiPage.html, /Log scale/);

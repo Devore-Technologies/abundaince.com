@@ -193,10 +193,42 @@ a:hover {
 }
 
 .chart-tools {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, max-content));
   align-items: center;
   gap: 0.35rem;
+}
+
+.chart-tools .csv {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.bar-cites {
+  list-style: none;
+  margin: 0.4rem 0 0.55rem;
+  padding: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.bar-cite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+}
+
+.bar-cite-name {
+  min-width: 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.bar-cite .cite {
+  margin-top: 0;
 }
 
 .cite-tip {
@@ -1109,7 +1141,7 @@ body.board .section-nav a:hover {
 }
 
 .board-headline {
-  max-width: 22ch;
+  max-width: 26ch;
   margin: 0.45rem 0 0.14rem;
   font-size: 1.42rem;
   font-weight: 800;
@@ -1118,12 +1150,23 @@ body.board .section-nav a:hover {
 }
 
 .board-subhead {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.2rem;
   max-width: 40rem;
   margin: 0 0 0.45rem;
   color: var(--muted);
   font-size: 0.76rem;
   font-weight: 500;
   line-height: 1.35;
+}
+
+.board-info {
+  margin: 0;
+  padding: 0;
+  font-style: normal;
 }
 
 .economies {
@@ -1157,9 +1200,10 @@ body.board .section-nav a:hover {
   color: var(--muted);
   font-size: 0.58rem;
   font-weight: 800;
-  letter-spacing: 0.04em;
-  line-height: 1.2;
+  letter-spacing: 0.03em;
+  line-height: 1.25;
   text-transform: uppercase;
+  overflow-wrap: break-word;
 }
 
 .economy-stat {
@@ -1685,6 +1729,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
 }
 
 .annual-rate,
+.ticker-since,
 .board-bench-pace {
   display: inline;
   min-width: 0;
@@ -1694,6 +1739,41 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.annual-rate + .ticker-since:not([hidden])::before {
+  content: " · ";
+}
+
+.ticker-since[hidden] {
+  display: none;
+}
+
+.board-empty {
+  margin: 0.75rem 0 0.4rem;
+  padding: 0.85rem 0.9rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.55rem;
+  background: var(--surface-subtle);
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.board-empty[hidden] {
+  display: none;
+}
+
+.board-empty-clear {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--abundance);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .board-bench {
@@ -1952,7 +2032,7 @@ body.board footer {
   }
 
   .board-headline {
-    max-width: 28ch;
+    max-width: 34ch;
     font-size: 2.35rem;
   }
 
@@ -2153,7 +2233,9 @@ body.board footer {
     display: inline;
   }
 
-  .ticker-cat + .annual-rate::before {
+  .ticker-cat + .annual-rate::before,
+  .annual-rate + .ticker-since:not([hidden])::before,
+  .ticker-cat + .ticker-since:not([hidden])::before {
     content: " · ";
   }
 

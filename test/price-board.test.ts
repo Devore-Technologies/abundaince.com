@@ -11,7 +11,7 @@ import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
 import { annualizedPercent, changeFromBoardRange, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate, spanYears } from "../src/templates/board-range.ts";
 import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
-import { changeSince, formatMagnitude, heroComparison, HERO_LLM_ID } from "../src/templates/stats.ts";
+import { changeSince, formatMagnitude, heroComparison, HERO_AI_ID, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
@@ -141,17 +141,21 @@ describe("snappy price board", () => {
     const llm = byId.get(HERO_LLM_ID);
     const beef = byId.get("beef");
     const payment = byId.get("mortgage-payment-median-home");
-    assert.ok(headline && llm && beef && payment);
+    const ai = byId.get(HERO_AI_ID);
+    assert.ok(headline && llm && beef && payment && ai);
     const hero = heroComparison(llm, headline);
     const cpiChange = changeSince(headline);
     const mortgageChange = changeSince(payment);
     const beefChange = changeSince(beef);
-    assert.ok(hero && cpiChange && mortgageChange && beefChange);
+    const aiChange = changeFromRange(ai, undefined);
+    assert.ok(hero && cpiChange && mortgageChange && beefChange && aiChange);
 
     assert.match(html, /<body class="board">/);
     assert.match(html, /data-theme="light"/);
     assert.match(html, /Updated /);
-    assert.match(html, /AI got 99% cheaper\. Your bills didn't\./);
+    assert.match(html, /U\.S\. public data/);
+    assert.match(html, /class="cite board-info"/);
+    assert.match(html, /AI got 99% cheaper\. Your bills haven't… yet\?/);
     assert.match(html, /Tracking the Cost of Goods and Services in the Age of Abundance/);
     assert.match(html, /data-theme-set="light"/);
     assert.match(html, /data-theme-set="dark"/);
@@ -170,12 +174,15 @@ describe("snappy price board", () => {
     assert.match(html, /All history · Max/);
     assert.equal(html.includes(">1Y<"), false);
     assert.equal(html.includes('class="range-pill"'), false);
-    assert.match(html, /data-max-start="1984\+"/);
+    assert.match(html, /data-start-year="1984"/);
     assert.match(html, />Total</);
     assert.equal(html.includes(">Total change<"), false);
     assert.match(html, />By year</);
     assert.match(html, /class="board-studio"/);
-    assert.match(html, /class="board-more"/);
+    assert.equal(html.includes("board-more"), false);
+    assert.equal(html.includes("Show all"), false);
+    assert.equal(html.includes("See more"), false);
+    assert.match(html, /class="board-empty"/);
     assert.match(html, /↗ Share/);
     assert.match(html, /data-selected="beef"/);
     assert.match(html, /SINCE JAN 2020/);
@@ -197,11 +204,14 @@ describe("snappy price board", () => {
     const economies = html.slice(html.indexOf('class="economies"'), html.indexOf("price-board"));
     assert.match(economies, /What AI touches/);
     assert.match(economies, /AI intelligence/);
-    assert.match(economies, /What hits your wallet/);
-    assert.match(economies, /Mortgage payment/);
-    assert.match(economies, new RegExp(`▼[\\s\\S]*−${formatMagnitude(hero.llmPercent).replace(".", "\\.")}`));
-    assert.match(economies, new RegExp(`▲[\\s\\S]*\\+${formatMagnitude(mortgageChange.percent).replace(".", "\\.")}`));
-    assert.match(economies, new RegExp(`Official CPI \\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
+    assert.match(economies, /Total inflation \(CPI\)/);
+    assert.match(economies, /Headline CPI-U/);
+    assert.match(economies, /Mar 2023–Feb 2025/);
+    assert.match(economies, /since Jan 2020/);
+    assert.match(economies, /YoY/);
+    assert.match(economies, new RegExp(`▼[\\s\\S]*−${formatMagnitude(aiChange.percent).replace(".", "\\.")}`));
+    assert.match(economies, new RegExp(`▲[\\s\\S]*\\+${formatMagnitude(cpiChange.percent).replace(".", "\\.")}`));
+    assert.equal(economies.includes("Mortgage payment"), false);
     assert.equal(economies.includes("MORTGAGE30US"), false);
     assert.equal(/\bPercent\b/.test(economies), false);
     assert.equal(economies.includes("\u2014"), false);
@@ -368,11 +378,12 @@ describe("snappy price board", () => {
     assert.match(boardScript, /YTD \(partial\)/);
     assert.match(boardScript, /yearGroups/);
     assert.match(boardScript, /board-share/);
-    assert.match(boardScript, /Show all/);
+    assert.match(boardScript, /board-empty/);
+    assert.match(boardScript, /ticker-since/);
     assert.match(boardScript, /Copied/);
     assert.match(boardScript, /MIN_X_LABEL_GAP/);
     assert.match(boardScript, /placeEventLabels/);
-    assert.match(boardScript, /data-max-start/);
+    assert.match(boardScript, /startYearNote/);
     assert.match(boardScript, /maxEvents/);
     assert.match(boardScript, /centuryEvents/);
     assert.match(boardScript, /board-range/);
@@ -435,7 +446,7 @@ describe("snappy price board", () => {
       assert.ok(card.right <= 390, `${card.name} clipped at ${card.right}`);
       assert.ok(card.hintRight <= card.cardRight + 0.5, `${card.name} units clip at ${card.hintRight} > ${card.cardRight}`);
       assert.ok(card.hintBottom <= card.cardBottom + 1, `${card.name} units clipped vertically ${card.hintBottom} > ${card.cardBottom}`);
-      assert.match(card.hint, /\/ (1M tok|mo)/);
+      assert.match(card.hint, /1M tok|YoY/);
       assert.ok(card.overflow === "none" || card.overflow === "visible", `${card.name} overflow ${card.overflow}`);
     }
     if (measured.pills.length > 0) {
@@ -468,6 +479,12 @@ describe("snappy price board", () => {
     assert.equal(measured.beefOpen, false);
     assert.match(measured.beefHeadline, /Ground beef/);
     assert.equal(measured.searchHidesBeef, true);
+    assert.equal(measured.emptySearchShown, true);
+    assert.match(measured.emptySearchText, /No items match/);
+    assert.match(measured.emptySearchText, /clear search/);
+    assert.equal(measured.emptyCleared, true);
+    assert.equal(measured.hasMore, false);
+    assert.ok(measured.visibleTickers >= 8, `visible tickers ${measured.visibleTickers}`);
     assert.equal(measured.cheaperHidesBeef, true);
     assert.equal(measured.scrollWidth, 390, `fold scrollWidth ${measured.scrollWidth}`);
     assert.ok(measured.rowsAboveFold >= 5, `only ${measured.rowsAboveFold} ticker rows above 844px`);
@@ -522,7 +539,7 @@ describe("snappy price board", () => {
     assert.match(measured.urlAfterIncrease, /[?&]range=2020/);
     assert.notDeepEqual(measured.maxIds, measured.defaultIds);
     assert.deepEqual(measured.maxIds, measured.expectedMax);
-    assert.equal(measured.maxFirstName, "New-home price");
+    assert.ok(measured.maxFirstName);
     assert.match(measured.maxGroceriesBadge, /940\.5%/);
     assert.deepEqual(measured.hydratedIds, measured.expectedHydrated);
     assert.equal(measured.hydratedSort, "drop");
@@ -648,7 +665,7 @@ describe("snappy price board", () => {
       assert.ok(measured.eventTexts.some((text) => text.includes("COVID")), `${width}px Max missing COVID '20: ${measured.eventTexts.join(",")}`);
       assert.equal(measured.eventTexts.some((text) => /ChatGPT|GPT/.test(text)), false, `${width}px Max still has ChatGPT: ${measured.eventTexts.join(",")}`);
       assert.equal(measured.eventClip, false, `${width}px event clip ${JSON.stringify(measured.eventBoxes)}`);
-      assert.equal(measured.maxStart, "1963+", `${width}px Max start ${measured.maxStart}`);
+      assert.equal(measured.maxStart, "since 1963", `${width}px Max start ${measured.maxStart}`);
       assert.equal(measured.crosshairHitsLegend, false, `${width}px crosshair overlaps legend`);
       assert.equal(measured.crosshairInsidePlot, true, `${width}px crosshair ${JSON.stringify(measured.crosshair)}`);
       assert.equal(measured.clickOutline, "none", `${width}px click outline ${measured.clickOutline}`);
@@ -702,8 +719,8 @@ describe("snappy price board", () => {
         range: "max",
         switchTo: "beef",
       });
-      assert.equal(switched.maxStart, "1963+", `${width}px home Max start ${switched.maxStart}`);
-      assert.equal(switched.switchedMaxStart, "1984+", `${width}px beef Max start ${switched.switchedMaxStart}`);
+      assert.equal(switched.maxStart, "since 1963", `${width}px home Max start ${switched.maxStart}`);
+      assert.equal(switched.switchedMaxStart, "since 1984", `${width}px beef Max start ${switched.switchedMaxStart}`);
     }
   });
 });
@@ -1115,16 +1132,21 @@ async function measureSort(
           return [...document.querySelectorAll(".ticker")].map((row) => row.getAttribute("data-id") || "");
         }
         function keys() {
-          return [...document.querySelectorAll(".ticker")].map((row) => ({
-            name: row.getAttribute("data-label") || "",
-            percent: (() => {
-              const raw = row.getAttribute("data-change");
-              if (raw == null || raw === "") return null;
-              const n = Number(raw);
-              return Number.isFinite(n) ? n : null;
-            })(),
-            id: row.getAttribute("data-id") || "",
-          }));
+          return [...document.querySelectorAll(".ticker")].map((row) => {
+            const percentRaw = row.getAttribute("data-change");
+            const annualRaw = row.getAttribute("data-annual");
+            const percent = percentRaw == null || percentRaw === "" ? null : Number(percentRaw);
+            const annual = annualRaw == null || annualRaw === "" ? null : Number(annualRaw);
+            return {
+              name: row.getAttribute("data-label") || "",
+              percent: Number.isFinite(percent) ? percent : null,
+              annual: Number.isFinite(annual) ? annual : null,
+              id: row.getAttribute("data-id") || "",
+            };
+          });
+        }
+        function sortKey(item) {
+          return item.annual != null ? item.annual : item.percent;
         }
         function expected(mode) {
           const rows = keys();
@@ -1133,15 +1155,17 @@ async function measureSort(
               const names = left.name.localeCompare(right.name, "en");
               if (names !== 0) return names;
             }
-            const leftOk = left.percent !== null;
-            const rightOk = right.percent !== null;
+            const leftPercent = sortKey(left);
+            const rightPercent = sortKey(right);
+            const leftOk = leftPercent !== null;
+            const rightOk = rightPercent !== null;
             if (leftOk !== rightOk) return leftOk ? -1 : 1;
             if (leftOk && rightOk && mode !== "az") {
               const delta = mode === "increase"
-                ? right.percent - left.percent
+                ? rightPercent - leftPercent
                 : mode === "drop"
-                  ? left.percent - right.percent
-                  : Math.abs(right.percent) - Math.abs(left.percent);
+                  ? leftPercent - rightPercent
+                  : Math.abs(rightPercent) - Math.abs(leftPercent);
               if (delta !== 0) return delta;
             }
             return left.name.localeCompare(right.name, "en");
@@ -1184,11 +1208,14 @@ async function measureSort(
         const maxGroceriesBadge = (groceries?.querySelector(".change-pill") || groceries?.querySelector(".ticker-value"))?.textContent.replace(/\\s+/g, " ").trim() || "";
         const college = document.querySelector('[data-id="college"]');
         const savedChange = college?.getAttribute("data-change");
+        const savedAnnual = college?.getAttribute("data-annual");
         college?.removeAttribute("data-change");
+        college?.removeAttribute("data-annual");
         await setSort("increase");
         const afterMissing = ids();
         const missingLast = afterMissing.at(-1) === "college" && afterMissing[0] !== "college";
         if (college && savedChange != null) college.setAttribute("data-change", savedChange);
+        if (college && savedAnnual != null) college.setAttribute("data-annual", savedAnnual);
         await setSort("increase");
         const boardEl = document.querySelector(".price-board");
         const helpsEl = document.querySelector("#where-ai-helps");
@@ -1240,22 +1267,26 @@ async function measureSort(
           return [...document.querySelectorAll(".ticker")].map((row) => row.getAttribute("data-id") || "");
         }
         function expected(mode) {
-          const rows = [...document.querySelectorAll(".ticker")].map((row) => ({
-            name: row.getAttribute("data-label") || "",
-            percent: (() => {
-              const raw = row.getAttribute("data-change");
-              if (raw == null || raw === "") return null;
-              const n = Number(raw);
-              return Number.isFinite(n) ? n : null;
-            })(),
-            id: row.getAttribute("data-id") || "",
-          }));
+          const rows = [...document.querySelectorAll(".ticker")].map((row) => {
+            const percentRaw = row.getAttribute("data-change");
+            const annualRaw = row.getAttribute("data-annual");
+            const percent = percentRaw == null || percentRaw === "" ? null : Number(percentRaw);
+            const annual = annualRaw == null || annualRaw === "" ? null : Number(annualRaw);
+            return {
+              name: row.getAttribute("data-label") || "",
+              percent: Number.isFinite(percent) ? percent : null,
+              annual: Number.isFinite(annual) ? annual : null,
+              id: row.getAttribute("data-id") || "",
+            };
+          });
           return [...rows].sort((left, right) => {
-            const leftOk = left.percent !== null;
-            const rightOk = right.percent !== null;
+            const leftPercent = left.annual != null ? left.annual : left.percent;
+            const rightPercent = right.annual != null ? right.annual : right.percent;
+            const leftOk = leftPercent !== null;
+            const rightOk = rightPercent !== null;
             if (leftOk !== rightOk) return leftOk ? -1 : 1;
             if (leftOk && rightOk) {
-              const delta = left.percent - right.percent;
+              const delta = leftPercent - rightPercent;
               if (delta !== 0) return delta;
             }
             return left.name.localeCompare(right.name, "en");
@@ -1492,14 +1523,14 @@ async function measureHomeChart(
         figure?.click();
         const clickOutline = figure ? getComputedStyle(figure).outlineStyle : "";
         const eventClip = !!(svgBox && eventBoxes.some((box) => box.left < svgBox.left - 1 || box.right > svgBox.right + 1 || box.top < svgBox.top - 1));
-        const maxStart = document.querySelector("[data-max-start]")?.getAttribute("data-max-start") || "";
+        const maxStart = (row?.querySelector(".ticker-since")?.textContent || "").trim();
         let switchedMaxStart = "";
         if (switchId) {
           const next = document.querySelector('[data-id="' + switchId + '"].ticker') || document.querySelector('[data-id="' + switchId + '"]');
           const nextToggle = next?.querySelector(".ticker-toggle");
           nextToggle?.click();
           for (let step = 0; step < 20; step += 1) await pause(80);
-          switchedMaxStart = document.querySelector("[data-max-start]")?.getAttribute("data-max-start") || "";
+          switchedMaxStart = (next?.querySelector(".ticker-since")?.textContent || "").trim();
         }
         return {
           errors,
@@ -1597,6 +1628,11 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
   beefOpen: boolean;
   beefHeadline: string;
   searchHidesBeef: boolean;
+  emptySearchShown: boolean;
+  emptySearchText: string;
+  emptyCleared: boolean;
+  hasMore: boolean;
+  visibleTickers: number;
   cheaperHidesBeef: boolean;
   rowsAboveFold: number;
   headlineBottom: number;
@@ -1675,11 +1711,22 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
         const filter = document.querySelector("#board-filter");
         const aiPill = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "ai");
         const allPill = [...document.querySelectorAll(".board-pill")].find((pill) => pill.getAttribute("data-filter") === "all");
+        const visibleTickers = [...document.querySelectorAll(".ticker")].filter((row) => row.hidden !== true && getComputedStyle(row).display !== "none").length;
+        const hasMore = !!document.querySelector(".board-more");
         if (search) {
           search.value = "eggs";
           search.dispatchEvent(new Event("input", { bubbles: true }));
         }
         const hiddenAfterSearch = beef?.hidden === true;
+        if (search) {
+          search.value = "zzzz-no-match";
+          search.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+        const emptyEl = document.querySelector(".board-empty");
+        const emptySearchShown = !!(emptyEl && emptyEl.hidden === false);
+        const emptySearchText = emptyEl?.textContent.replace(/\\s+/g, " ").trim() || "";
+        emptyEl?.querySelector(".board-empty-clear")?.click();
+        const emptyCleared = !!(emptyEl && emptyEl.hidden === true && beef && beef.hidden === false);
         if (search) {
           search.value = "";
           search.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1751,6 +1798,11 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
           beefOpen: beefButton?.getAttribute("aria-expanded") === "true",
           beefHeadline: beef?.querySelector(".drawer-headline")?.textContent.trim() || "",
           searchHidesBeef: hiddenAfterSearch,
+          emptySearchShown,
+          emptySearchText,
+          emptyCleared,
+          hasMore,
+          visibleTickers,
           cheaperHidesBeef: hiddenAfterCheaper,
         };
       })()`,

@@ -33,7 +33,10 @@ import {
   round1,
   sortBoardItems,
   spanYears,
+  startYearNote,
+  kickerMonthSpan,
   yearOverYearBars,
+  yearOverYearPercent,
 } from "../src/templates/board-range.ts";
 import { formatMagnitude } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
@@ -70,7 +73,12 @@ describe("board range helpers", () => {
     assert.equal(rangeMenuLabel("chatgpt"), "Since 2022 · ChatGPT");
     assert.equal(rangeMenuLabel("2000"), "Since 2000 · This century");
     assert.equal(rangeMenuLabel("max"), "All history · Max");
-    assert.equal(rangeMenuLabel("max", "", "1963+"), "All history · Max (1963+)");
+    assert.equal(rangeMenuLabel("max", "", "1963+"), "All history · Max");
+    assert.equal(kickerMonthSpan("2023-03-14", "2025-02-05"), "Mar 2023–Feb 2025");
+    assert.equal(startYearNote("max", "1963-01-01"), "since 1963");
+    assert.equal(startYearNote("2020", "1963-01-01", "2020-01-01"), "");
+    assert.equal(startYearNote("2020", "2021-11-01", "2020-01-01"), "since 2021");
+    assert.equal(startYearNote("2000", "2021-11-01", "2000-01-01"), "since 2021");
     assert.equal(rangeSinceLabel("1y"), "over past year");
     assert.equal(rangeSinceLabel("chatgpt"), "since Nov 2022");
     assert.equal(rangeSinceLabel("2020"), "since Jan 2020");
@@ -301,6 +309,19 @@ describe("board annualized percent", () => {
     assert.equal(isRateSeries({ units: "U.S. dollars per month", title: "Mortgage payment" }), false);
     assert.equal(isRateSeries({ units: "Index 1982-84=100", title: "Official CPI" }), false);
   });
+
+  it("reads the latest published 12-month change from two real months", () => {
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      observations: [
+        { date: "2025-11-01", value: 324.122, provenance: "source" },
+        { date: "2026-11-01", value: 336.04, provenance: "source" },
+      ],
+    });
+    const yoy = yearOverYearPercent(cpi, "2026-11-01");
+    assert.ok(yoy !== null);
+    assert.equal(formatMagnitude(yoy ?? 0), "3.7%");
+  });
 });
 
 describe("1y window uses each series' own 12-month-ago reading", () => {
@@ -465,5 +486,21 @@ describe("board percent sort", () => {
     assert.ok(compareBoardSort({ name: "A", percent: Number.NaN }, { name: "B", percent: -1 }, "drop") > 0);
     assert.ok(compareBoardSort({ name: "A", percent: Number.POSITIVE_INFINITY }, { name: "B", percent: 0 }, "move") > 0);
     assert.equal(compareBoardSort({ name: "A", percent: null }, { name: "B", percent: Number.NaN }, "increase") < 0, true);
+  });
+
+  it("ranks mixed-start windows by annualized %/yr, not cumulative %", () => {
+    const mixed = [
+      { name: "Long climb", percent: 900, annual: 4 },
+      { name: "Short spike", percent: 80, annual: 12 },
+    ];
+    assert.deepEqual(sortBoardItems(mixed, "increase").map((row) => row.name), [
+      "Short spike",
+      "Long climb",
+    ]);
+    assert.deepEqual(sortBoardItems(mixed, "drop").map((row) => row.name), [
+      "Long climb",
+      "Short spike",
+    ]);
+    assert.ok(compareBoardSort({ name: "A", percent: 10, annual: null }, { name: "B", percent: 5, annual: null }, "increase") < 0);
   });
 });

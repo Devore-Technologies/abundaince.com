@@ -391,6 +391,8 @@ describe("where AI helps home section", () => {
     assert.equal(measured.labelsClipped, false);
     assert.equal(measured.tenMinHuman, "$19.90");
     assert.equal(measured.tenMinAi, "$0.045–$0.06");
+    assert.equal(measured.tenMinStat, "$19.90 vs $0.045–$0.06");
+    assert.match(measured.tenMinHint, /for 10 minutes of audio in Dec 2026/);
     assert.ok(measured.aiBarWidth >= 8, `390px AI bar width ${measured.aiBarWidth}`);
     assert.ok(measured.aiBarWidth < measured.humanBarWidth * 0.05, `390px AI ${measured.aiBarWidth} vs human ${measured.humanBarWidth}`);
     assert.equal(measured.emDashCount, 0);
@@ -417,6 +419,8 @@ async function measureHelps(chromePath: string, url: string, width: number): Pro
   labelsClipped: boolean;
   tenMinHuman: string;
   tenMinAi: string;
+  tenMinStat: string;
+  tenMinHint: string;
   humanBarWidth: number;
   aiBarWidth: number;
   emDashCount: number;
@@ -507,6 +511,8 @@ async function measureHelps(chromePath: string, url: string, width: number): Pro
           labelsClipped,
           tenMinHuman: document.querySelector("#ai-transcription .helps-human-cost")?.textContent.trim() || "",
           tenMinAi: document.querySelector("#ai-transcription .helps-ai-cost")?.textContent.trim() || "",
+          tenMinStat: document.querySelector("#ai-transcription .helps-stat")?.textContent.trim() || "",
+          tenMinHint: document.querySelector("#ai-transcription .helps-stat-hint")?.textContent.trim() || "",
           humanBarWidth: document.querySelector("#ai-transcription .helps-human-bar")?.getBoundingClientRect().width || 0,
           aiBarWidth: document.querySelector("#ai-transcription .helps-ai-bar")?.getBoundingClientRect().width || 0,
           emDashCount: (sectionText.match(/\\u2014/g) || []).length,

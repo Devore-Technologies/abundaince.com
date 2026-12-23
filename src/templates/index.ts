@@ -386,11 +386,14 @@ function renderChangeSection(
     .join("");
   const caption = options.caption ?? "Tap a bar for the raw values and the source.";
   const cites = changes
-    .map((change) => byId.get(change.id))
-    .filter((series): series is Series => series !== undefined)
-    .map((series) => citeControl(series, `Percent change since January 2020, from ${series.units}`))
+    .map((change) => {
+      const series = byId.get(change.id);
+      if (!series) return "";
+      const name = barName(series, change.label);
+      return `<li class="bar-cite"><span class="bar-cite-name">${escapeHtml(name)}</span>${citeControl(series, `Percent change since January 2020, from ${series.units}`)}</li>`;
+    })
     .join("");
-  const body = `<figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}${legendHtml(chart.legend)}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p><p class="chart-tools">${cites}${csvButton()}</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details>`;
+  const body = `<figure class="chart bars" tabindex="0" aria-label="${escapeHtml(title)}"><p class="sr-only">Arrow keys read each bar. Escape closes the tip.</p>${chart.svg}${legendHtml(chart.legend)}<script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p><ul class="bar-cites">${cites}</ul><p class="chart-tools">${csvButton()}</p></figcaption></figure><details class="notes"><summary>Sources</summary>${sources}</details>`;
   if (options.embed) return body;
   const method = `${escapeHtml(lede)} A down arrow is lower. An up arrow is higher.`;
   const lead = options.answer
