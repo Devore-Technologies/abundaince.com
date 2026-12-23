@@ -10,6 +10,7 @@ import {
   CENTURY_BOARD_EVENTS,
   DEFAULT_RANGE,
   DEFAULT_SORT,
+  LONG_BOARD_EVENTS,
   MAX_BOARD_EVENTS,
   SINCE_2020,
   alignedItemCpi,
@@ -328,6 +329,7 @@ export interface CompactBoardData {
   events: { date: string; label: string }[];
   maxEvents: { date: string; label: string }[];
   centuryEvents: { date: string; label: string }[];
+  longEvents: { date: string; label: string }[];
   cpi: BoardPoint[];
   rows: CompactBoardRow[];
 }
@@ -368,13 +370,14 @@ export function compactBoardData(byId: Map<string, Series>): CompactBoardData | 
     events: BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     maxEvents: MAX_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     centuryEvents: CENTURY_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
+    longEvents: LONG_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     cpi: cpi.observations.map((observation) => ({ date: observation.date, value: observation.value })),
     rows,
   };
 }
 
 export function boardDataFile(byId: Map<string, Series>): { url: string; path: string; json: string } {
-  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], maxEvents: [], centuryEvents: [], cpi: [], rows: [] };
+  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], maxEvents: [], centuryEvents: [], longEvents: [], cpi: [], rows: [] };
   const json = JSON.stringify(payload);
   const hash = createHash("sha256").update(json).digest("hex").slice(0, 16);
   const file = `board.${hash}.json`;

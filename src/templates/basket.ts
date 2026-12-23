@@ -241,7 +241,7 @@ function pickHtml(item: BasketItemView, on: boolean): string {
 }
 
 function emptyRangePercents(): Record<BoardRangeId, number | null> {
-  return { "1y": null, chatgpt: null, "2020": null, "2000": null, max: null };
+  return { "1y": null, chatgpt: null, "2020": null, "2008": null, "2000": null, "1980": null, max: null };
 }
 
 function finiteOrNull(value: number | undefined): number | null {

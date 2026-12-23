@@ -28,6 +28,7 @@ import {
   rangeFromDate,
   rangeFromSeries,
   rangeHeader,
+  BOARD_RANGE_MENU,
   rangeMenuLabel,
   rangeSinceLabel,
   round1,
@@ -45,7 +46,9 @@ describe("board range helpers", () => {
   it("parses range and view query values, defaulting to Since 2020 and total change", () => {
     assert.equal(parseRange("1y"), "1y");
     assert.equal(parseRange("chatgpt"), "chatgpt");
+    assert.equal(parseRange("2008"), "2008");
     assert.equal(parseRange("2000"), "2000");
+    assert.equal(parseRange("1980"), "1980");
     assert.equal(parseRange("max"), "max");
     assert.equal(parseRange("nope"), "2020");
     assert.equal(parseView("yearly"), "yearly");
@@ -58,20 +61,26 @@ describe("board range helpers", () => {
     assert.equal(parseSort("nope"), "increase");
     assert.equal(rangeFromDate("chatgpt", "2026-11-01"), "2022-11-01");
     assert.equal(rangeFromDate("2020", "2026-11-01"), "2020-01-01");
+    assert.equal(rangeFromDate("2008", "2026-11-01"), "2008-01-01");
     assert.equal(rangeFromDate("2000", "2026-11-01"), "2000-01-01");
+    assert.equal(rangeFromDate("1980", "2026-11-01"), "1980-01-01");
     assert.equal(rangeFromDate("1y", "2026-11-01"), "2025-11-01");
     assert.equal(rangeFromDate("max", "2026-11-01"), undefined);
     assert.equal(rangeHeader("1y"), "LAST 12 MONTHS");
     assert.equal(rangeHeader("chatgpt"), "SINCE NOV 2022");
     assert.equal(rangeHeader("2020"), "SINCE JAN 2020");
+    assert.equal(rangeHeader("2008"), "SINCE JAN 2008");
     assert.equal(rangeHeader("2000"), "SINCE JAN 2000");
+    assert.equal(rangeHeader("1980"), "SINCE JAN 1980");
     assert.equal(rangeHeader("max"), "SINCE FIRST READING");
     assert.equal(kpiSinceLabel("2021-11-20"), "since Nov '21");
     assert.equal(kpiSinceLabel("2020-01-01"), "since Jan '20");
     assert.equal(rangeMenuLabel("2020"), "Since 2020 · COVID");
     assert.equal(rangeMenuLabel("1y", "2026-11-01"), "Since 2025 · Past year");
     assert.equal(rangeMenuLabel("chatgpt"), "Since 2022 · ChatGPT");
+    assert.equal(rangeMenuLabel("2008"), "Since 2008 · Great Recession");
     assert.equal(rangeMenuLabel("2000"), "Since 2000 · This century");
+    assert.equal(rangeMenuLabel("1980"), "Since 1980");
     assert.equal(rangeMenuLabel("max"), "All history · Max");
     assert.equal(rangeMenuLabel("max", "", "1963+"), "All history · Max");
     assert.equal(kickerMonthSpan("2023-03-14", "2025-02-05"), "Mar 2023–Feb 2025");
@@ -82,8 +91,11 @@ describe("board range helpers", () => {
     assert.equal(rangeSinceLabel("1y"), "over past year");
     assert.equal(rangeSinceLabel("chatgpt"), "since Nov 2022");
     assert.equal(rangeSinceLabel("2020"), "since Jan 2020");
+    assert.equal(rangeSinceLabel("2008"), "since Jan 2008");
     assert.equal(rangeSinceLabel("2000"), "since Jan 2000");
+    assert.equal(rangeSinceLabel("1980"), "since Jan 1980");
     assert.equal(rangeSinceLabel("max"), "since first reading");
+    assert.deepEqual([...BOARD_RANGE_MENU], ["1y", "chatgpt", "2020", "2008", "2000", "1980", "max"]);
   });
 
   it("rebases from the first real reading after a preset instead of inventing a 0% lead-in", () => {
@@ -140,7 +152,7 @@ describe("board range helpers", () => {
     assert.deepEqual(afterCovid.map((event) => event.label), ["ChatGPT '22", "Tariffs '25"]);
   });
 
-  it("uses short-window markers for 1Y, ChatGPT, and Since 2020, century markers for 2000, and Max markers for long series", () => {
+  it("uses short-window markers for 1Y, ChatGPT, and Since 2020, century markers for 2000 and 2008, long markers for 1980, and Max markers for long series", () => {
     const to = "2026-11-01";
     assert.deepEqual(
       eventsForBoard("2020", "2020-01-01", to, "1984-01-01").map((event) => event.label),
@@ -149,6 +161,18 @@ describe("board range helpers", () => {
     assert.deepEqual(
       eventsForBoard("2000", "2000-01-01", to, "1963-01-01").map((event) => event.label),
       ["Crash '08", "COVID '20", "ChatGPT '22"],
+    );
+    assert.deepEqual(
+      eventsForBoard("2008", "2008-01-01", to, "1963-01-01").map((event) => event.label),
+      ["Crash '08", "COVID '20", "ChatGPT '22"],
+    );
+    assert.deepEqual(
+      eventsForBoard("1980", "1980-01-01", to, "1963-01-01").map((event) => event.label),
+      ["Crash '08", "COVID '20", "ChatGPT '22"],
+    );
+    assert.equal(
+      eventsForBoard("1980", "1980-01-01", to, "1963-01-01").some((event) => event.label.startsWith("Oil")),
+      false,
     );
     assert.equal(
       eventsForBoard("2000", "2000-01-01", to, "1963-01-01").some((event) => event.label.startsWith("Ukraine")),
