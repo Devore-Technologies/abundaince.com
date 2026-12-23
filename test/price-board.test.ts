@@ -421,9 +421,11 @@ describe("snappy price board", () => {
     assert.equal(expected[0]?.id, "mortgage-payment-median-home");
     assert.equal(expected.at(-1)?.id, "llm-token-mmlu-gpt3-blend");
     const boardAt = home.html.indexOf('class="price-board"');
-    const basketAt = home.html.indexOf('id="real-inflation"');
+    const centuryAt = home.html.indexOf('id="chart-of-the-century"');
     const helpsAt = home.html.indexOf('id="where-ai-helps"');
-    assert.ok(boardAt >= 0 && basketAt > boardAt && helpsAt > basketAt);
+    const basketAt = home.html.indexOf('id="real-inflation"');
+    const footerAt = home.html.indexOf("<footer");
+    assert.ok(boardAt >= 0 && centuryAt > boardAt && helpsAt > centuryAt && basketAt > helpsAt && footerAt > basketAt);
   });
 
   it("keeps the 390px board inside the viewport, with unclipped KPI cards and compact controls", async (t) => {

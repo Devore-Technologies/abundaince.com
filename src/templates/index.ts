@@ -133,7 +133,7 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null, lea
 
 function renderHome(byId: Map<string, Series>): string {
   const board = renderPriceBoard(byId, boardDataFile(byId).url);
-  return board.replace("</main>", `${renderRealInflation(byId)}${renderFanChart()}${renderWhereAi()}</main>`);
+  return board.replace("</main>", `${renderFanChart()}${renderWhereAi()}${renderRealInflation(byId)}</main>`);
 }
 
 function isInterestRate(series: Series): boolean {
