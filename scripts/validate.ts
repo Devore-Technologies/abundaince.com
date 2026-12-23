@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { validateFanCatalog, validateFrontierFile, validateSeries } from "../src/validate/index.ts";
+import { validateFanCatalog, validateFrontierFile, validateFrontierLeadersFile, validateSeries } from "../src/validate/index.ts";
 
 const directory = path.join(process.cwd(), "data", "series");
 const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
@@ -39,6 +39,18 @@ try {
 }
 
 try {
+  const leaders = JSON.parse(await readFile(path.join(process.cwd(), "data", "llm", "frontier-leaders.json"), "utf8")) as unknown;
+  const leaderErrors = validateFrontierLeadersFile(leaders);
+  if (leaderErrors.length > 0) {
+    failed = true;
+    for (const message of leaderErrors) console.error(message);
+  }
+} catch (error) {
+  failed = true;
+  console.error(`frontier-leaders.json: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+try {
   const fan = JSON.parse(await readFile(path.join(process.cwd(), "data", "fan", "chart-of-the-century.json"), "utf8")) as unknown;
   const fanErrors = validateFanCatalog(fan);
   if (fanErrors.length > 0) {
@@ -51,4 +63,4 @@ try {
 }
 
 if (failed) process.exit(1);
-console.log(`validated ${files.length} series, data/llm/frontier.json, and data/fan/chart-of-the-century.json`);
+console.log(`validated ${files.length} series, data/llm/frontier.json, data/llm/frontier-leaders.json, and data/fan/chart-of-the-century.json`);

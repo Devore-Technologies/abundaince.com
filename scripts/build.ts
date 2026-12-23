@@ -1,10 +1,10 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { FrontierFile } from "../src/llm/types.ts";
+import type { FrontierFile, FrontierLeadersFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
 import { fanChart, loadFanCatalog } from "../src/chart/fan.ts";
 import { basketScript, boardDataFile, boardScript, chartScript, fanScript, renderSite, renderSitemap, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
-import { validateFanCatalog, validateFrontierFile, validateSeries } from "../src/validate/index.ts";
+import { validateFanCatalog, validateFrontierFile, validateFrontierLeadersFile, validateSeries } from "../src/validate/index.ts";
 
 const root = process.cwd();
 const dataDir = path.join(root, "data", "series");
@@ -45,10 +45,20 @@ try {
 
 if (failed) process.exit(1);
 
+const leadersParsed: unknown = JSON.parse(await readFile(path.join(root, "data", "llm", "frontier-leaders.json"), "utf8"));
+const leaderErrors = validateFrontierLeadersFile(leadersParsed);
+if (leaderErrors.length > 0) {
+  failed = true;
+  for (const message of leaderErrors) console.error(message);
+}
+
+if (failed) process.exit(1);
+
 const frontier = frontierParsed as FrontierFile;
+const leaders = leadersParsed as FrontierLeadersFile;
 const byId = new Map(series.map((item) => [item.id, item]));
 const board = boardDataFile(byId);
-const pages = renderSite(series, frontier);
+const pages = renderSite(series, frontier, leaders);
 await rm(dist, { recursive: true, force: true });
 await mkdir(path.join(dist, "data"), { recursive: true });
 await writeFile(path.join(dist, "styles.css"), stylesheet);
@@ -80,6 +90,7 @@ for (const file of files) {
   await writeFile(path.join(dist, "data", file), await readFile(path.join(dataDir, file)));
 }
 await writeFile(path.join(dist, "data", "frontier.json"), `${JSON.stringify(frontier, null, 2)}\n`);
+await writeFile(path.join(dist, "data", "frontier-leaders.json"), `${JSON.stringify(leaders, null, 2)}\n`);
 await mkdir(path.join(dist, "data", "fan"), { recursive: true });
 await writeFile(
   path.join(dist, "data", "fan", "chart-of-the-century.json"),

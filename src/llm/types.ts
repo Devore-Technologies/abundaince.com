@@ -85,3 +85,74 @@ export interface FrontierFile {
   models: FrontierModel[];
   omitted_record_setters: FrontierOmitted[];
 }
+
+export interface FrontierLeaderTransition {
+  start: string;
+  end: string | null;
+  name: string;
+  id_model_version: string;
+  organization: string;
+  eci: number;
+  input_per_million: number | null;
+  output_per_million: number | null;
+  blend_per_million: number | null;
+  price_status: "priced" | "missing";
+  sources: string[];
+  note: string;
+}
+
+export interface FrontierLeaderMonth {
+  month: string;
+  as_of: string;
+  label: string;
+  capability_name: string;
+  capability_id: string;
+  capability_organization: string;
+  capability_eci: number;
+  capability_price_status: "priced" | "missing";
+  name: string;
+  id_model_version: string;
+  organization: string;
+  eci: number;
+  leader_since: string;
+  input_per_million: number | null;
+  output_per_million: number | null;
+  blend_per_million: number | null;
+  priced_fallback: boolean;
+  fallback_note: string;
+  leader_changes_within_month: string[];
+  sources: string[];
+}
+
+export interface FrontierLeaderAnchor {
+  year: number;
+  as_of: string;
+  name: string;
+  id_model_version: string;
+  organization: string;
+  eci: number;
+  leader_since: string;
+  input_per_million: number;
+  output_per_million: number;
+  blend_per_million: number;
+  priced_fallback: boolean;
+  fallback_note: string;
+}
+
+export interface FrontierLeadersFile {
+  schema_version: number;
+  id: string;
+  title: string;
+  source_org: string;
+  source_url: string;
+  csv_url: string;
+  license: string;
+  license_url: string;
+  last_updated: string;
+  units: string;
+  blend_formula: string;
+  method_notes: string;
+  yearly_anchors: FrontierLeaderAnchor[];
+  transitions: FrontierLeaderTransition[];
+  months: FrontierLeaderMonth[];
+}

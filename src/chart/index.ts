@@ -6,7 +6,7 @@
 import type { LongRunInflation } from "../benchmark.ts";
 import { longRunInflation } from "../benchmark.ts";
 import { EVENT_TOP, placeEventLabels } from "./events.ts";
-import type { FrontierFile } from "../llm/types.ts";
+import type { FrontierFile, FrontierLeadersFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { addMonths, formatMonth, monthIndex } from "../schema/index.ts";
 
@@ -578,6 +578,113 @@ export function frontierToChart(frontier: FrontierFile, options: { size?: 360 | 
   };
 }
 
+/** Year-end leading-frontier blend prices. Monthly points stay in the payload for hover only. */
+export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { size?: 360 | 720 } = {}): ChartResult {
+  const size = options.size === 720 ? 720 : 360;
+  const width = size;
+  const left = size === 720 ? 64 : 58;
+  const right = size === 720 ? 36 : 22;
+  const top = 28;
+  const bottom = 46;
+  const plotHeight = size === 720 ? 220 : 168;
+  const height = top + plotHeight + bottom;
+  const plotWidth = width - left - right;
+  const title = "Leading frontier model price";
+  const anchors = leaders.yearly_anchors;
+  const months = leaders.months.filter((row) => row.blend_per_million !== null);
+  if (anchors.length !== 4 || months.length === 0) {
+    return {
+      svg: svgShell({ width, height: 120 }, title, "No published values", `<text x="16" y="48" fill="${MUTED}" font-size="12" font-family="${FONT}">No published values</text>`),
+      points: [],
+      title,
+      legend: [],
+    };
+  }
+
+  const xMinDate = "2023-03-01";
+  const xMaxDate = "2026-12-22";
+  const xMin = dayNumber(xMinDate);
+  const xMax = dayNumber(xMaxDate);
+  const values = [
+    ...anchors.map((row) => row.blend_per_million),
+    ...months.map((row) => row.blend_per_million as number),
+  ];
+  const costDomain = domain(values, "log");
+  const xOf = (date: string) => left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth;
+  const yOf = (value: number) => {
+    const logMin = Math.log10(costDomain.min);
+    const logMax = Math.log10(costDomain.max);
+    return top + ((logMax - Math.log10(value)) / (logMax - logMin)) * plotHeight;
+  };
+
+  const actualMin = Math.min(...values);
+  const actualMax = Math.max(...values);
+  const innerLog = logTicks(costDomain.min, costDomain.max).filter(
+    (tick) => tick > actualMin * 1.08 && tick < actualMax / 1.08,
+  );
+  const ticks = spaceLogTicks(actualMin, innerLog, actualMax, yOf);
+  const grid = ticks
+    .map((tick) => {
+      const y = yOf(tick);
+      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(dollarAxis(tick))}</text>`;
+    })
+    .join("");
+
+  const line = anchors
+    .map((row, index) => `${index === 0 ? "M" : "L"}${xOf(row.as_of).toFixed(1)},${yOf(row.blend_per_million).toFixed(1)}`)
+    .join(" ");
+  const markers = anchors
+    .map((row) => {
+      const x = xOf(row.as_of);
+      const y = yOf(row.blend_per_million);
+      if (row.priced_fallback) {
+        return `<circle class="leader-year leader-fallback" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.2" fill="var(--paper)" stroke="${LINE_1}" stroke-width="2.2"/>`;
+      }
+      return `<rect class="leader-year" x="${(x - 4.2).toFixed(1)}" y="${(y - 4.2).toFixed(1)}" width="8.4" height="8.4" fill="${LINE_1}"/>`;
+    })
+    .join("");
+  const labels = anchors
+    .map((row, index) => {
+      const x = xOf(row.as_of);
+      const y = yOf(row.blend_per_million);
+      const text = leaderDollar(row.blend_per_million);
+      const labelY = index === 0 ? y - 14 : index === anchors.length - 1 ? y + 20 : y - 12;
+      const dx = index === 0 ? 10 : index === anchors.length - 1 ? -12 : 0;
+      const anchor = index === 0 ? "start" : index === anchors.length - 1 ? "end" : "middle";
+      return `<text class="leader-label" x="${(x + dx).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="${INK}" font-size="12" font-family="${FONT}">${escapeXml(text)}</text>`;
+    })
+    .join("");
+
+  const yearMarks = [2023, 2024, 2025, 2026]
+    .map((year) => {
+      const date = year === 2023 ? "2023-06-15" : year === 2026 ? "2026-07-01" : `${year}-07-01`;
+      const x = xOf(date);
+      return `<text class="x-label" x="${x.toFixed(1)}" y="${(height - 18).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${year}</text>`;
+    })
+    .join("");
+
+  const points: ChartPoint[] = months.map((row) => ({
+    seriesIndex: 0,
+    date: row.as_of,
+    value: row.blend_per_million as number,
+    x: xOf(row.as_of),
+    y: yOf(row.blend_per_million as number),
+    modelId: row.month,
+    seriesId: "llm-frontier-leaders",
+  }));
+
+  const body = `<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${top + plotHeight}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${top + plotHeight}" x2="${width - right}" y2="${top + plotHeight}" stroke="${GRID}"/>${grid}<path class="leader-line" d="${line}" fill="none" stroke="${LINE_1}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>${markers}${labels}${yearMarks}<text class="axis-note" x="${left}" y="${(height - 4).toFixed(1)}" fill="${MUTED}" font-size="12" font-family="${FONT}">Log scale.</text>`;
+  return {
+    svg: svgShell({ width, height, top, bottom }, title, "Year-end leading frontier blended token price on a log scale. Hover a month from March 2023 through December 2026.", body),
+    points,
+    title,
+    legend: [
+      { label: "Year-end leading frontier", color: LINE_1, dash: "", dots: false },
+      { label: "Dec 2026 priced fallback", color: LINE_1, dash: "", dots: true, outlined: true },
+    ],
+  };
+}
+
 function stepPath(
   records: FrontierFile["models"],
   xOf: (date: string) => number,
@@ -612,6 +719,11 @@ function spaceLogTicks(
   }
   if (actualMax !== actualMin) kept.push(actualMax);
   return kept;
+}
+
+function leaderDollar(value: number): string {
+  if (Math.abs(value - 3.4375) < 1e-9) return "$3.4375";
+  return `$${value.toFixed(2)}`;
 }
 
 function dollarAxis(value: number): string {

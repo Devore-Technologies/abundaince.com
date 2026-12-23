@@ -756,6 +756,44 @@ figure.chart:focus-visible {
   flex: none;
 }
 
+.leader-chart {
+  touch-action: pan-y;
+}
+
+.leader-chart svg {
+  overflow: hidden;
+}
+
+.leader-badge {
+  margin: 0.35rem 0 0;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.leader-table-wrap {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.leader-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.leader-table th,
+.leader-table td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.4rem 0.35rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.leader-table a {
+  overflow-wrap: anywhere;
+}
+
 figure.chart svg {
   display: block;
   width: auto;
