@@ -765,10 +765,63 @@ figure.chart:focus-visible {
 }
 
 .leader-badge {
-  margin: 0.35rem 0 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0.4rem 0 0;
+  padding: 0.1rem 0 0.1rem 0.55rem;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.leader-badge-mark {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-top: 0.2rem;
+  border: 1.6px solid var(--line-1);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.leader-readout {
+  margin: 0.45rem 0 0.2rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--line);
+  background: var(--card);
   color: var(--ink);
-  font-size: 0.95rem;
-  font-weight: 650;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+
+.leader-readout p {
+  margin: 0.15rem 0;
+}
+
+.leader-readout a {
+  color: var(--abundance);
+}
+
+.tooltip.leader-tip {
+  max-height: none;
+  overflow: visible;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+
+.tooltip.leader-tip a {
+  color: var(--abundance);
+}
+
+.tooltip.leader-tip .tip-value,
+.tooltip.leader-tip .tip-date,
+.tooltip.leader-tip .tip-kicker,
+.tooltip.leader-tip .tip-note {
+  color: var(--ink);
 }
 
 .leader-table-wrap {

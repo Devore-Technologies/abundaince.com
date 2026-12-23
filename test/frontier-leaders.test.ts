@@ -129,6 +129,16 @@ describe("leading frontier prices", () => {
     assert.match(chart.svg, /\$26\.25/);
     assert.match(chart.svg, /\$57\.75/);
     assert.match(chart.svg, /\$16\.00/);
+    assert.match(chart.svg, />\$5</);
+    assert.match(chart.svg, />\$10</);
+    assert.match(chart.svg, />\$20</);
+    assert.match(chart.svg, />\$50</);
+    assert.equal(chart.svg.includes("$3.44"), false);
+    assert.equal(chart.svg.includes("$67.50"), false);
+    const firstLabel = chart.svg.match(/<text class="leader-label" x="([\d.]+)" y="([\d.]+)"[^>]*>\$15\.00<\/text>/);
+    const firstMark = chart.svg.match(/<rect class="leader-year" x="([\d.]+)" y="([\d.]+)"/);
+    assert.ok(firstLabel && firstMark);
+    assert.ok(Number(firstLabel[2]) > Number(firstMark[2]) + 8, "2023 $15.00 sits below the square");
     assert.match(chart.svg, /2023/);
     assert.match(chart.svg, /2026/);
     assert.equal(chart.svg.includes("Davinci"), false);
@@ -159,6 +169,8 @@ describe("leading frontier prices", () => {
     assert.match(ai.html, /\$10\/\$40/);
     assert.match(ai.html, /All 27 leader changes &amp; sources/);
     assert.match(ai.html, /kind":"frontier-leader"/);
+    assert.match(ai.html, /class="leader-readout"/);
+    assert.match(ai.html, /class="leader-badge"/);
     assert.match(ai.html, /data-snap="x"/);
     assert.match(ai.html, /GPT-5.4 Pro/);
     assert.match(ai.html, /Claude Fable 5.2/);

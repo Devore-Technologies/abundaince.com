@@ -71,10 +71,12 @@
     }
     if (lead.kind === "frontier-leader") {
       const changes = Array.isArray(lead.changes) && lead.changes.length
-        ? `<p>Leader change this month: ${escapeHtml(lead.changes.join("; "))}</p>`
+        ? `<p>Leader change: ${escapeHtml(lead.changes.join("; "))}</p>`
         : "";
-      const fallback = lead.fallback && lead.fallbackNote ? `<p>${escapeHtml(lead.fallbackNote)}</p>` : "";
-      return `<p class="tip-kicker">Leading frontier</p><p class="tip-date">${escapeHtml(lead.month)}</p><p class="tip-value">${escapeHtml(lead.name)}</p><p>${escapeHtml(lead.org)}</p><p>ECI ${escapeHtml(lead.eci)}</p><p>Input ${escapeHtml(lead.input)} per 1M tokens. Output ${escapeHtml(lead.output)} per 1M tokens.</p><p>Blend ${escapeHtml(lead.blend)}. (3 × input + output) / 4.</p><p>Leader since ${escapeHtml(lead.since)}</p>${changes}${fallback}`;
+      const fallback = lead.fallback
+        ? `<p>GPT-Ada (max) (ECI 177.39) has no public price; showing highest-ECI priced model.</p>`
+        : "";
+      return `<p class="tip-value">${escapeHtml(lead.month)} · ${escapeHtml(lead.name)}</p><p>${escapeHtml(lead.org)} · ECI ${escapeHtml(lead.eci)}</p><p>${escapeHtml(lead.blend)}/1M blend (${escapeHtml(lead.input)} in / ${escapeHtml(lead.output)} out)</p><p>Led since ${escapeHtml(lead.since)}</p>${changes}${fallback}`;
     }
     if (lead.kind === "frontier") {
       const mark = lead.record ? "New top score" : "All models";
@@ -118,9 +120,16 @@
 
   function hide() {
     tip.hidden = true;
+    tip.classList.remove("leader-tip");
+    tip.style.maxHeight = "";
+    tip.style.overflow = "";
     openChart = null;
     openIndex = -1;
     document.querySelectorAll(".focus-dot, .focus-cross").forEach((mark) => mark.remove());
+    document.querySelectorAll(".leader-readout").forEach((panel) => {
+      panel.hidden = true;
+      panel.replaceChildren();
+    });
   }
 
   function show(chart, index) {
@@ -148,26 +157,43 @@
     const pointNote = point.lead ? "" : point.note ? `<p class="tip-note">${withLinks(point.note)}</p>` : "";
     const shownLinks = point.lead && point.lead.kind === "token" ? "" : pointLinks;
     const seriesIdLine = series.id ? `<p>Series ID: ${escapeHtml(series.id)}</p>` : "";
-    tip.innerHTML = point.lead && point.lead.kind === "frontier-leader"
-      ? `${head}<p>Units: ${escapeHtml(series.units || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>`
+    const leader = point.lead && point.lead.kind === "frontier-leader";
+    const readout = leader
+      ? `${head}<p>${link} · ${escapeHtml(series.updated || "")}</p>`
       : `${head}${stale}${pointNote}${shownLinks}<p>Units: ${escapeHtml(series.units || "")}</p>${seriesIdLine}<p>Frequency: ${escapeHtml(series.frequency || "")}</p><p>Last updated: ${escapeHtml(series.updated || "")}</p><p>Source: ${link}</p>${seriesNotes.map((note) => `<p class="tip-note">${withLinks(note)}</p>`).join("")}`;
-    tip.hidden = false;
-    const rect = svg.getBoundingClientRect();
-    const box = svg.viewBox.baseVal;
-    const px = rect.left + (point.x / box.width) * rect.width;
-    const py = rect.top + (point.y / box.height) * rect.height;
-    const width = Math.min(320, window.innerWidth - 16);
-    let left = px + 14;
-    if (left + width > window.innerWidth - 8) left = px - width - 14;
-    left = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - width - 8));
-    tip.style.width = `${width}px`;
-    tip.style.left = `${left}px`;
-    tip.style.top = `${Math.max(8, py + 16)}px`;
-    const tipRect = tip.getBoundingClientRect();
-    if (tipRect.bottom > window.innerHeight - 8) tip.style.top = `${Math.max(8, py - tipRect.height - 16)}px`;
-    const placed = tip.getBoundingClientRect();
-    if (placed.top < 8) tip.style.top = "8px";
-    if (placed.bottom > window.innerHeight - 8) tip.style.top = `${Math.max(8, window.innerHeight - placed.height - 8)}px`;
+    const dock = !!leader;
+    const panel = chart.querySelector(".leader-readout");
+    tip.classList.toggle("leader-tip", !!leader);
+    if (dock && panel) {
+      panel.hidden = false;
+      panel.innerHTML = readout;
+      tip.hidden = true;
+    } else {
+      if (panel) {
+        panel.hidden = true;
+        panel.replaceChildren();
+      }
+      tip.innerHTML = readout;
+      tip.hidden = false;
+      const rect = svg.getBoundingClientRect();
+      const box = svg.viewBox.baseVal;
+      const px = rect.left + (point.x / box.width) * rect.width;
+      const py = rect.top + (point.y / box.height) * rect.height;
+      const width = Math.min(leader ? 280 : 320, window.innerWidth - 16);
+      let left = px + 14;
+      if (left + width > window.innerWidth - 8) left = px - width - 14;
+      left = Math.min(Math.max(8, left), Math.max(8, window.innerWidth - width - 8));
+      tip.style.width = `${width}px`;
+      tip.style.maxHeight = leader ? "none" : "";
+      tip.style.overflow = leader ? "visible" : "";
+      tip.style.left = `${left}px`;
+      tip.style.top = `${Math.max(8, py + 16)}px`;
+      const tipRect = tip.getBoundingClientRect();
+      if (tipRect.bottom > window.innerHeight - 8) tip.style.top = `${Math.max(8, py - tipRect.height - 16)}px`;
+      const placed = tip.getBoundingClientRect();
+      if (placed.top < 8) tip.style.top = "8px";
+      if (placed.bottom > window.innerHeight - 8) tip.style.top = `${Math.max(8, window.innerHeight - placed.height - 8)}px`;
+    }
     document.querySelectorAll(".focus-dot, .focus-cross").forEach((mark) => mark.remove());
     const yAxis = svg.querySelector(".y-axis");
     const xAxis = svg.querySelector(".x-axis");

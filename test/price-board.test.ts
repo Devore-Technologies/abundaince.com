@@ -1686,7 +1686,7 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
       mobile: true,
     });
     await cdp.send("Page.navigate", { url });
-    await wait(600);
+    await waitForBoardReady(cdp);
     const result = await cdp.send("Runtime.evaluate", {
       expression: `(() => {
         const kpis = [...document.querySelectorAll(".economy")].map((card) => {
@@ -1829,6 +1829,22 @@ async function measureBoard(chromePath: string, url: string, width: number): Pro
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitForBoardReady(cdp: { send: (method: string, params?: object) => Promise<any> }): Promise<void> {
+  const deadline = Date.now() + 8_000;
+  while (Date.now() < deadline) {
+    const ready = await cdp.send("Runtime.evaluate", {
+      expression: `document.readyState === "complete" && !!document.querySelector("#board-search") && document.querySelectorAll(".ticker").length > 0`,
+      returnByValue: true,
+    });
+    if (ready.result?.value === true) {
+      await wait(50);
+      return;
+    }
+    await wait(100);
+  }
+  throw new Error("price board did not finish loading");
 }
 
 async function freePort(): Promise<number> {

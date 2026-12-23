@@ -617,16 +617,11 @@ export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { 
     return top + ((logMax - Math.log10(value)) / (logMax - logMin)) * plotHeight;
   };
 
-  const actualMin = Math.min(...values);
-  const actualMax = Math.max(...values);
-  const innerLog = logTicks(costDomain.min, costDomain.max).filter(
-    (tick) => tick > actualMin * 1.08 && tick < actualMax / 1.08,
-  );
-  const ticks = spaceLogTicks(actualMin, innerLog, actualMax, yOf);
+  const ticks = [5, 10, 20, 50, 70].filter((tick) => tick > costDomain.min && tick < costDomain.max);
   const grid = ticks
     .map((tick) => {
       const y = yOf(tick);
-      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(dollarAxis(tick))}</text>`;
+      return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(`$${tick}`)}</text>`;
     })
     .join("");
 
@@ -648,8 +643,8 @@ export function frontierLeadersToChart(leaders: FrontierLeadersFile, options: { 
       const x = xOf(row.as_of);
       const y = yOf(row.blend_per_million);
       const text = leaderDollar(row.blend_per_million);
-      const labelY = index === 0 ? y - 14 : index === anchors.length - 1 ? y + 20 : y - 12;
-      const dx = index === 0 ? 10 : index === anchors.length - 1 ? -12 : 0;
+      const labelY = index === 0 ? y + 18 : index === anchors.length - 1 ? y + 20 : y - 12;
+      const dx = index === 0 ? -2 : index === anchors.length - 1 ? -12 : 0;
       const anchor = index === 0 ? "start" : index === anchors.length - 1 ? "end" : "middle";
       return `<text class="leader-label" x="${(x + dx).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${anchor}" fill="${INK}" font-size="12" font-family="${FONT}">${escapeXml(text)}</text>`;
     })

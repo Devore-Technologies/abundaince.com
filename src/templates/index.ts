@@ -251,9 +251,9 @@ function leaderFigure(result: ChartResult, leaders: FrontierLeadersFile, sizeCla
           name: row.name,
           org: row.organization,
           eci: formatFull(row.eci),
-          input: row.input_per_million === null ? "no published price" : formatLeaderMoney(row.input_per_million),
-          output: row.output_per_million === null ? "no published price" : formatLeaderMoney(row.output_per_million),
-          blend: row.blend_per_million === null ? "no published price" : `${formatLeaderMoney(row.blend_per_million)} per 1M tokens`,
+          input: row.input_per_million === null ? "no published price" : formatLeaderCompact(row.input_per_million),
+          output: row.output_per_million === null ? "no published price" : formatLeaderCompact(row.output_per_million),
+          blend: row.blend_per_million === null ? "no published price" : formatLeaderCompact(row.blend_per_million),
           since: row.leader_since,
           changes: row.leader_changes_within_month,
           fallback: row.priced_fallback,
@@ -271,7 +271,7 @@ function leaderFigure(result: ChartResult, leaders: FrontierLeadersFile, sizeCla
     const links = row.sources.map((href) => `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>`).join("<br>");
     return `<tr><td>${escapeHtml(row.start)}</td><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.organization)}</td><td>${escapeHtml(formatFull(row.eci))}</td><td>${escapeHtml(price)}</td><td>${links || "—"}</td></tr>`;
   }).join("");
-  return `<figure class="chart leader-chart ${sizeClass}" data-snap="x" data-month-snap="1" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each month. Escape closes the tip.</p>${chartChrome(result)}${result.svg}${legendHtml(result.legend)}<p class="leader-badge">${escapeHtml(ADA_BADGE)}</p><script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p><p class="chart-tools">${csvButton()}</p><p><a href="/data/frontier-leaders.json">Data file</a></p><details class="notes leader-sources"><summary>All 27 leader changes &amp; sources</summary><div class="leader-table-wrap"><table class="leader-table"><thead><tr><th>Since</th><th>Model</th><th>Provider</th><th>ECI</th><th>Price</th><th>Sources</th></tr></thead><tbody>${rows}</tbody></table></div></details></figcaption></figure>`;
+  return `<figure class="chart leader-chart ${sizeClass}" data-snap="x" data-month-snap="1" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each month. Escape closes the tip.</p>${chartChrome(result)}${result.svg}<div class="leader-readout" hidden></div>${legendHtml(result.legend)}<p class="leader-badge"><span class="leader-badge-mark" aria-hidden="true"></span>${escapeHtml(ADA_BADGE)}</p><script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p><p class="chart-tools">${csvButton()}</p><p><a href="/data/frontier-leaders.json">Data file</a></p><details class="notes leader-sources"><summary>All 27 leader changes &amp; sources</summary><div class="leader-table-wrap"><table class="leader-table"><thead><tr><th>Since</th><th>Model</th><th>Provider</th><th>ECI</th><th>Price</th><th>Sources</th></tr></thead><tbody>${rows}</tbody></table></div></details></figcaption></figure>`;
 }
 
 function frontierChart(frontier: FrontierFile | null | undefined): string {
@@ -799,8 +799,9 @@ function indexedAiChart(transform: "level" | "yoy" | "mom" | "index100", seriesL
   return (transform === "index100" || transform === "level") && seriesList.some((series) => series.id.startsWith("llm-"));
 }
 
-function formatLeaderMoney(value: number): string {
+function formatLeaderCompact(value: number): string {
   if (Math.abs(value - 3.4375) < 1e-9) return "$3.4375";
+  if (Math.abs(value - Math.round(value)) < 1e-9) return `$${Math.round(value)}`;
   return `$${value.toFixed(2)}`;
 }
 
