@@ -143,7 +143,69 @@ describe("leading frontier prices", () => {
     assert.match(chart.svg, /2026/);
     assert.equal(chart.svg.includes("Davinci"), false);
     assert.ok(chart.legend.some((item) => item.label === "Year-end leading frontier"));
+    assert.ok(chart.legend.some((item) => item.label === "Monthly leader" && item.dots === true));
     assert.ok(chart.legend.some((item) => item.label === "Dec 2026 priced fallback" && item.outlined === true));
+  });
+
+  it("plots a monthly leader dot for every priced month inside the chart bounds", async () => {
+    const file = await readLeaders();
+    const priced = file.months.filter((row) => row.blend_per_million !== null);
+    assert.equal(priced.length, 46);
+    for (const size of [360, 720] as const) {
+      const chart = frontierLeadersToChart(file, { size });
+      const dots = [...chart.svg.matchAll(/<circle class="leader-month" cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)];
+      assert.equal(dots.length, priced.length, `${size}px monthly dots`);
+      const plotTop = Number(chart.svg.match(/data-plot-top="([\d.]+)"/)?.[1]);
+      const plotBottom = Number(chart.svg.match(/data-plot-bottom="([\d.]+)"/)?.[1]);
+      const left = size === 720 ? 64 : 58;
+      const right = size === 720 ? 36 : 22;
+      const plotRight = size - right;
+      assert.ok(Number.isFinite(plotTop) && Number.isFinite(plotBottom));
+      for (const [index, match] of dots.entries()) {
+        const cx = Number(match[1]);
+        const cy = Number(match[2]);
+        const r = Number(match[3]);
+        const row = priced[index];
+        assert.ok(row);
+        assert.equal(r, size === 720 ? 3 : 2.5);
+        assert.ok(cx - r >= left, `${row.month} ${size}px left`);
+        assert.ok(cx + r <= plotRight, `${row.month} ${size}px right`);
+        assert.ok(cy - r >= plotTop, `${row.month} ${size}px top ${cy} r=${r} plotTop=${plotTop}`);
+        assert.ok(cy + r <= plotBottom, `${row.month} ${size}px bottom ${cy} r=${r} plotBottom=${plotBottom}`);
+        const point = chart.points[index];
+        assert.ok(point);
+        assert.equal(point.modelId, row.month);
+        assert.equal(Number(point.x.toFixed(1)), cx);
+        assert.equal(Number(point.y.toFixed(1)), cy);
+      }
+      const monthAt = chart.svg.indexOf('class="leader-month"');
+      const lineAt = chart.svg.indexOf('class="leader-line"');
+      const yearAt = chart.svg.indexOf('class="leader-year');
+      assert.ok(monthAt >= 0 && lineAt > monthAt && yearAt > lineAt, `${size}px year-end marks sit on top of monthly dots`);
+      const blends = priced.map((row) => row.blend_per_million as number);
+      assert.equal(Math.min(...blends), 3.4375);
+      assert.equal(Math.max(...blends), 67.5);
+      const labels = [...chart.svg.matchAll(/<text class="leader-label" x="([\d.]+)" y="([\d.]+)" text-anchor="(start|middle|end)"[^>]*>([^<]+)<\/text>/g)];
+      assert.equal(labels.length, 4);
+      for (const label of labels) {
+        const text = label[4] ?? "";
+        const width = text.length * 12 * 0.64;
+        const x = Number(label[1]);
+        const y = Number(label[2]);
+        const anchor = label[3];
+        const leftEdge = anchor === "start" ? x : anchor === "end" ? x - width : x - width / 2;
+        const rightEdge = leftEdge + width;
+        const topEdge = y - 12;
+        const bottomEdge = y + 3;
+        for (const match of dots) {
+          const cx = Number(match[1]);
+          const cy = Number(match[2]);
+          const r = Number(match[3]);
+          const overlap = cx + r >= leftEdge && cx - r <= rightEdge && cy + r >= topEdge && cy - r <= bottomEdge;
+          assert.equal(overlap, false, `${size}px ${text} overlaps a monthly dot at ${cx},${cy}`);
+        }
+      }
+    }
   });
 
   it("puts the leading-frontier chart on Getting cheaper and keeps the GPT-3, GPT-4, and intelligence charts", async () => {
@@ -162,6 +224,9 @@ describe("leading frontier prices", () => {
     assert.ok(tokenAt >= 0 && leaderAt > tokenAt && intelAt > leaderAt);
     assert.match(ai.html, /highest ECI model on that date/);
     assert.match(ai.html, /cheapest model at a fixed score/);
+    assert.match(ai.html, /Small dots mark each month’s priced leader/);
+    assert.match(ai.html, /Monthly leader/);
+    assert.match(ai.html, /class="leader-month"/);
     assert.match(ai.html, /2020–2022 are left off this line/);
     assert.match(ai.html, /Highest-ECI priced; GPT-Ada \(ECI 177.39\) has no public price/);
     assert.match(ai.html, /not cost per task/);

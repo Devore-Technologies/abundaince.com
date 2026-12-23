@@ -219,7 +219,7 @@ function renderAi(lede: string, byId: Map<string, Series>, reference: Series | u
 
 function leaderChart(leaders: FrontierLeadersFile | null | undefined): string {
   if (!leaders || leaders.yearly_anchors.length !== 4) return "";
-  return `<h2>Leading frontier model price</h2><p class="lede">Leading frontier means the highest ECI model on that date. GPT-3 level and GPT-4 level mean the cheapest model at a fixed score. The line shows one year-end price. Hover or tap a month for that month’s leader.</p><p class="caption">Epoch ECI starts in February 2023, so 2020–2022 are left off this line. Davinci is not plotted as an ECI leader.</p><div class="chart-sizes">${leaderFigure(frontierLeadersToChart(leaders, { size: 360 }), leaders, "size-360")}${leaderFigure(frontierLeadersToChart(leaders, { size: 720 }), leaders, "size-720")}</div>`;
+  return `<h2>Leading frontier model price</h2><p class="lede">Leading frontier means the highest ECI model on that date. GPT-3 level and GPT-4 level mean the cheapest model at a fixed score. Small dots mark each month’s priced leader. The line connects the year-end prices. Hover or tap a month for that month’s leader.</p><p class="caption">Epoch ECI starts in February 2023, so 2020–2022 are left off this line. Davinci is not plotted as an ECI leader.</p><div class="chart-sizes">${leaderFigure(frontierLeadersToChart(leaders, { size: 360 }), leaders, "size-360")}${leaderFigure(frontierLeadersToChart(leaders, { size: 720 }), leaders, "size-720")}</div>`;
 }
 
 function leaderFigure(result: ChartResult, leaders: FrontierLeadersFile, sizeClass: string): string {
