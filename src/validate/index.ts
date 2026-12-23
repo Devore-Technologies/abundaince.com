@@ -2,7 +2,8 @@
 
 import { FAN_SPECS, SMARTPHONES_ID } from "../schema/index.ts";
 import { blendPrice } from "../llm/derive.ts";
-import type { FrontierModel, FrontierOmitted } from "../llm/types.ts";
+import { ADA_FALLBACK_NOTE, deriveLeaderMonths, deriveYearlyAnchors, monthsFrom } from "../llm/frontier-leaders.ts";
+import type { FrontierLeaderMonth, FrontierLeaderTransition, FrontierLeadersFile, FrontierModel, FrontierOmitted } from "../llm/types.ts";
 import { FREQUENCIES, SECTION_IDS, addMonths, isIsoDate } from "../schema/index.ts";
 
 const SERIES_KEYS = new Set([
@@ -315,6 +316,116 @@ export function validateFrontierFile(input: unknown): string[] {
     if (isNew !== event.flagged) {
       errors.push(`${event.id}: record_setter does not match a new all-time high ECI`);
     }
+  }
+  return errors;
+}
+
+export function validateFrontierLeadersFile(input: unknown): string[] {
+  const errors: string[] = [];
+  if (!isRecord(input)) return ["frontier leaders file is not an object"];
+  if (input.schema_version !== 1) errors.push("frontier-leaders: schema_version must be 1");
+  if (input.id !== "llm-frontier-leaders") errors.push("frontier-leaders: id must be llm-frontier-leaders");
+  requireText(errors, "frontier-leaders", "title", input.title);
+  requireText(errors, "frontier-leaders", "source_org", input.source_org);
+  requireUrl(errors, "frontier-leaders", input.source_url);
+  requireUrl(errors, "frontier-leaders", input.csv_url);
+  if (input.license !== "CC BY 4.0") errors.push("frontier-leaders: license must be CC BY 4.0");
+  requireUrl(errors, "frontier-leaders", input.license_url);
+  requireDate(errors, "frontier-leaders", "last_updated", input.last_updated);
+  if (input.last_updated !== "2026-12-22") errors.push("frontier-leaders: last_updated must be 2026-12-22");
+  requireText(errors, "frontier-leaders", "units", input.units);
+  requireText(errors, "frontier-leaders", "blend_formula", input.blend_formula);
+  if (typeof input.blend_formula === "string" && !/3 \* input \+ output/.test(input.blend_formula)) {
+    errors.push("frontier-leaders: blend_formula must be (3 * input + output) / 4");
+  }
+  requireText(errors, "frontier-leaders", "method_notes", input.method_notes);
+  if (!Array.isArray(input.transitions) || input.transitions.length !== 27) {
+    errors.push("frontier-leaders: transitions must list the 27 verified leader changes");
+    return errors;
+  }
+  if (!Array.isArray(input.months) || input.months.length !== 46) {
+    errors.push("frontier-leaders: months must cover 2023-03 through 2026-12");
+    return errors;
+  }
+  if (!Array.isArray(input.yearly_anchors) || input.yearly_anchors.length !== 4) {
+    errors.push("frontier-leaders: yearly_anchors must be the four year-end points");
+    return errors;
+  }
+
+  const transitions = input.transitions as FrontierLeaderTransition[];
+  for (const row of transitions) {
+    if (!isRecord(row)) {
+      errors.push("frontier-leaders: transition is not an object");
+      continue;
+    }
+    requireDate(errors, row.name || "transition", "start", row.start);
+    if (row.end !== null) requireDate(errors, row.name || "transition", "end", row.end);
+    requireText(errors, row.id_model_version || "transition", "name", row.name);
+    if (typeof row.eci !== "number" || !Number.isFinite(row.eci)) errors.push(`${row.name}: eci must be a finite number`);
+    if (row.price_status === "missing") {
+      if (row.input_per_million !== null || row.output_per_million !== null || row.blend_per_million !== null) {
+        errors.push(`${row.name}: missing price must stay null`);
+      }
+    } else if (row.price_status === "priced") {
+      if (typeof row.input_per_million !== "number" || typeof row.output_per_million !== "number" || typeof row.blend_per_million !== "number") {
+        errors.push(`${row.name}: priced leader must have input, output, and blend`);
+      } else {
+        const expected = Math.round(blendPrice(row.input_per_million, row.output_per_million) * 1_000_000) / 1_000_000;
+        if (Math.abs(row.blend_per_million - expected) > 1e-9) {
+          errors.push(`${row.name}: blend_per_million must equal (3 * input + output) / 4`);
+        }
+      }
+    } else {
+      errors.push(`${row.name}: price_status must be priced or missing`);
+    }
+    if (!Array.isArray(row.sources)) errors.push(`${row.name}: sources must be an array`);
+  }
+
+  const o1mini = transitions.find((row) => row.id_model_version === "o1-mini-2024-09-12_high");
+  if (!o1mini || o1mini.input_per_million !== 3 || o1mini.output_per_million !== 12 || o1mini.blend_per_million !== 5.25) {
+    errors.push("frontier-leaders: o1-mini must keep the in-effect $3/$12 price, blend $5.25");
+  }
+  const o3 = transitions.find((row) => row.id_model_version === "o3-2025-04-16_low");
+  if (!o3 || o3.input_per_million !== 10 || o3.output_per_million !== 40 || o3.blend_per_million !== 17.5) {
+    errors.push("frontier-leaders: o3 must keep the in-effect $10/$40 price, blend $17.50");
+  }
+
+  let derivedMonths: FrontierLeaderMonth[] = [];
+  try {
+    derivedMonths = deriveLeaderMonths(transitions);
+  } catch (error) {
+    errors.push(`frontier-leaders: ${error instanceof Error ? error.message : String(error)}`);
+    return errors;
+  }
+  const wantedMonths = monthsFrom();
+  const months = input.months as FrontierLeaderMonth[];
+  for (let index = 0; index < wantedMonths.length; index += 1) {
+    const got = months[index];
+    const expected = derivedMonths[index];
+    if (!got || !expected || got.month !== wantedMonths[index] || got.name !== expected.name || got.blend_per_million !== expected.blend_per_million) {
+      errors.push(`frontier-leaders: month ${wantedMonths[index]} does not match the transition lookup`);
+    }
+  }
+  const december = months.find((row) => row.month === "2026-12");
+  if (!december || december.capability_name !== "GPT-Ada (max)" || december.capability_price_status !== "missing" || december.name !== "GPT-6.3 Astra (max)" || december.priced_fallback !== true || december.blend_per_million !== 16) {
+    errors.push("frontier-leaders: December 2026 must mark GPT-Ada unpriced and show GPT-6.3 Astra as the priced fallback");
+  }
+  if (december && december.fallback_note !== ADA_FALLBACK_NOTE) {
+    errors.push("frontier-leaders: December 2026 fallback note is missing");
+  }
+
+  try {
+    const anchors = deriveYearlyAnchors(derivedMonths);
+    const stored = input.yearly_anchors as FrontierLeadersFile["yearly_anchors"];
+    for (let index = 0; index < anchors.length; index += 1) {
+      const got = stored[index];
+      const expected = anchors[index];
+      if (!got || !expected || got.year !== expected.year || got.name !== expected.name || got.blend_per_million !== expected.blend_per_million) {
+        errors.push(`frontier-leaders: yearly anchor ${expected?.year ?? index} does not match the month-end leader`);
+      }
+    }
+  } catch (error) {
+    errors.push(`frontier-leaders: ${error instanceof Error ? error.message : String(error)}`);
   }
   return errors;
 }

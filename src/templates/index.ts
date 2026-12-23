@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { longRunInflation, type LongRunInflation } from "../benchmark.ts";
-import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, frontierToChart, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
-import type { FrontierFile } from "../llm/types.ts";
+import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, frontierLeadersToChart, frontierToChart, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
+import { ADA_BADGE } from "../llm/frontier-leaders.ts";
+import type { FrontierFile, FrontierLeadersFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
 import { formatMonth } from "../schema/index.ts";
 import { renderRealInflation } from "./basket.ts";
@@ -90,7 +91,7 @@ export function renderSitemap(pages: readonly SitePage[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
-export function renderSite(series: Series[], frontier?: FrontierFile | null): SitePage[] {
+export function renderSite(series: Series[], frontier?: FrontierFile | null, leaders?: FrontierLeadersFile | null): SitePage[] {
   assertCatalog(series);
   const byId = new Map(series.map((item) => [item.id, item]));
   const reference = byId.get("cpi-u-headline");
@@ -110,7 +111,7 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null): Si
         title: section.title,
         current: section.id,
         path,
-        body: renderSection(section.id, byId, reference, frontier),
+        body: renderSection(section.id, byId, reference, frontier, leaders),
       }),
     });
   }
@@ -146,10 +147,10 @@ function longRunOption(cpi: Series | undefined): ChartOptions["longRun"] {
   return { rate: run.usedRate, label: run.label, note: run.note };
 }
 
-function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined, frontier?: FrontierFile | null): string {
+function renderSection(id: string, byId: Map<string, Series>, reference: Series | undefined, frontier?: FrontierFile | null, leaders?: FrontierLeadersFile | null): string {
   const section = SECTION_PAGES.find((item) => item.id === id);
   if (!section) return "";
-  if (id === "ai-deflation") return renderAi(section.lede, byId, reference, frontier);
+  if (id === "ai-deflation") return renderAi(section.lede, byId, reference, frontier, leaders);
   if (id === "cpi") return renderCpi(section.lede, byId, reference);
   if (id === "realflation") return `<section class="section section-realflation"><h1>Household prices</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderSinceGrid(byId)}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
   if (id === "housing") return `<section class="section section-housing" id="housing"><h1>Housing</h1><p class="lede">${escapeHtml(section.lede)}</p>${renderChangeSection(byId, "housing", "Since January 2020", "Percent change since January 2020. The quarterly new-home price is the same Census series as the monthly price, so the bars show the monthly one.", { answer: housingAnswer(byId) })}${renderMultipleGrid(section.seriesIds, byId, reference, byId.get("cpi-u-headline"))}</section>`;
@@ -180,7 +181,7 @@ function featuredTokenChart(byId: Map<string, Series>, reference: Series | undef
   );
 }
 
-function renderAi(lede: string, byId: Map<string, Series>, reference: Series | undefined, frontier?: FrontierFile | null): string {
+function renderAi(lede: string, byId: Map<string, Series>, reference: Series | undefined, frontier?: FrontierFile | null, leaders?: FrontierLeadersFile | null): string {
   const llm = [...byId.values()].filter((series) => series.id.startsWith("llm-price-") && series.status === "available");
   const token = [...byId.values()].filter((series) => series.id.startsWith("llm-token-") && series.id.endsWith("-blend") && series.status === "available");
   const domain = positiveDomain(token.length > 0 ? token : llm);
@@ -213,7 +214,64 @@ function renderAi(lede: string, byId: Map<string, Series>, reference: Series | u
   const soon = missing.length === 0
     ? ""
     : `<p class="soon"><strong>No public data yet.</strong> ${missing.map((series) => `<a href="/series/${escapeHtml(series.id)}/">${escapeHtml(series.title)}</a>`).join(", ")}.</p>`;
-  return `<section class="section section-ai-deflation" id="cheaper"><h1>Getting cheaper</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${frontierChart(frontier)}${otherGrid}${tokenGrid}<h2>${escapeHtml(epochHeading)}</h2>${grids}${taxChart}${soon}</section>`;
+  return `<section class="section section-ai-deflation" id="cheaper"><h1>Getting cheaper</h1><p class="lede">${escapeHtml(lede)}</p>${featuredChart}${leaderChart(leaders)}${frontierChart(frontier)}${otherGrid}${tokenGrid}<h2>${escapeHtml(epochHeading)}</h2>${grids}${taxChart}${soon}</section>`;
+}
+
+function leaderChart(leaders: FrontierLeadersFile | null | undefined): string {
+  if (!leaders || leaders.yearly_anchors.length !== 4) return "";
+  return `<h2>Leading frontier model price</h2><p class="lede">Leading frontier means the highest ECI model on that date. GPT-3 level and GPT-4 level mean the cheapest model at a fixed score. The line shows one year-end price. Hover or tap a month for that month’s leader.</p><p class="caption">Epoch ECI starts in February 2023, so 2020–2022 are left off this line. Davinci is not plotted as an ECI leader.</p><div class="chart-sizes">${leaderFigure(frontierLeadersToChart(leaders, { size: 360 }), leaders, "size-360")}${leaderFigure(frontierLeadersToChart(leaders, { size: 720 }), leaders, "size-720")}</div>`;
+}
+
+function leaderFigure(result: ChartResult, leaders: FrontierLeadersFile, sizeClass: string): string {
+  const payload = {
+    series: [{
+      name: leaders.title,
+      units: leaders.units,
+      id: leaders.id,
+      source: leaders.source_org,
+      url: leaders.source_url,
+      frequency: "monthly",
+      updated: leaders.last_updated,
+      stale: false,
+      notes: [leaders.method_notes],
+    }],
+    points: leaders.months.map((row, index) => {
+      const point = result.points[index];
+      return {
+        s: 0,
+        date: row.as_of,
+        value: row.blend_per_million,
+        x: point ? Math.round(point.x * 10) / 10 : 0,
+        y: point ? Math.round(point.y * 10) / 10 : 0,
+        modelId: row.month,
+        note: "",
+        lead: {
+          kind: "frontier-leader",
+          month: row.label,
+          name: row.name,
+          org: row.organization,
+          eci: formatFull(row.eci),
+          input: row.input_per_million === null ? "no published price" : formatLeaderCompact(row.input_per_million),
+          output: row.output_per_million === null ? "no published price" : formatLeaderCompact(row.output_per_million),
+          blend: row.blend_per_million === null ? "no published price" : formatLeaderCompact(row.blend_per_million),
+          since: row.leader_since,
+          changes: row.leader_changes_within_month,
+          fallback: row.priced_fallback,
+          fallbackNote: row.fallback_note,
+          capability: row.capability_name,
+        },
+      };
+    }),
+  };
+  const caption = `Source: Epoch AI Capabilities Index (CC BY 4.0) + archived vendor pricing pages (OpenAI, Anthropic, Google). Units: USD per 1M tokens, 3:1 input:output blend. Last updated ${leaders.last_updated}. List price per 1M tokens is not cost per task. Reasoning models emit hidden thinking tokens. o1-mini is shown at $3/$12, the official archived price in effect while it led, not the later $1.10/$4.40. o3 is shown at $10/$40, not the later $2/$8.`;
+  const rows = leaders.transitions.map((row) => {
+    const price = row.price_status === "missing"
+      ? "no published price"
+      : `${formatMoney(row.input_per_million ?? 0)} / ${formatMoney(row.output_per_million ?? 0)}, blend ${formatMoney(row.blend_per_million ?? 0)}`;
+    const links = row.sources.map((href) => `<a href="${escapeHtml(href)}">${escapeHtml(href)}</a>`).join("<br>");
+    return `<tr><td>${escapeHtml(row.start)}</td><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.organization)}</td><td>${escapeHtml(formatFull(row.eci))}</td><td>${escapeHtml(price)}</td><td>${links || "—"}</td></tr>`;
+  }).join("");
+  return `<figure class="chart leader-chart ${sizeClass}" data-snap="x" data-month-snap="1" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each month. Escape closes the tip.</p>${chartChrome(result)}${result.svg}<div class="leader-readout" hidden></div>${legendHtml(result.legend)}<p class="leader-badge"><span class="leader-badge-mark" aria-hidden="true"></span>${escapeHtml(ADA_BADGE)}</p><script type="application/json" class="chart-data">${jsonForScript(payload)}</script><figcaption><p class="caption">${escapeHtml(caption)}</p><p class="chart-tools">${csvButton()}</p><p><a href="/data/frontier-leaders.json">Data file</a></p><details class="notes leader-sources"><summary>All 27 leader changes &amp; sources</summary><div class="leader-table-wrap"><table class="leader-table"><thead><tr><th>Since</th><th>Model</th><th>Provider</th><th>ECI</th><th>Price</th><th>Sources</th></tr></thead><tbody>${rows}</tbody></table></div></details></figcaption></figure>`;
 }
 
 function frontierChart(frontier: FrontierFile | null | undefined): string {
@@ -739,6 +797,12 @@ function referenceCites(result: ChartResult, cpi: Series): string {
 
 function indexedAiChart(transform: "level" | "yoy" | "mom" | "index100", seriesList: Series[]): boolean {
   return (transform === "index100" || transform === "level") && seriesList.some((series) => series.id.startsWith("llm-"));
+}
+
+function formatLeaderCompact(value: number): string {
+  if (Math.abs(value - 3.4375) < 1e-9) return "$3.4375";
+  if (Math.abs(value - Math.round(value)) < 1e-9) return `$${Math.round(value)}`;
+  return `$${value.toFixed(2)}`;
 }
 
 function formatMoney(value: number): string {

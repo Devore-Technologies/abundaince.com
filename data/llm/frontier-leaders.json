@@ -1,0 +1,1741 @@
+{
+  "schema_version": 1,
+  "id": "llm-frontier-leaders",
+  "title": "Leading frontier model price",
+  "source_org": "Epoch AI Capabilities Index + archived vendor pricing pages (OpenAI, Anthropic, Google)",
+  "source_url": "https://epoch.ai/eci",
+  "csv_url": "https://epoch.ai/data/benchmarked_models.csv",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "last_updated": "2026-12-22",
+  "units": "USD per 1M tokens, 3:1 input:output blend",
+  "blend_formula": "(3 * input + output) / 4",
+  "method_notes": "Leading frontier means the highest ECI model on that date. GPT-3 level and GPT-4 level mean the cheapest model at a fixed score. Epoch ECI starts in February 2023, so 2020–2022 are left off this line. Davinci is not plotted as an ECI leader. Prices are the official archived list prices in effect while each model led. o1-mini is $3/$12, not the later $1.10/$4.40. o3 is $10/$40, not the later $2/$8. The blend is (3 × input + output) / 4. A missing price is left missing. December 2026 is as of 2026-12-22: GPT-Ada (max) leads on ECI with no public price, so the plotted point is the highest-ECI priced model, GPT-6.3 Astra (max). List price per 1M tokens is not cost per task, because reasoning models emit hidden thinking tokens. Credit Epoch AI under CC BY 4.0.",
+  "yearly_anchors": [
+    {
+      "year": 2023,
+      "as_of": "2023-12-31",
+      "name": "GPT-4 Turbo Preview (Nov 2023)",
+      "id_model_version": "gpt-4-1106-preview",
+      "organization": "OpenAI",
+      "eci": 124.98,
+      "leader_since": "2023-11-06",
+      "input_per_million": 10,
+      "output_per_million": 30,
+      "blend_per_million": 15,
+      "priced_fallback": false,
+      "fallback_note": ""
+    },
+    {
+      "year": 2024,
+      "as_of": "2024-12-31",
+      "name": "o1 (high)",
+      "id_model_version": "o1-2024-12-17_high",
+      "organization": "OpenAI",
+      "eci": 141.05,
+      "leader_since": "2024-12-17",
+      "input_per_million": 15,
+      "output_per_million": 60,
+      "blend_per_million": 26.25,
+      "priced_fallback": false,
+      "fallback_note": ""
+    },
+    {
+      "year": 2025,
+      "as_of": "2025-12-31",
+      "name": "GPT-5.2 Pro",
+      "id_model_version": "gpt-5.2-pro-2025-12-11_xhigh",
+      "organization": "OpenAI",
+      "eci": 157.15,
+      "leader_since": "2025-12-11",
+      "input_per_million": 21,
+      "output_per_million": 168,
+      "blend_per_million": 57.75,
+      "priced_fallback": false,
+      "fallback_note": ""
+    },
+    {
+      "year": 2026,
+      "as_of": "2026-12-22",
+      "name": "GPT-6.3 Astra (max)",
+      "id_model_version": "gpt-6.3-astra_max",
+      "organization": "OpenAI",
+      "eci": 174.75,
+      "leader_since": "2026-12-11",
+      "input_per_million": 8,
+      "output_per_million": 40,
+      "blend_per_million": 16,
+      "priced_fallback": true,
+      "fallback_note": "Highest-ECI priced; GPT-Ada (ECI 177.39) has no public price"
+    }
+  ],
+  "transitions": [
+    {
+      "start": "2023-02-24",
+      "end": "2023-03-14",
+      "name": "LLaMA-65B",
+      "id_model_version": "LLaMA-65B",
+      "organization": "Meta AI",
+      "eci": 100.72,
+      "input_per_million": null,
+      "output_per_million": null,
+      "blend_per_million": null,
+      "price_status": "missing",
+      "sources": [],
+      "note": "Open weights, no official API price."
+    },
+    {
+      "start": "2023-03-14",
+      "end": "2023-11-06",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2023-11-06",
+      "end": "2024-02-29",
+      "name": "GPT-4 Turbo Preview (Nov 2023)",
+      "id_model_version": "gpt-4-1106-preview",
+      "organization": "OpenAI",
+      "eci": 124.98,
+      "input_per_million": 10,
+      "output_per_million": 30,
+      "blend_per_million": 15,
+      "price_status": "priced",
+      "sources": [
+        "https://openai.com/index/new-models-and-developer-products-announced-at-devday/",
+        "https://web.archive.org/web/20231130101621/https://openai.com/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2024-02-29",
+      "end": "2024-04-09",
+      "name": "Claude 3 Opus",
+      "id_model_version": "claude-3-opus-20240229",
+      "organization": "Anthropic",
+      "eci": 125.94,
+      "input_per_million": 15,
+      "output_per_million": 75,
+      "blend_per_million": 30,
+      "price_status": "priced",
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-family",
+        "https://web.archive.org/web/20240304143754/https://anthropic.com/api"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2024-04-09",
+      "end": "2024-05-13",
+      "name": "GPT-4 Turbo (Apr 2024)",
+      "id_model_version": "gpt-4-turbo-2024-04-09",
+      "organization": "OpenAI",
+      "eci": 126.26,
+      "input_per_million": 10,
+      "output_per_million": 30,
+      "blend_per_million": 15,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20240427231923/https://openai.com/pricing",
+        "https://web.archive.org/web/20240502185457/https://openai.com/api/pricing/"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2024-05-13",
+      "end": "2024-06-20",
+      "name": "GPT-4o (May 2024)",
+      "id_model_version": "gpt-4o-2024-05-13",
+      "organization": "OpenAI",
+      "eci": 128.58,
+      "input_per_million": 5,
+      "output_per_million": 15,
+      "blend_per_million": 7.5,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20240601154721/https://openai.com/api/pricing/"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2024-06-20",
+      "end": "2024-09-12",
+      "name": "Claude 3.5 Sonnet (Jun 2024)",
+      "id_model_version": "claude-3-5-sonnet-20240620",
+      "organization": "Anthropic",
+      "eci": 130,
+      "input_per_million": 3,
+      "output_per_million": 15,
+      "blend_per_million": 6,
+      "price_status": "priced",
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-5-sonnet",
+        "https://web.archive.org/web/20240620172520/https://anthropic.com/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2024-09-12",
+      "end": "2024-12-17",
+      "name": "o1-mini (high)",
+      "id_model_version": "o1-mini-2024-09-12_high",
+      "organization": "OpenAI",
+      "eci": 135.2,
+      "input_per_million": 3,
+      "output_per_million": 12,
+      "blend_per_million": 5.25,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20240930055209/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20241026125426/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250109100914/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250201145921/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/o1-mini"
+      ],
+      "note": "In-effect price while leading was $3/$12, not the later $1.10/$4.40 cut."
+    },
+    {
+      "start": "2024-12-17",
+      "end": "2025-02-24",
+      "name": "o1 (high)",
+      "id_model_version": "o1-2024-12-17_high",
+      "organization": "OpenAI",
+      "eci": 141.05,
+      "input_per_million": 15,
+      "output_per_million": 60,
+      "blend_per_million": 26.25,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20250109100914/https://openai.com/api/pricing/"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2025-02-24",
+      "end": "2025-03-25",
+      "name": "Claude 3.7 Sonnet",
+      "id_model_version": "claude-3-7-sonnet-20250219",
+      "organization": "Anthropic",
+      "eci": 141.29,
+      "input_per_million": 3,
+      "output_per_million": 15,
+      "blend_per_million": 6,
+      "price_status": "priced",
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-7-sonnet",
+        "https://web.archive.org/web/20250228132859/https://anthropic.com/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2025-03-25",
+      "end": "2025-03-31",
+      "name": "Gemini 2.5 Pro Exp (Mar 2025)",
+      "id_model_version": "gemini-2.5-pro-exp-03-25",
+      "organization": "Google DeepMind",
+      "eci": 144.28,
+      "input_per_million": null,
+      "output_per_million": null,
+      "blend_per_million": null,
+      "price_status": "missing",
+      "sources": [
+        "https://blog.google/technology/google-deepmind/gemini-model-thinking-updates-march-2025/",
+        "https://web.archive.org/web/20250401004436/https://ai.google.dev/gemini-api/docs/pricing"
+      ],
+      "note": "Experimental free or rate-limited access. No published API price."
+    },
+    {
+      "start": "2025-03-31",
+      "end": "2025-04-16",
+      "name": "Gemini 2.5 Pro Preview (Mar 2025)",
+      "id_model_version": "gemini-2.5-pro-preview-03-25",
+      "organization": "Google DeepMind",
+      "eci": 144.28,
+      "input_per_million": 1.25,
+      "output_per_million": 10,
+      "blend_per_million": 3.4375,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20250421235600/https://ai.google.dev/gemini-api/docs/pricing",
+        "https://web.archive.org/web/20250506015835/https://ai.google.dev/gemini-api/docs/pricing"
+      ],
+      "note": "Price verified late via the 2025-04-21 snapshot."
+    },
+    {
+      "start": "2025-04-16",
+      "end": "2025-06-10",
+      "name": "o3 (low)",
+      "id_model_version": "o3-2025-04-16_low",
+      "organization": "OpenAI",
+      "eci": 146.9,
+      "input_per_million": 10,
+      "output_per_million": 40,
+      "blend_per_million": 17.5,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20250430193406/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250604013615/https://openai.com/api/pricing/"
+      ],
+      "note": "In-effect price while leading was $10/$40, not the later $2/$8 cut on 2025-06-10."
+    },
+    {
+      "start": "2025-06-10",
+      "end": "2025-08-07",
+      "name": "o3-pro",
+      "id_model_version": "o3-pro-2025-06-10_high",
+      "organization": "OpenAI",
+      "eci": 147.32,
+      "input_per_million": 20,
+      "output_per_million": 80,
+      "blend_per_million": 35,
+      "price_status": "priced",
+      "sources": [
+        "https://developers.openai.com/api/docs/models/o3-pro",
+        "https://epoch.ai/data/benchmarked_models.csv",
+        "https://web.archive.org/web/20251231000159/https://platform.openai.com/docs/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2025-08-07",
+      "end": "2025-10-07",
+      "name": "GPT-5 (high)",
+      "id_model_version": "gpt-5-2025-08-07_high",
+      "organization": "OpenAI",
+      "eci": 150,
+      "input_per_million": 1.25,
+      "output_per_million": 10,
+      "blend_per_million": 3.4375,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20251004182904/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/gpt-5"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2025-10-07",
+      "end": "2025-11-18",
+      "name": "GPT-5 Pro",
+      "id_model_version": "gpt-5-pro-2025-10-06_high",
+      "organization": "OpenAI",
+      "eci": 151.48,
+      "input_per_million": 15,
+      "output_per_million": 120,
+      "blend_per_million": 41.25,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20251014095925/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/gpt-5-pro"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2025-11-18",
+      "end": "2025-12-11",
+      "name": "Gemini 3 Pro Preview",
+      "id_model_version": "gemini-3-pro-preview",
+      "organization": "Google DeepMind",
+      "eci": 152.67,
+      "input_per_million": 2,
+      "output_per_million": 12,
+      "blend_per_million": 4.5,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20251123161325/https://ai.google.dev/gemini-api/docs/pricing",
+        "https://web.archive.org/web/20251206112346/https://ai.google.dev/gemini-api/docs/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2025-12-11",
+      "end": "2026-03-05",
+      "name": "GPT-5.2 Pro",
+      "id_model_version": "gpt-5.2-pro-2025-12-11_xhigh",
+      "organization": "OpenAI",
+      "eci": 157.15,
+      "input_per_million": 21,
+      "output_per_million": 168,
+      "blend_per_million": 57.75,
+      "price_status": "priced",
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-2/",
+        "https://web.archive.org/web/20251213043633/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20260102012016/https://openai.com/api/pricing/"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-03-05",
+      "end": "2026-04-23",
+      "name": "GPT-5.4 Pro (xhigh)",
+      "id_model_version": "gpt-5.4-pro-2026-03-05_xhigh",
+      "organization": "OpenAI",
+      "eci": 160.25,
+      "input_per_million": 30,
+      "output_per_million": 180,
+      "blend_per_million": 67.5,
+      "price_status": "priced",
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-4/",
+        "https://web.archive.org/web/20260328175324/https://developers.openai.com/api/docs/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-04-23",
+      "end": "2026-06-09",
+      "name": "GPT-5.5 Pro (xhigh)",
+      "id_model_version": "gpt-5.5-pro_xhigh",
+      "organization": "OpenAI",
+      "eci": 162.96,
+      "input_per_million": 30,
+      "output_per_million": 180,
+      "blend_per_million": 67.5,
+      "price_status": "priced",
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-5/",
+        "https://web.archive.org/web/20260503061320/https://developers.openai.com/api/docs/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-06-09",
+      "end": "2026-07-24",
+      "name": "Claude Fable 5 (max)",
+      "id_model_version": "claude-fable-5_max",
+      "organization": "Anthropic",
+      "eci": 163.64,
+      "input_per_million": 10,
+      "output_per_million": 50,
+      "blend_per_million": 20,
+      "price_status": "priced",
+      "sources": [
+        "https://www.anthropic.com/news/claude-fable-5-mythos-5",
+        "https://web.archive.org/web/20260610071545/https://platform.claude.com/docs/en/about-claude/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-07-24",
+      "end": "2026-09-01",
+      "name": "Claude Opus 5 (max)",
+      "id_model_version": "claude-opus-5_max",
+      "organization": "Anthropic",
+      "eci": 164.25,
+      "input_per_million": 5,
+      "output_per_million": 25,
+      "blend_per_million": 10,
+      "price_status": "priced",
+      "sources": [
+        "https://www.anthropic.com/news/claude-opus-5",
+        "https://web.archive.org/web/20260801200108/https://platform.claude.com/docs/en/about-claude/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-09-01",
+      "end": "2026-09-03",
+      "name": "Claude Fable 5.1 (max)",
+      "id_model_version": "claude-fable-5-1_max",
+      "organization": "Anthropic",
+      "eci": 166.24,
+      "input_per_million": 10,
+      "output_per_million": 50,
+      "blend_per_million": 20,
+      "price_status": "priced",
+      "sources": [
+        "https://www.anthropic.com/claude-fable-and-mythos-5-1",
+        "https://web.archive.org/web/20260930195546/https://platform.claude.com/docs/en/about-claude/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-09-03",
+      "end": "2026-11-09",
+      "name": "GPT-6 Astra (max)",
+      "id_model_version": "gpt-6-astra_max",
+      "organization": "OpenAI",
+      "eci": 169.43,
+      "input_per_million": 10,
+      "output_per_million": 50,
+      "blend_per_million": 20,
+      "price_status": "priced",
+      "sources": [
+        "https://web.archive.org/web/20260930103048/https://developers.openai.com/api/docs/pricing",
+        "https://web.archive.org/web/20261101133115/https://developers.openai.com/api/docs/pricing",
+        "https://developers.openai.com/api/docs/models/gpt-6-astra"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-11-09",
+      "end": "2026-12-11",
+      "name": "Claude Fable 5.2 (max)",
+      "id_model_version": "claude-fable-5-2_max",
+      "organization": "Anthropic",
+      "eci": 172.11,
+      "input_per_million": 8,
+      "output_per_million": 40,
+      "blend_per_million": 16,
+      "price_status": "priced",
+      "sources": [
+        "https://www.anthropic.com/claude-fable-and-mythos-5-2",
+        "https://platform.claude.com/docs/en/about-claude/pricing"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-12-11",
+      "end": "2026-12-21",
+      "name": "GPT-6.3 Astra (max)",
+      "id_model_version": "gpt-6.3-astra_max",
+      "organization": "OpenAI",
+      "eci": 174.75,
+      "input_per_million": 8,
+      "output_per_million": 40,
+      "blend_per_million": 16,
+      "price_status": "priced",
+      "sources": [
+        "https://openai.com/index/introducing-gpt-6-3-astra/",
+        "https://developers.openai.com/api/docs/pricing",
+        "https://developers.openai.com/api/docs/models"
+      ],
+      "note": ""
+    },
+    {
+      "start": "2026-12-21",
+      "end": null,
+      "name": "GPT-Ada (max)",
+      "id_model_version": "gpt-ada_max",
+      "organization": "OpenAI",
+      "eci": 177.39,
+      "input_per_million": null,
+      "output_per_million": null,
+      "blend_per_million": null,
+      "price_status": "missing",
+      "sources": [
+        "https://openai.com/index/voyager",
+        "https://epoch.ai/data/benchmarked_models.csv"
+      ],
+      "note": "Limited access. No public API price."
+    }
+  ],
+  "months": [
+    {
+      "month": "2023-03",
+      "as_of": "2023-03-31",
+      "label": "Mar 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2023-03-14 GPT-4 (Mar 2023)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-04",
+      "as_of": "2023-04-30",
+      "label": "Apr 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-05",
+      "as_of": "2023-05-31",
+      "label": "May 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-06",
+      "as_of": "2023-06-30",
+      "label": "Jun 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-07",
+      "as_of": "2023-07-31",
+      "label": "Jul 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-08",
+      "as_of": "2023-08-31",
+      "label": "Aug 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-09",
+      "as_of": "2023-09-30",
+      "label": "Sep 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-10",
+      "as_of": "2023-10-31",
+      "label": "Oct 2023",
+      "capability_name": "GPT-4 (Mar 2023)",
+      "capability_id": "gpt-4-0314",
+      "capability_organization": "OpenAI",
+      "capability_eci": 122.76,
+      "capability_price_status": "priced",
+      "name": "GPT-4 (Mar 2023)",
+      "id_model_version": "gpt-4-0314",
+      "organization": "OpenAI",
+      "eci": 122.76,
+      "leader_since": "2023-03-14",
+      "input_per_million": 30,
+      "output_per_million": 60,
+      "blend_per_million": 37.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20230401063613/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-11",
+      "as_of": "2023-11-30",
+      "label": "Nov 2023",
+      "capability_name": "GPT-4 Turbo Preview (Nov 2023)",
+      "capability_id": "gpt-4-1106-preview",
+      "capability_organization": "OpenAI",
+      "capability_eci": 124.98,
+      "capability_price_status": "priced",
+      "name": "GPT-4 Turbo Preview (Nov 2023)",
+      "id_model_version": "gpt-4-1106-preview",
+      "organization": "OpenAI",
+      "eci": 124.98,
+      "leader_since": "2023-11-06",
+      "input_per_million": 10,
+      "output_per_million": 30,
+      "blend_per_million": 15,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2023-11-06 GPT-4 Turbo Preview (Nov 2023)"
+      ],
+      "sources": [
+        "https://openai.com/index/new-models-and-developer-products-announced-at-devday/",
+        "https://web.archive.org/web/20231130101621/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2023-12",
+      "as_of": "2023-12-31",
+      "label": "Dec 2023",
+      "capability_name": "GPT-4 Turbo Preview (Nov 2023)",
+      "capability_id": "gpt-4-1106-preview",
+      "capability_organization": "OpenAI",
+      "capability_eci": 124.98,
+      "capability_price_status": "priced",
+      "name": "GPT-4 Turbo Preview (Nov 2023)",
+      "id_model_version": "gpt-4-1106-preview",
+      "organization": "OpenAI",
+      "eci": 124.98,
+      "leader_since": "2023-11-06",
+      "input_per_million": 10,
+      "output_per_million": 30,
+      "blend_per_million": 15,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://openai.com/index/new-models-and-developer-products-announced-at-devday/",
+        "https://web.archive.org/web/20231130101621/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2024-01",
+      "as_of": "2024-01-31",
+      "label": "Jan 2024",
+      "capability_name": "GPT-4 Turbo Preview (Nov 2023)",
+      "capability_id": "gpt-4-1106-preview",
+      "capability_organization": "OpenAI",
+      "capability_eci": 124.98,
+      "capability_price_status": "priced",
+      "name": "GPT-4 Turbo Preview (Nov 2023)",
+      "id_model_version": "gpt-4-1106-preview",
+      "organization": "OpenAI",
+      "eci": 124.98,
+      "leader_since": "2023-11-06",
+      "input_per_million": 10,
+      "output_per_million": 30,
+      "blend_per_million": 15,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://openai.com/index/new-models-and-developer-products-announced-at-devday/",
+        "https://web.archive.org/web/20231130101621/https://openai.com/pricing"
+      ]
+    },
+    {
+      "month": "2024-02",
+      "as_of": "2024-02-29",
+      "label": "Feb 2024",
+      "capability_name": "Claude 3 Opus",
+      "capability_id": "claude-3-opus-20240229",
+      "capability_organization": "Anthropic",
+      "capability_eci": 125.94,
+      "capability_price_status": "priced",
+      "name": "Claude 3 Opus",
+      "id_model_version": "claude-3-opus-20240229",
+      "organization": "Anthropic",
+      "eci": 125.94,
+      "leader_since": "2024-02-29",
+      "input_per_million": 15,
+      "output_per_million": 75,
+      "blend_per_million": 30,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2024-02-29 Claude 3 Opus"
+      ],
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-family",
+        "https://web.archive.org/web/20240304143754/https://anthropic.com/api"
+      ]
+    },
+    {
+      "month": "2024-03",
+      "as_of": "2024-03-31",
+      "label": "Mar 2024",
+      "capability_name": "Claude 3 Opus",
+      "capability_id": "claude-3-opus-20240229",
+      "capability_organization": "Anthropic",
+      "capability_eci": 125.94,
+      "capability_price_status": "priced",
+      "name": "Claude 3 Opus",
+      "id_model_version": "claude-3-opus-20240229",
+      "organization": "Anthropic",
+      "eci": 125.94,
+      "leader_since": "2024-02-29",
+      "input_per_million": 15,
+      "output_per_million": 75,
+      "blend_per_million": 30,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-family",
+        "https://web.archive.org/web/20240304143754/https://anthropic.com/api"
+      ]
+    },
+    {
+      "month": "2024-04",
+      "as_of": "2024-04-30",
+      "label": "Apr 2024",
+      "capability_name": "GPT-4 Turbo (Apr 2024)",
+      "capability_id": "gpt-4-turbo-2024-04-09",
+      "capability_organization": "OpenAI",
+      "capability_eci": 126.26,
+      "capability_price_status": "priced",
+      "name": "GPT-4 Turbo (Apr 2024)",
+      "id_model_version": "gpt-4-turbo-2024-04-09",
+      "organization": "OpenAI",
+      "eci": 126.26,
+      "leader_since": "2024-04-09",
+      "input_per_million": 10,
+      "output_per_million": 30,
+      "blend_per_million": 15,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2024-04-09 GPT-4 Turbo (Apr 2024)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20240427231923/https://openai.com/pricing",
+        "https://web.archive.org/web/20240502185457/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2024-05",
+      "as_of": "2024-05-31",
+      "label": "May 2024",
+      "capability_name": "GPT-4o (May 2024)",
+      "capability_id": "gpt-4o-2024-05-13",
+      "capability_organization": "OpenAI",
+      "capability_eci": 128.58,
+      "capability_price_status": "priced",
+      "name": "GPT-4o (May 2024)",
+      "id_model_version": "gpt-4o-2024-05-13",
+      "organization": "OpenAI",
+      "eci": 128.58,
+      "leader_since": "2024-05-13",
+      "input_per_million": 5,
+      "output_per_million": 15,
+      "blend_per_million": 7.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2024-05-13 GPT-4o (May 2024)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20240601154721/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2024-06",
+      "as_of": "2024-06-30",
+      "label": "Jun 2024",
+      "capability_name": "Claude 3.5 Sonnet (Jun 2024)",
+      "capability_id": "claude-3-5-sonnet-20240620",
+      "capability_organization": "Anthropic",
+      "capability_eci": 130,
+      "capability_price_status": "priced",
+      "name": "Claude 3.5 Sonnet (Jun 2024)",
+      "id_model_version": "claude-3-5-sonnet-20240620",
+      "organization": "Anthropic",
+      "eci": 130,
+      "leader_since": "2024-06-20",
+      "input_per_million": 3,
+      "output_per_million": 15,
+      "blend_per_million": 6,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2024-06-20 Claude 3.5 Sonnet (Jun 2024)"
+      ],
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-5-sonnet",
+        "https://web.archive.org/web/20240620172520/https://anthropic.com/pricing"
+      ]
+    },
+    {
+      "month": "2024-07",
+      "as_of": "2024-07-31",
+      "label": "Jul 2024",
+      "capability_name": "Claude 3.5 Sonnet (Jun 2024)",
+      "capability_id": "claude-3-5-sonnet-20240620",
+      "capability_organization": "Anthropic",
+      "capability_eci": 130,
+      "capability_price_status": "priced",
+      "name": "Claude 3.5 Sonnet (Jun 2024)",
+      "id_model_version": "claude-3-5-sonnet-20240620",
+      "organization": "Anthropic",
+      "eci": 130,
+      "leader_since": "2024-06-20",
+      "input_per_million": 3,
+      "output_per_million": 15,
+      "blend_per_million": 6,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-5-sonnet",
+        "https://web.archive.org/web/20240620172520/https://anthropic.com/pricing"
+      ]
+    },
+    {
+      "month": "2024-08",
+      "as_of": "2024-08-31",
+      "label": "Aug 2024",
+      "capability_name": "Claude 3.5 Sonnet (Jun 2024)",
+      "capability_id": "claude-3-5-sonnet-20240620",
+      "capability_organization": "Anthropic",
+      "capability_eci": 130,
+      "capability_price_status": "priced",
+      "name": "Claude 3.5 Sonnet (Jun 2024)",
+      "id_model_version": "claude-3-5-sonnet-20240620",
+      "organization": "Anthropic",
+      "eci": 130,
+      "leader_since": "2024-06-20",
+      "input_per_million": 3,
+      "output_per_million": 15,
+      "blend_per_million": 6,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-5-sonnet",
+        "https://web.archive.org/web/20240620172520/https://anthropic.com/pricing"
+      ]
+    },
+    {
+      "month": "2024-09",
+      "as_of": "2024-09-30",
+      "label": "Sep 2024",
+      "capability_name": "o1-mini (high)",
+      "capability_id": "o1-mini-2024-09-12_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 135.2,
+      "capability_price_status": "priced",
+      "name": "o1-mini (high)",
+      "id_model_version": "o1-mini-2024-09-12_high",
+      "organization": "OpenAI",
+      "eci": 135.2,
+      "leader_since": "2024-09-12",
+      "input_per_million": 3,
+      "output_per_million": 12,
+      "blend_per_million": 5.25,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2024-09-12 o1-mini (high)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20240930055209/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20241026125426/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250109100914/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250201145921/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/o1-mini"
+      ]
+    },
+    {
+      "month": "2024-10",
+      "as_of": "2024-10-31",
+      "label": "Oct 2024",
+      "capability_name": "o1-mini (high)",
+      "capability_id": "o1-mini-2024-09-12_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 135.2,
+      "capability_price_status": "priced",
+      "name": "o1-mini (high)",
+      "id_model_version": "o1-mini-2024-09-12_high",
+      "organization": "OpenAI",
+      "eci": 135.2,
+      "leader_since": "2024-09-12",
+      "input_per_million": 3,
+      "output_per_million": 12,
+      "blend_per_million": 5.25,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20240930055209/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20241026125426/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250109100914/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250201145921/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/o1-mini"
+      ]
+    },
+    {
+      "month": "2024-11",
+      "as_of": "2024-11-30",
+      "label": "Nov 2024",
+      "capability_name": "o1-mini (high)",
+      "capability_id": "o1-mini-2024-09-12_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 135.2,
+      "capability_price_status": "priced",
+      "name": "o1-mini (high)",
+      "id_model_version": "o1-mini-2024-09-12_high",
+      "organization": "OpenAI",
+      "eci": 135.2,
+      "leader_since": "2024-09-12",
+      "input_per_million": 3,
+      "output_per_million": 12,
+      "blend_per_million": 5.25,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20240930055209/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20241026125426/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250109100914/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250201145921/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/o1-mini"
+      ]
+    },
+    {
+      "month": "2024-12",
+      "as_of": "2024-12-31",
+      "label": "Dec 2024",
+      "capability_name": "o1 (high)",
+      "capability_id": "o1-2024-12-17_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 141.05,
+      "capability_price_status": "priced",
+      "name": "o1 (high)",
+      "id_model_version": "o1-2024-12-17_high",
+      "organization": "OpenAI",
+      "eci": 141.05,
+      "leader_since": "2024-12-17",
+      "input_per_million": 15,
+      "output_per_million": 60,
+      "blend_per_million": 26.25,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2024-12-17 o1 (high)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20250109100914/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2025-01",
+      "as_of": "2025-01-31",
+      "label": "Jan 2025",
+      "capability_name": "o1 (high)",
+      "capability_id": "o1-2024-12-17_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 141.05,
+      "capability_price_status": "priced",
+      "name": "o1 (high)",
+      "id_model_version": "o1-2024-12-17_high",
+      "organization": "OpenAI",
+      "eci": 141.05,
+      "leader_since": "2024-12-17",
+      "input_per_million": 15,
+      "output_per_million": 60,
+      "blend_per_million": 26.25,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20250109100914/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2025-02",
+      "as_of": "2025-02-28",
+      "label": "Feb 2025",
+      "capability_name": "Claude 3.7 Sonnet",
+      "capability_id": "claude-3-7-sonnet-20250219",
+      "capability_organization": "Anthropic",
+      "capability_eci": 141.29,
+      "capability_price_status": "priced",
+      "name": "Claude 3.7 Sonnet",
+      "id_model_version": "claude-3-7-sonnet-20250219",
+      "organization": "Anthropic",
+      "eci": 141.29,
+      "leader_since": "2025-02-24",
+      "input_per_million": 3,
+      "output_per_million": 15,
+      "blend_per_million": 6,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-02-24 Claude 3.7 Sonnet"
+      ],
+      "sources": [
+        "https://www.anthropic.com/news/claude-3-7-sonnet",
+        "https://web.archive.org/web/20250228132859/https://anthropic.com/pricing"
+      ]
+    },
+    {
+      "month": "2025-03",
+      "as_of": "2025-03-31",
+      "label": "Mar 2025",
+      "capability_name": "Gemini 2.5 Pro Preview (Mar 2025)",
+      "capability_id": "gemini-2.5-pro-preview-03-25",
+      "capability_organization": "Google DeepMind",
+      "capability_eci": 144.28,
+      "capability_price_status": "priced",
+      "name": "Gemini 2.5 Pro Preview (Mar 2025)",
+      "id_model_version": "gemini-2.5-pro-preview-03-25",
+      "organization": "Google DeepMind",
+      "eci": 144.28,
+      "leader_since": "2025-03-31",
+      "input_per_million": 1.25,
+      "output_per_million": 10,
+      "blend_per_million": 3.4375,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-03-25 Gemini 2.5 Pro Exp (Mar 2025)",
+        "2025-03-31 Gemini 2.5 Pro Preview (Mar 2025)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20250421235600/https://ai.google.dev/gemini-api/docs/pricing",
+        "https://web.archive.org/web/20250506015835/https://ai.google.dev/gemini-api/docs/pricing"
+      ]
+    },
+    {
+      "month": "2025-04",
+      "as_of": "2025-04-30",
+      "label": "Apr 2025",
+      "capability_name": "o3 (low)",
+      "capability_id": "o3-2025-04-16_low",
+      "capability_organization": "OpenAI",
+      "capability_eci": 146.9,
+      "capability_price_status": "priced",
+      "name": "o3 (low)",
+      "id_model_version": "o3-2025-04-16_low",
+      "organization": "OpenAI",
+      "eci": 146.9,
+      "leader_since": "2025-04-16",
+      "input_per_million": 10,
+      "output_per_million": 40,
+      "blend_per_million": 17.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-04-16 o3 (low)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20250430193406/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250604013615/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2025-05",
+      "as_of": "2025-05-31",
+      "label": "May 2025",
+      "capability_name": "o3 (low)",
+      "capability_id": "o3-2025-04-16_low",
+      "capability_organization": "OpenAI",
+      "capability_eci": 146.9,
+      "capability_price_status": "priced",
+      "name": "o3 (low)",
+      "id_model_version": "o3-2025-04-16_low",
+      "organization": "OpenAI",
+      "eci": 146.9,
+      "leader_since": "2025-04-16",
+      "input_per_million": 10,
+      "output_per_million": 40,
+      "blend_per_million": 17.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20250430193406/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20250604013615/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2025-06",
+      "as_of": "2025-06-30",
+      "label": "Jun 2025",
+      "capability_name": "o3-pro",
+      "capability_id": "o3-pro-2025-06-10_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 147.32,
+      "capability_price_status": "priced",
+      "name": "o3-pro",
+      "id_model_version": "o3-pro-2025-06-10_high",
+      "organization": "OpenAI",
+      "eci": 147.32,
+      "leader_since": "2025-06-10",
+      "input_per_million": 20,
+      "output_per_million": 80,
+      "blend_per_million": 35,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-06-10 o3-pro"
+      ],
+      "sources": [
+        "https://developers.openai.com/api/docs/models/o3-pro",
+        "https://epoch.ai/data/benchmarked_models.csv",
+        "https://web.archive.org/web/20251231000159/https://platform.openai.com/docs/pricing"
+      ]
+    },
+    {
+      "month": "2025-07",
+      "as_of": "2025-07-31",
+      "label": "Jul 2025",
+      "capability_name": "o3-pro",
+      "capability_id": "o3-pro-2025-06-10_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 147.32,
+      "capability_price_status": "priced",
+      "name": "o3-pro",
+      "id_model_version": "o3-pro-2025-06-10_high",
+      "organization": "OpenAI",
+      "eci": 147.32,
+      "leader_since": "2025-06-10",
+      "input_per_million": 20,
+      "output_per_million": 80,
+      "blend_per_million": 35,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://developers.openai.com/api/docs/models/o3-pro",
+        "https://epoch.ai/data/benchmarked_models.csv",
+        "https://web.archive.org/web/20251231000159/https://platform.openai.com/docs/pricing"
+      ]
+    },
+    {
+      "month": "2025-08",
+      "as_of": "2025-08-31",
+      "label": "Aug 2025",
+      "capability_name": "GPT-5 (high)",
+      "capability_id": "gpt-5-2025-08-07_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 150,
+      "capability_price_status": "priced",
+      "name": "GPT-5 (high)",
+      "id_model_version": "gpt-5-2025-08-07_high",
+      "organization": "OpenAI",
+      "eci": 150,
+      "leader_since": "2025-08-07",
+      "input_per_million": 1.25,
+      "output_per_million": 10,
+      "blend_per_million": 3.4375,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-08-07 GPT-5 (high)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20251004182904/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/gpt-5"
+      ]
+    },
+    {
+      "month": "2025-09",
+      "as_of": "2025-09-30",
+      "label": "Sep 2025",
+      "capability_name": "GPT-5 (high)",
+      "capability_id": "gpt-5-2025-08-07_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 150,
+      "capability_price_status": "priced",
+      "name": "GPT-5 (high)",
+      "id_model_version": "gpt-5-2025-08-07_high",
+      "organization": "OpenAI",
+      "eci": 150,
+      "leader_since": "2025-08-07",
+      "input_per_million": 1.25,
+      "output_per_million": 10,
+      "blend_per_million": 3.4375,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20251004182904/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/gpt-5"
+      ]
+    },
+    {
+      "month": "2025-10",
+      "as_of": "2025-10-31",
+      "label": "Oct 2025",
+      "capability_name": "GPT-5 Pro",
+      "capability_id": "gpt-5-pro-2025-10-06_high",
+      "capability_organization": "OpenAI",
+      "capability_eci": 151.48,
+      "capability_price_status": "priced",
+      "name": "GPT-5 Pro",
+      "id_model_version": "gpt-5-pro-2025-10-06_high",
+      "organization": "OpenAI",
+      "eci": 151.48,
+      "leader_since": "2025-10-07",
+      "input_per_million": 15,
+      "output_per_million": 120,
+      "blend_per_million": 41.25,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-10-07 GPT-5 Pro"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20251014095925/https://openai.com/api/pricing/",
+        "https://developers.openai.com/api/docs/models/gpt-5-pro"
+      ]
+    },
+    {
+      "month": "2025-11",
+      "as_of": "2025-11-30",
+      "label": "Nov 2025",
+      "capability_name": "Gemini 3 Pro Preview",
+      "capability_id": "gemini-3-pro-preview",
+      "capability_organization": "Google DeepMind",
+      "capability_eci": 152.67,
+      "capability_price_status": "priced",
+      "name": "Gemini 3 Pro Preview",
+      "id_model_version": "gemini-3-pro-preview",
+      "organization": "Google DeepMind",
+      "eci": 152.67,
+      "leader_since": "2025-11-18",
+      "input_per_million": 2,
+      "output_per_million": 12,
+      "blend_per_million": 4.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-11-18 Gemini 3 Pro Preview"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20251123161325/https://ai.google.dev/gemini-api/docs/pricing",
+        "https://web.archive.org/web/20251206112346/https://ai.google.dev/gemini-api/docs/pricing"
+      ]
+    },
+    {
+      "month": "2025-12",
+      "as_of": "2025-12-31",
+      "label": "Dec 2025",
+      "capability_name": "GPT-5.2 Pro",
+      "capability_id": "gpt-5.2-pro-2025-12-11_xhigh",
+      "capability_organization": "OpenAI",
+      "capability_eci": 157.15,
+      "capability_price_status": "priced",
+      "name": "GPT-5.2 Pro",
+      "id_model_version": "gpt-5.2-pro-2025-12-11_xhigh",
+      "organization": "OpenAI",
+      "eci": 157.15,
+      "leader_since": "2025-12-11",
+      "input_per_million": 21,
+      "output_per_million": 168,
+      "blend_per_million": 57.75,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2025-12-11 GPT-5.2 Pro"
+      ],
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-2/",
+        "https://web.archive.org/web/20251213043633/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20260102012016/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2026-01",
+      "as_of": "2026-01-31",
+      "label": "Jan 2026",
+      "capability_name": "GPT-5.2 Pro",
+      "capability_id": "gpt-5.2-pro-2025-12-11_xhigh",
+      "capability_organization": "OpenAI",
+      "capability_eci": 157.15,
+      "capability_price_status": "priced",
+      "name": "GPT-5.2 Pro",
+      "id_model_version": "gpt-5.2-pro-2025-12-11_xhigh",
+      "organization": "OpenAI",
+      "eci": 157.15,
+      "leader_since": "2025-12-11",
+      "input_per_million": 21,
+      "output_per_million": 168,
+      "blend_per_million": 57.75,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-2/",
+        "https://web.archive.org/web/20251213043633/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20260102012016/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2026-02",
+      "as_of": "2026-02-28",
+      "label": "Feb 2026",
+      "capability_name": "GPT-5.2 Pro",
+      "capability_id": "gpt-5.2-pro-2025-12-11_xhigh",
+      "capability_organization": "OpenAI",
+      "capability_eci": 157.15,
+      "capability_price_status": "priced",
+      "name": "GPT-5.2 Pro",
+      "id_model_version": "gpt-5.2-pro-2025-12-11_xhigh",
+      "organization": "OpenAI",
+      "eci": 157.15,
+      "leader_since": "2025-12-11",
+      "input_per_million": 21,
+      "output_per_million": 168,
+      "blend_per_million": 57.75,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-2/",
+        "https://web.archive.org/web/20251213043633/https://openai.com/api/pricing/",
+        "https://web.archive.org/web/20260102012016/https://openai.com/api/pricing/"
+      ]
+    },
+    {
+      "month": "2026-03",
+      "as_of": "2026-03-31",
+      "label": "Mar 2026",
+      "capability_name": "GPT-5.4 Pro (xhigh)",
+      "capability_id": "gpt-5.4-pro-2026-03-05_xhigh",
+      "capability_organization": "OpenAI",
+      "capability_eci": 160.25,
+      "capability_price_status": "priced",
+      "name": "GPT-5.4 Pro (xhigh)",
+      "id_model_version": "gpt-5.4-pro-2026-03-05_xhigh",
+      "organization": "OpenAI",
+      "eci": 160.25,
+      "leader_since": "2026-03-05",
+      "input_per_million": 30,
+      "output_per_million": 180,
+      "blend_per_million": 67.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2026-03-05 GPT-5.4 Pro (xhigh)"
+      ],
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-4/",
+        "https://web.archive.org/web/20260328175324/https://developers.openai.com/api/docs/pricing"
+      ]
+    },
+    {
+      "month": "2026-04",
+      "as_of": "2026-04-30",
+      "label": "Apr 2026",
+      "capability_name": "GPT-5.5 Pro (xhigh)",
+      "capability_id": "gpt-5.5-pro_xhigh",
+      "capability_organization": "OpenAI",
+      "capability_eci": 162.96,
+      "capability_price_status": "priced",
+      "name": "GPT-5.5 Pro (xhigh)",
+      "id_model_version": "gpt-5.5-pro_xhigh",
+      "organization": "OpenAI",
+      "eci": 162.96,
+      "leader_since": "2026-04-23",
+      "input_per_million": 30,
+      "output_per_million": 180,
+      "blend_per_million": 67.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2026-04-23 GPT-5.5 Pro (xhigh)"
+      ],
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-5/",
+        "https://web.archive.org/web/20260503061320/https://developers.openai.com/api/docs/pricing"
+      ]
+    },
+    {
+      "month": "2026-05",
+      "as_of": "2026-05-31",
+      "label": "May 2026",
+      "capability_name": "GPT-5.5 Pro (xhigh)",
+      "capability_id": "gpt-5.5-pro_xhigh",
+      "capability_organization": "OpenAI",
+      "capability_eci": 162.96,
+      "capability_price_status": "priced",
+      "name": "GPT-5.5 Pro (xhigh)",
+      "id_model_version": "gpt-5.5-pro_xhigh",
+      "organization": "OpenAI",
+      "eci": 162.96,
+      "leader_since": "2026-04-23",
+      "input_per_million": 30,
+      "output_per_million": 180,
+      "blend_per_million": 67.5,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://openai.com/index/introducing-gpt-5-5/",
+        "https://web.archive.org/web/20260503061320/https://developers.openai.com/api/docs/pricing"
+      ]
+    },
+    {
+      "month": "2026-06",
+      "as_of": "2026-06-30",
+      "label": "Jun 2026",
+      "capability_name": "Claude Fable 5 (max)",
+      "capability_id": "claude-fable-5_max",
+      "capability_organization": "Anthropic",
+      "capability_eci": 163.64,
+      "capability_price_status": "priced",
+      "name": "Claude Fable 5 (max)",
+      "id_model_version": "claude-fable-5_max",
+      "organization": "Anthropic",
+      "eci": 163.64,
+      "leader_since": "2026-06-09",
+      "input_per_million": 10,
+      "output_per_million": 50,
+      "blend_per_million": 20,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2026-06-09 Claude Fable 5 (max)"
+      ],
+      "sources": [
+        "https://www.anthropic.com/news/claude-fable-5-mythos-5",
+        "https://web.archive.org/web/20260610071545/https://platform.claude.com/docs/en/about-claude/pricing"
+      ]
+    },
+    {
+      "month": "2026-07",
+      "as_of": "2026-07-31",
+      "label": "Jul 2026",
+      "capability_name": "Claude Opus 5 (max)",
+      "capability_id": "claude-opus-5_max",
+      "capability_organization": "Anthropic",
+      "capability_eci": 164.25,
+      "capability_price_status": "priced",
+      "name": "Claude Opus 5 (max)",
+      "id_model_version": "claude-opus-5_max",
+      "organization": "Anthropic",
+      "eci": 164.25,
+      "leader_since": "2026-07-24",
+      "input_per_million": 5,
+      "output_per_million": 25,
+      "blend_per_million": 10,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2026-07-24 Claude Opus 5 (max)"
+      ],
+      "sources": [
+        "https://www.anthropic.com/news/claude-opus-5",
+        "https://web.archive.org/web/20260801200108/https://platform.claude.com/docs/en/about-claude/pricing"
+      ]
+    },
+    {
+      "month": "2026-08",
+      "as_of": "2026-08-31",
+      "label": "Aug 2026",
+      "capability_name": "Claude Opus 5 (max)",
+      "capability_id": "claude-opus-5_max",
+      "capability_organization": "Anthropic",
+      "capability_eci": 164.25,
+      "capability_price_status": "priced",
+      "name": "Claude Opus 5 (max)",
+      "id_model_version": "claude-opus-5_max",
+      "organization": "Anthropic",
+      "eci": 164.25,
+      "leader_since": "2026-07-24",
+      "input_per_million": 5,
+      "output_per_million": 25,
+      "blend_per_million": 10,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://www.anthropic.com/news/claude-opus-5",
+        "https://web.archive.org/web/20260801200108/https://platform.claude.com/docs/en/about-claude/pricing"
+      ]
+    },
+    {
+      "month": "2026-09",
+      "as_of": "2026-09-30",
+      "label": "Sep 2026",
+      "capability_name": "GPT-6 Astra (max)",
+      "capability_id": "gpt-6-astra_max",
+      "capability_organization": "OpenAI",
+      "capability_eci": 169.43,
+      "capability_price_status": "priced",
+      "name": "GPT-6 Astra (max)",
+      "id_model_version": "gpt-6-astra_max",
+      "organization": "OpenAI",
+      "eci": 169.43,
+      "leader_since": "2026-09-03",
+      "input_per_million": 10,
+      "output_per_million": 50,
+      "blend_per_million": 20,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2026-09-01 Claude Fable 5.1 (max)",
+        "2026-09-03 GPT-6 Astra (max)"
+      ],
+      "sources": [
+        "https://web.archive.org/web/20260930103048/https://developers.openai.com/api/docs/pricing",
+        "https://web.archive.org/web/20261101133115/https://developers.openai.com/api/docs/pricing",
+        "https://developers.openai.com/api/docs/models/gpt-6-astra"
+      ]
+    },
+    {
+      "month": "2026-10",
+      "as_of": "2026-10-31",
+      "label": "Oct 2026",
+      "capability_name": "GPT-6 Astra (max)",
+      "capability_id": "gpt-6-astra_max",
+      "capability_organization": "OpenAI",
+      "capability_eci": 169.43,
+      "capability_price_status": "priced",
+      "name": "GPT-6 Astra (max)",
+      "id_model_version": "gpt-6-astra_max",
+      "organization": "OpenAI",
+      "eci": 169.43,
+      "leader_since": "2026-09-03",
+      "input_per_million": 10,
+      "output_per_million": 50,
+      "blend_per_million": 20,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [],
+      "sources": [
+        "https://web.archive.org/web/20260930103048/https://developers.openai.com/api/docs/pricing",
+        "https://web.archive.org/web/20261101133115/https://developers.openai.com/api/docs/pricing",
+        "https://developers.openai.com/api/docs/models/gpt-6-astra"
+      ]
+    },
+    {
+      "month": "2026-11",
+      "as_of": "2026-11-30",
+      "label": "Nov 2026",
+      "capability_name": "Claude Fable 5.2 (max)",
+      "capability_id": "claude-fable-5-2_max",
+      "capability_organization": "Anthropic",
+      "capability_eci": 172.11,
+      "capability_price_status": "priced",
+      "name": "Claude Fable 5.2 (max)",
+      "id_model_version": "claude-fable-5-2_max",
+      "organization": "Anthropic",
+      "eci": 172.11,
+      "leader_since": "2026-11-09",
+      "input_per_million": 8,
+      "output_per_million": 40,
+      "blend_per_million": 16,
+      "priced_fallback": false,
+      "fallback_note": "",
+      "leader_changes_within_month": [
+        "2026-11-09 Claude Fable 5.2 (max)"
+      ],
+      "sources": [
+        "https://www.anthropic.com/claude-fable-and-mythos-5-2",
+        "https://platform.claude.com/docs/en/about-claude/pricing"
+      ]
+    },
+    {
+      "month": "2026-12",
+      "as_of": "2026-12-22",
+      "label": "Dec 2026",
+      "capability_name": "GPT-Ada (max)",
+      "capability_id": "gpt-ada_max",
+      "capability_organization": "OpenAI",
+      "capability_eci": 177.39,
+      "capability_price_status": "missing",
+      "name": "GPT-6.3 Astra (max)",
+      "id_model_version": "gpt-6.3-astra_max",
+      "organization": "OpenAI",
+      "eci": 174.75,
+      "leader_since": "2026-12-11",
+      "input_per_million": 8,
+      "output_per_million": 40,
+      "blend_per_million": 16,
+      "priced_fallback": true,
+      "fallback_note": "GPT-Ada (max) (ECI 177.39, OpenAI) leads with no public API price (limited access); showing highest-ECI priced model GPT-6.3 Astra (max) ($8/$40, $16.00 blend, ECI 174.75)",
+      "leader_changes_within_month": [
+        "2026-12-11 GPT-6.3 Astra (max)",
+        "2026-12-21 GPT-Ada (max)"
+      ],
+      "sources": [
+        "https://openai.com/index/introducing-gpt-6-3-astra/",
+        "https://developers.openai.com/api/docs/pricing",
+        "https://developers.openai.com/api/docs/models"
+      ]
+    }
+  ]
+}
