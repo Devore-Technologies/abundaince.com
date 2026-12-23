@@ -231,10 +231,10 @@ describe("subtitle CPI matches default readout CPI", () => {
 
 describe("expanded chart CSS and script guards", () => {
   it("pins board theme tokens, clips the crosshair, and uses :focus-visible instead of :focus rings", () => {
-    assert.match(stylesheet, /:root \{[\s\S]*--chart-surface:\s*#FFFFFF/);
-    assert.match(stylesheet, /:root \{[\s\S]*--ink:\s*#141413/);
-    assert.match(stylesheet, /:root \{[\s\S]*--muted:\s*#57534E/);
-    assert.match(stylesheet, /html\[data-theme="dark"\] \{[\s\S]*--chart-surface:\s*#1C1B19/);
+    assert.match(stylesheet, /:root \{[\s\S]*--chart-surface:\s*#ffffff/);
+    assert.match(stylesheet, /:root \{[\s\S]*--ink:\s*#26251e/);
+    assert.match(stylesheet, /:root \{[\s\S]*--muted:\s*#57544c/);
+    assert.match(stylesheet, /html\[data-theme="dark"\] \{[\s\S]*--chart-surface:\s*#26251e/);
     assert.match(stylesheet, /\.board-chart-card \.chart-sizes \{[\s\S]*overflow:\s*hidden/);
     assert.match(stylesheet, /body\.board \.ticker-drawer figure\.chart \{[\s\S]*overflow:\s*hidden/);
     assert.match(stylesheet, /body\.board \.board-legend[\s\S]*color:\s*var\(--ink\)/);

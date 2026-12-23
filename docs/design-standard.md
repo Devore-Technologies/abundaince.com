@@ -1,10 +1,10 @@
 # Devore Technologies UI/UX standard
 
-Use this for abundAInce. The wordmark, palette, and voice in `docs/brand.md` still apply. No webfonts and no font CDN. Headlines use the system serif stack (Iowan Old Style, Palatino, Georgia). Body, numbers, and chart labels use the system sans stack (ui-sans-serif, system-ui, Segoe UI).
+Use this for abundAInce. The wordmark, palette, and voice in `docs/brand.md` still apply. The visual language follows `DESIGN.md`, including the `abundAInce.com Adaptations` section. No webfonts and no font CDN. Display, body, and chart labels use the system sans stack (`system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`). Dates, percentages, prices, source metadata, and kickers use the system mono stack (`ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`) with tabular numbers. Display sits at weight 400 with `-0.03em` tracking and `1.1` line-height.
 
 ## Phone first
 
-Design the 360px chart and the 390px page first. A second layout at 720px appears only when the viewport is at least 800px wide, so a chart is never scaled below the size it was drawn. Body padding is 12px under 800px. Primary actions stay easy to tap. At 390px the section nav is a single row of borderless text links with a hairline bottom rule. Do not hide overflow behind a scrollbar with no cue.
+Design the 360px chart and the 390px page first. A second layout at 720px appears only when the viewport is at least 800px wide, so a chart is never scaled below the size it was drawn. Body padding is 12px under 800px. Content caps at 1200px. Primary actions stay easy to tap, with tap targets at least 44px on mobile. At 390px the section nav is a single row of borderless text links with a hairline bottom rule. `html` and `body` use `overflow-x: clip` and `overscroll-behavior-x: none`. Do not hide overflow behind a scrollbar with no cue.
 
 ## Answer first
 
@@ -28,43 +28,47 @@ Write about an 8th-grade reading level. Short sentences. Name the thing, then th
 
 ## Type scale
 
-| Use | Size |
+| Use | Size / weight |
 |---|---|
-| Body | 1.05rem |
-| Chart title | 16px |
+| Body | 1.05rem, weight 400 |
+| Chart title | 16px, weight 600 |
 | Chart labels, ticks, line names | 12px minimum, and not scaled with the SVG |
-| Answer number | 2rem |
-| Page title | 2.15rem, 2.5rem from 720px |
+| Answer number | 2rem, weight 500, tabular mono |
+| Page title | 2.15rem, 2.5rem from 720px, weight 400, `-0.03em`, line-height 1.1 |
 
 ## Color tokens
 
-Contrast is the WCAG ratio, measured against the paper. Default is light. Dark is an explicit toggle, not `prefers-color-scheme`.
+Contrast is the WCAG ratio, measured against the paper. Default is light. Dark is an explicit toggle, not `prefers-color-scheme`. Brand orange is scarce and is not a chart encoding color.
 
-Light paper `#FAF8F4`:
-
-| Token | Hex | Ratio |
-|---|---|---|
-| Ink | `#141413` | 16.58 |
-| Muted | `#57534E` | 7.06 |
-| Abundance | `#0369A1` | 5.69 |
-| Scarcity | `#C2410C` | 5.27 |
-| Line 1 | `#04261C` | 15.12 |
-| Line 2 | `#1F7A62` | 4.89 |
-
-Line 1 against line 2 is 3.09.
-
-Dark paper `#141413`:
+Light paper `#f7f7f4`:
 
 | Token | Hex | Ratio |
 |---|---|---|
-| Ink | `#F5F2EB` | 16.22 |
-| Muted | `#A8A29E` | 7.55 |
-| Abundance | `#38BDF8` | 8.59 |
-| Scarcity | `#FB923C` | 8.13 |
-| Line 1 | `#5EE0B5` | 10.87 |
-| Line 2 | `#1F7A62` | 3.42 |
+| Ink | `#26251e` | 14.33 |
+| Body | `#5a5852` | 6.63 |
+| Muted | `#57544c` | 7.04 |
+| Abundance | `#0369A1` | 5.53 |
+| Scarcity | `#C2410C` | 4.82 |
+| Link | `#b83800` | 5.43 |
+| Line 1 | `#04261C` | 15.06 |
+| Line 2 | `#1F7A62` | 4.87 |
 
-Line 1 against line 2 is 3.19. Body text uses ink. A line color under 4.5:1 is for the stroke, not for a sentence. Cards are flat: `1px solid` hairline borders and no `box-shadow`.
+Line 1 against line 2 is 3.09. Cursor muted `#807d72` is not used for text: it is 3.84:1 on this canvas.
+
+Dark paper `#1c1b16`, cards `#26251e`:
+
+| Token | Hex | Ratio on canvas |
+|---|---|---|
+| Ink | `#f3f2ed` | 15.38 |
+| Body | `#c9c5b8` | 9.99 |
+| Muted | `#b7b3a6` | 8.22 |
+| Abundance | `#38BDF8` | 8.05 |
+| Scarcity | `#FB923C` | 7.62 |
+| Link | `#ffb080` | 8.4 |
+| Line 1 | `#e8fff4` | 16.46 |
+| Line 2 | `#2f9e7c` | 5.18 |
+
+Line 1 against line 2 is 3.18. Body text uses ink or body. Chart lines and links clear 4.5:1. Cards are flat: `1px solid` hairline borders, `12px` card radius, `8px` control radius, and no `box-shadow`.
 
 Charts that add the Fed reference use a separate trio, `--plot-1`, `--plot-2`, and `--ref`. Each pair clears 3:1. On light paper the reference stroke is `#B4AEA8` (1.93 against the paper). On dark paper the comparison stroke is `#42403E` (1.76 against the paper). Those two strokes stay named in the legend and use their own dash. They are not used for a sentence.
 

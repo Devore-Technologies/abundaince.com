@@ -6,31 +6,34 @@ The site tracks what got cheaper and what got more expensive. The voice is hopef
 
 Deep editorial cobalt means a price fell (`▼`, `−`). Burnt terracotta means a price rose (`▲`, `+`). Gray is headline CPI when it is drawn as the comparison. Arrows and signs carry the same meaning, so the chart is readable without color.
 
-Light is the default (`data-theme="light"`), on paper `#FAF8F4`:
+Light is the default (`data-theme="light"`), on warm cream `#f7f7f4`:
 
 | Role | Hex | Contrast on paper |
 |---|---|---|
-| Ink | `#141413` | 16.6:1 |
-| Muted text | `#57534E` | 7.1:1 |
-| Abundance (▼ cheaper) | `#0369A1` | 5.7:1 |
-| Scarcity (▲ pricier) | `#C2410C` | 5.3:1 |
-| CPI line | `#5C6770` | 5.0:1 |
+| Ink | `#26251e` | 14.3:1 |
+| Body | `#5a5852` | 6.6:1 |
+| Muted text | `#57544c` | 7.0:1 |
+| Abundance (▼ cheaper) | `#0369A1` | 5.5:1 |
+| Scarcity (▲ pricier) | `#C2410C` | 4.8:1 |
+| Link | `#b83800` | 5.4:1 |
+| Brand orange | `#f54e00` | scarce accent, not a chart stroke |
+| CPI line | `#5C6770` | 5.4:1 |
 | Card | `#FFFFFF` |  |
-| Grid and rules | `#E5E0D8` |  |
+| Grid and rules | `#e6e5e0` |  |
 
-Dark mode is optional (`data-theme="dark"`), not automatic from `prefers-color-scheme`. A compact icon toggle in the header persists the choice in `localStorage` and can be overridden with `?theme=dark` or `?theme=light`. Dark paper `#141413`, cards `#1C1B19`, ink `#F5F2EB`, muted `#A8A29E`, abundance `#38BDF8`, scarcity `#FB923C`, rules `#2E2C28`. Cards stay flat: `1px` hairline borders and no drop shadows.
+Dark mode is optional (`data-theme="dark"`), not automatic from `prefers-color-scheme`. A compact icon toggle in the header persists the choice in `localStorage` and can be overridden with `?theme=dark` or `?theme=light`. Dark paper `#1c1b16`, cards `#26251e`, ink `#f3f2ed`, muted `#b7b3a6`, abundance `#38BDF8`, scarcity `#FB923C`, rules `#3f3c34`. Cards stay flat: `1px` hairline borders, `12px` radius, and no drop shadows.
 
 Charts use these as CSS variables (`--abundance`, `--scarcity`, `--cpi-line`, `--ink`, `--slate`, `--grid`) so the same SVG follows the theme.
 
 ## Type
 
-No webfonts and no font CDN. Headlines and the wordmark use the system serif stack: Iowan Old Style, Palatino, Georgia. Body, numbers, and chart labels use the system sans stack: ui-sans-serif, system-ui, Segoe UI. Big numbers are tabular.
+No webfonts and no font CDN. Headlines, the wordmark, body, and chart labels use the system sans stack: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`. Display sits at weight 400 with `-0.03em` tracking. Dates, percentages, prices, source metadata, and kickers use `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`. Big numbers are tabular.
 
 ## Logo
 
 The mark is a 32-pixel geometric drawing: a warm sun, a price line stepping down, and a two-stroke sprout. Use it in one color each for the sun (scarcity), the line (ink), and the sprout (abundance). Do not add a gradient, a shadow, or a second metaphor.
 
-The wordmark is abundAInce, with AI in the abundance color: abund**AI**nce. Do not spell it Abundance or Abundaince in the header.
+The wordmark is abundAInce, with AI in the brand orange: abund**AI**nce. Do not spell it Abundance or Abundaince in the header. Orange stays scarce and is not the cheaper/pricier encoding.
 
 The favicon is `src/brand/favicon.svg`. The share image is `src/brand/og.png`, 1200 by 630, with the mark, the wordmark, and the tagline on the paper background.
 

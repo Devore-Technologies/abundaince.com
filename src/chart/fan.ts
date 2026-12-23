@@ -67,7 +67,7 @@ export interface FanPayload {
   plot: { left: number; right: number; top: number; bottom: number; width: number; height: number };
 }
 
-const FONT = "ui-sans-serif, system-ui, sans-serif";
+const FONT = "system-ui, sans-serif";
 const MUTED = "var(--muted)";
 const GRID = "var(--grid)";
 const FASTER = "var(--scarcity)";
