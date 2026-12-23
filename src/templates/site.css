@@ -2460,7 +2460,8 @@ body.board footer {
 .real-inflation {
   box-sizing: border-box;
   background: var(--paper);
-  padding: 1.6rem 12px 2rem;
+  border-top: 1px solid var(--line);
+  padding: 1.6rem 12px 2.5rem;
 }
 
 .real-inflation-inner {
@@ -2848,6 +2849,10 @@ body.board footer {
 }
 
 @media (min-width: 768px) {
+  .real-inflation {
+    padding: 2rem 1.5rem 3rem;
+  }
+
   .real-inflation h2 {
     font-size: 1.55rem;
   }

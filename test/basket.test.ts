@@ -138,7 +138,7 @@ describe("household basket math", () => {
 });
 
 describe("household inflation card", () => {
-  it("renders household-only chips under the Price Board, with live percents and no AI tokens", async () => {
+  it("renders household-only chips as the last home section, with live percents and no AI tokens", async () => {
     const series = await loadSeries();
     const home = renderSite(series).find((page) => page.path === "index.html");
     assert.ok(home);
@@ -159,13 +159,20 @@ describe("household inflation card", () => {
     assert.ok(mortgagePct != null && cpiPct != null && cpiChange);
 
     const boardAt = html.indexOf('class="price-board"');
-    const cardAt = html.indexOf('id="real-inflation"');
+    const centuryAt = html.indexOf('id="chart-of-the-century"');
     const helpsAt = html.indexOf('id="where-ai-helps"');
-    assert.ok(boardAt >= 0 && cardAt > boardAt && helpsAt > cardAt);
+    const cardAt = html.indexOf('id="real-inflation"');
+    const footerAt = html.indexOf("<footer");
+    const mainEnd = html.indexOf("</main>");
+    assert.ok(boardAt >= 0 && centuryAt > boardAt && helpsAt > centuryAt && cardAt > helpsAt && mainEnd > cardAt && footerAt > mainEnd);
+    assert.match(html.slice(cardAt, mainEnd), /YOUR HOUSEHOLD BILLS/);
+    assert.match(html.slice(cardAt, mainEnd), /What's your real inflation\?/);
+    assert.equal(html.slice(cardAt, mainEnd).includes('id="where-ai-helps"'), false);
+    assert.equal(html.slice(cardAt, mainEnd).includes('id="chart-of-the-century"'), false);
     assert.equal(html.includes("Show all"), false);
     assert.equal(html.includes("See more"), false);
 
-    const card = html.slice(cardAt, helpsAt);
+    const card = html.slice(cardAt, mainEnd);
     assert.match(card, /What's your real inflation\?/);
     assert.match(card, /New mortgage/);
     assert.match(card, /Family groceries/);

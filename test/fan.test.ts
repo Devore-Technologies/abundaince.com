@@ -285,12 +285,13 @@ describe("fan fetch pipeline", () => {
 });
 
 describe("fan homepage section", () => {
-  it("places the fan after household inflation and before Where AI, with both windows and no causal AI copy", async () => {
+  it("places the fan after the Price Board and before Where AI, with both windows and no causal AI copy", async () => {
     const html = await homeHtml();
+    const board = html.indexOf('class="price-board"');
     const century = html.indexOf('id="chart-of-the-century"');
     const inflation = html.indexOf('id="real-inflation"');
     const where = html.indexOf('id="where-ai-helps"');
-    assert.ok(century > inflation && where > century);
+    assert.ok(board >= 0 && century > board && where > century && inflation > where);
     assert.match(html, /What got more expensive, what got cheaper/);
     assert.match(html, /Price change <span class="century-since">since Jan 2000<\/span>/);
     assert.match(html, /Since 2000/);
