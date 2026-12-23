@@ -449,7 +449,7 @@ async function measureBasket(chromePath: string, files: {
       const gap = document.querySelector(".basket-gap")?.textContent.trim() || "";
       const names = rows.filter((row) => !row.hidden).map((row) => row.querySelector(".basket-row-name")?.textContent.trim());
       const rangePaces = {};
-      for (const id of ["2020", "1y", "chatgpt", "2000", "max"]) {
+      for (const id of ["2020", "1y", "chatgpt", "2008", "2000", "1980", "max"]) {
         window.dispatchEvent(new CustomEvent("abundaince:range", { detail: { range: id } }));
         rangePaces[id] = {
           basket: document.querySelector(".basket-figure:not(.cpi) .basket-figure-pace")?.textContent.trim() || "",

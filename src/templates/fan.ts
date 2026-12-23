@@ -3,7 +3,9 @@
 import {
   FAN_WINDOWS,
   asOfCopy,
+  fanAnnualPercent,
   fanChart,
+  formatFanAnnual,
   formatSignedPercent,
   groupedFan,
   loadFanCatalog,
@@ -39,7 +41,9 @@ function rankedList(groups: ReturnType<typeof groupedFan>): string {
 
 function rankRow(line: FanLine, group: "faster" | "slower"): string {
   const mark = group === "faster" ? "▲" : "▼";
-  return `<li><button type="button" class="century-rank-row ${group}" data-series="${escapeHtml(line.id)}" aria-pressed="false"><span class="century-rank-name">${escapeHtml(line.title)}</span><span class="century-rank-pct">${mark} ${escapeHtml(formatSignedPercent(line.endPercent))}</span></button></li>`;
+  const annual = formatFanAnnual(fanAnnualPercent(line.start, line.end, line.startDate, line.endDate));
+  const annualHtml = annual ? `<span class="century-rank-annual">${escapeHtml(annual)}</span>` : "";
+  return `<li><button type="button" class="century-rank-row ${group}" data-series="${escapeHtml(line.id)}" aria-pressed="false"><span class="century-rank-name">${escapeHtml(line.title)}</span><span class="century-rank-pct"><span class="century-rank-total">${mark} ${escapeHtml(formatSignedPercent(line.endPercent))}</span>${annualHtml}</span></button></li>`;
 }
 
 function ariaLabel(window: FanWindow, lines: readonly FanLine[]): string {

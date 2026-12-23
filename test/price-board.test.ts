@@ -170,7 +170,9 @@ describe("snappy price board", () => {
     assert.match(html, /Since 2020 · COVID/);
     assert.match(html, /Since 2025 · Past year/);
     assert.match(html, /Since 2022 · ChatGPT/);
+    assert.match(html, /Since 2008 · Great Recession/);
     assert.match(html, /Since 2000 · This century/);
+    assert.match(html, /Since 1980/);
     assert.match(html, /All history · Max/);
     assert.equal(html.includes(">1Y<"), false);
     assert.equal(html.includes('class="range-pill"'), false);
@@ -386,8 +388,11 @@ describe("snappy price board", () => {
     assert.match(boardScript, /startYearNote/);
     assert.match(boardScript, /maxEvents/);
     assert.match(boardScript, /centuryEvents/);
+    assert.match(boardScript, /longEvents/);
     assert.match(boardScript, /board-range/);
     assert.match(boardScript, /Since 2000 · This century/);
+    assert.match(boardScript, /Since 2008 · Great Recession/);
+    assert.match(boardScript, /Since 1980/);
     assert.match(boardScript, /alignedCpiPercent/);
     assert.match(boardScript, /annualizedPercent/);
     assert.match(boardScript, /paintBench/);
@@ -464,15 +469,17 @@ describe("snappy price board", () => {
     assert.ok(measured.sortRight <= 390, `sort right ${measured.sortRight}`);
     assert.ok(measured.rangeLabelHeight >= 44, `range label height ${measured.rangeLabelHeight}`);
     assert.ok(measured.rangeLabelRight <= 390, `range label right ${measured.rangeLabelRight}`);
-    assert.equal(measured.rangeOptions.length, 5);
+    assert.equal(measured.rangeOptions.length, 7);
     assert.deepEqual(measured.rangeOptions, [
-      "Since 2020 · COVID",
       "Since 2025 · Past year",
       "Since 2022 · ChatGPT",
+      "Since 2020 · COVID",
+      "Since 2008 · Great Recession",
       "Since 2000 · This century",
-      measured.rangeOptions[4],
+      "Since 1980",
+      measured.rangeOptions[6],
     ]);
-    assert.match(measured.rangeOptions[4] ?? "", /All history · Max/);
+    assert.match(measured.rangeOptions[6] ?? "", /All history · Max/);
     assert.ok(measured.rangeHeight >= 32, `range height ${measured.rangeHeight}`);
     assert.ok(measured.rangeHeight <= 40, `range height ${measured.rangeHeight} should stay compact`);
     assert.ok(measured.rangeRight <= 390, `range right ${measured.rangeRight}`);
@@ -497,7 +504,7 @@ describe("snappy price board", () => {
     for (const width of [768, 1440]) {
       const wide = await measureBoard(chrome, `file://${file}`, width);
       assert.equal(wide.scrollWidth <= width, true, `${width}px scrollWidth ${wide.scrollWidth}`);
-      assert.equal(wide.rangeOptions.length, 5, `${width}px range options`);
+      assert.equal(wide.rangeOptions.length, 7, `${width}px range options`);
       assert.ok(wide.rangeHeight >= 32, `${width}px range height ${wide.rangeHeight}`);
       assert.ok(wide.rangeHeight <= 40, `${width}px range height ${wide.rangeHeight} should stay compact`);
       assert.ok(wide.rangeRight <= width, `${width}px range right ${wide.rangeRight}`);

@@ -27,7 +27,7 @@
   let selected = parseBasket(null);
 
   function parseRange(value) {
-    return value === "1y" || value === "chatgpt" || value === "2020" || value === "2000" || value === "max" ? value : "2020";
+    return value === "1y" || value === "chatgpt" || value === "2020" || value === "2008" || value === "2000" || value === "1980" || value === "max" ? value : "2020";
   }
 
   function parseBasket(value) {
@@ -50,7 +50,9 @@
     if (id === "1y") return "over past year";
     if (id === "chatgpt") return "since Nov 2022";
     if (id === "2020") return "since Jan 2020";
+    if (id === "2008") return "since Jan 2008";
     if (id === "2000") return "since Jan 2000";
+    if (id === "1980") return "since Jan 1980";
     return "since first reading";
   }
 

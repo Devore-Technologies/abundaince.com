@@ -30,7 +30,10 @@ export interface FanLine {
   role: "baseline" | "item";
   group: "faster" | "slower" | "cpi";
   endPercent: number;
+  startDate: string;
   endDate: string;
+  start: number;
+  end: number;
   points: PercentPoint[];
 }
 
@@ -123,6 +126,20 @@ export function endPercent(observations: readonly Observation[], startDate: stri
   const latest = latestPublished(observations.filter((observation) => observation.date >= startDate));
   if (base === null || base === 0 || !latest) return null;
   return { percent: percentChange(base, latest.value), date: latest.date };
+}
+
+/** Same CAGR as the Price Board: (end / start) ** (12 / months) - 1. Omit spans under 12 months. */
+export function fanAnnualPercent(start: number, end: number, startDate: string, endDate: string): number | null {
+  if (!(start > 0) || !(end > 0)) return null;
+  const months = monthIndex(endDate) - monthIndex(startDate);
+  if (!(months >= 12)) return null;
+  return ((end / start) ** (12 / months) - 1) * 100;
+}
+
+export function formatFanAnnual(value: number | null | undefined): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "";
+  const mag = (Math.round(Math.abs(value) * 10) / 10).toFixed(1);
+  return `${value < 0 ? "−" : "+"}${mag}%/yr`;
 }
 
 export function compareToCpi(itemPercent: number, cpiPercent: number): "faster" | "slower" {
@@ -256,7 +273,9 @@ export function fanLines(catalog: FanCatalog, window: FanWindow): FanLine[] {
     if (!series || series.status !== "available") continue;
     const end = endPercent(series.observations, start);
     const points = percentPoints(series.observations, start);
-    if (!end || points.length === 0) continue;
+    const startValue = publishedOn(series.observations, start);
+    const endValue = latestPublished(series.observations.filter((observation) => observation.date >= start));
+    if (!end || points.length === 0 || startValue === null || !endValue) continue;
     const group = spec.role === "baseline" ? "cpi" : compareToCpi(end.percent, cpiEnd.percent);
     lines.push({
       id: spec.id,
@@ -266,7 +285,10 @@ export function fanLines(catalog: FanCatalog, window: FanWindow): FanLine[] {
       role: spec.role,
       group,
       endPercent: end.percent,
+      startDate: start,
       endDate: end.date,
+      start: startValue,
+      end: endValue.value,
       points,
     });
   }

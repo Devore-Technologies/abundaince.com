@@ -273,21 +273,37 @@
 
   function placeCite(node, anchor) {
     const rect = anchor.getBoundingClientRect();
-    const width = Math.min(288, window.innerWidth - 16);
-    node.style.width = `${width}px`;
+    const pad = 16;
+    const viewport = document.documentElement.clientWidth;
+    const maxWidth = Math.max(0, viewport - pad * 2);
+    node.style.boxSizing = "border-box";
+    node.style.maxWidth = `${maxWidth}px`;
+    node.style.width = `${Math.min(288, maxWidth)}px`;
+    const width = node.getBoundingClientRect().width;
     let left = rect.left;
-    if (left + width > window.innerWidth - 8) left = window.innerWidth - width - 8;
-    node.style.left = `${Math.max(8, left)}px`;
+    if (left + width > viewport - pad) left = viewport - width - pad;
+    node.style.left = `${Math.max(pad, left)}px`;
     node.style.top = `${rect.bottom + 8}px`;
-    const box = node.getBoundingClientRect();
-    if (box.bottom > window.innerHeight - 8) node.style.top = `${Math.max(8, rect.top - box.height - 8)}px`;
+    let box = node.getBoundingClientRect();
+    if (box.right > viewport - pad) node.style.left = `${Math.max(pad, viewport - box.width - pad)}px`;
+    box = node.getBoundingClientRect();
+    if (box.left < pad) node.style.left = `${pad}px`;
+    const placed = node.getBoundingClientRect();
+    if (placed.bottom > window.innerHeight - 8) node.style.top = `${Math.max(8, rect.top - placed.height - 8)}px`;
   }
 
   function closeCite(button) {
     const current = button || openCiteButton;
     if (!current) return;
     const node = citeTip(current);
-    if (node) node.classList.remove("is-open");
+    if (node) {
+      node.classList.remove("is-open");
+      node.style.left = "";
+      node.style.top = "";
+      node.style.width = "";
+      node.style.maxWidth = "";
+      node.style.boxSizing = "";
+    }
     current.setAttribute("aria-expanded", "false");
     if (!button || button === openCiteButton) openCiteButton = null;
   }

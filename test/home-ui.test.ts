@@ -125,6 +125,34 @@ describe("home spark y-axis", () => {
   });
 });
 
+describe("horizontal overflow guards", () => {
+  it("clips page overflow, hides the skip link in place, and clamps citation tips", async () => {
+    const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");
+    const htmlBlock = css.match(/(?:^|\n)html \{([^}]+)\}/)?.[1] ?? "";
+    const bodyBlock = css.match(/(?:^|\n)body \{([^}]+)\}/)?.[1] ?? "";
+    assert.match(htmlBlock, /overflow-x:\s*clip/);
+    assert.match(htmlBlock, /overscroll-behavior-x:\s*none/);
+    assert.match(bodyBlock, /overflow-x:\s*clip/);
+    assert.match(bodyBlock, /overscroll-behavior-x:\s*none/);
+    const skip = css.match(/\.skip \{([^}]+)\}/)?.[1] ?? "";
+    assert.match(skip, /left:\s*0/);
+    assert.match(skip, /width:\s*1px/);
+    assert.match(skip, /clip-path:\s*inset\(50%\)/);
+    assert.equal(/left:\s*-999px/.test(css), false);
+    assert.match(css, /\.skip:focus,\s*\.skip:focus-visible \{/);
+    const tip = css.match(/\.cite-tip \{([^}]+)\}/)?.[1] ?? "";
+    assert.match(tip, /clip-path:\s*inset\(50%\)/);
+    assert.match(tip, /overflow:\s*hidden/);
+    const open = css.match(/\.cite-tip\.is-open \{([^}]+)\}/)?.[1] ?? "";
+    assert.match(open, /max-width:\s*calc\(100vw - 2rem\)/);
+    assert.match(open, /box-sizing:\s*border-box/);
+    const { chartScript } = await import("../src/templates/index.ts");
+    assert.match(chartScript, /document\.documentElement\.clientWidth/);
+    assert.match(chartScript, /box\.right > viewport - pad/);
+    assert.match(chartScript, /node\.style\.width = ""/);
+  });
+});
+
 describe("section nav at 390px", () => {
   it("keeps section links on one borderless row inside the viewport", async () => {
     const css = await readFile(path.join(process.cwd(), "src/templates/site.css"), "utf8");

@@ -42,7 +42,7 @@
   let selectedId = board.getAttribute("data-selected") || rows.find((row) => row.classList.contains("is-selected"))?.getAttribute("data-id") || "beef";
 
   function parseRange(value) {
-    return value === "1y" || value === "chatgpt" || value === "2020" || value === "2000" || value === "max" ? value : "2020";
+    return value === "1y" || value === "chatgpt" || value === "2020" || value === "2008" || value === "2000" || value === "1980" || value === "max" ? value : "2020";
   }
 
   function parseView(value) {
@@ -115,7 +115,9 @@
     if (range === "1y") return latest ? addMonths(`${latest.slice(0, 7)}-01`, -12) : undefined;
     if (range === "chatgpt") return "2022-11-01";
     if (range === "2020") return "2020-01-01";
+    if (range === "2008") return "2008-01-01";
     if (range === "2000") return "2000-01-01";
+    if (range === "1980") return "1980-01-01";
     return undefined;
   }
 
@@ -166,7 +168,9 @@
     if (range === "1y") return "LAST 12 MONTHS";
     if (range === "chatgpt") return "SINCE NOV 2022";
     if (range === "2020") return "SINCE JAN 2020";
+    if (range === "2008") return "SINCE JAN 2008";
     if (range === "2000") return "SINCE JAN 2000";
+    if (range === "1980") return "SINCE JAN 1980";
     return "SINCE FIRST READING";
   }
 
@@ -178,7 +182,9 @@
       return year ? `Since ${year} · Past year` : "Past year";
     }
     if (id === "chatgpt") return "Since 2022 · ChatGPT";
+    if (id === "2008") return "Since 2008 · Great Recession";
     if (id === "2000") return "Since 2000 · This century";
+    if (id === "1980") return "Since 1980";
     return "All history · Max";
   }
 
@@ -869,9 +875,11 @@
     const useMax = range === "max" && start.slice(0, 4) < "2020";
     const catalog = useMax
       ? (data.maxEvents || [])
-      : range === "2000"
-        ? (data.centuryEvents || [])
-        : (data.events || []);
+      : range === "1980" && start.slice(0, 4) < "2020"
+        ? (data.longEvents || [])
+        : range === "2000" || range === "2008"
+          ? (data.centuryEvents || [])
+          : (data.events || []);
     const windowFrom = range === "max" ? start : from;
     const windowTo = range === "max" && last ? last.date : data.latest;
     return catalog.filter((event) => (!windowFrom || event.date >= windowFrom) && event.date <= windowTo);

@@ -61,12 +61,16 @@ html[data-theme="dark"] {
 html {
   background: var(--paper);
   color: var(--ink);
+  overflow-x: clip;
+  overscroll-behavior-x: none;
 }
 
 body {
   max-width: 72rem;
   margin: 0 auto;
   padding: 1rem 1rem 4rem;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
   font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
   font-size: 1.05rem;
   line-height: 1.5;
@@ -233,25 +237,32 @@ a:hover {
 
 .cite-tip {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 1px;
   height: 1px;
+  max-width: 1px;
   padding: 0;
   margin: -1px;
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  clip-path: inset(50%);
+  white-space: normal;
   border: 0;
 }
 
 .cite-tip.is-open {
   position: fixed;
   z-index: 31;
-  width: min(18rem, calc(100vw - 16px));
+  box-sizing: border-box;
+  width: min(18rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
   height: auto;
   margin: 0;
   padding: 0.7rem 0.8rem;
   overflow: auto;
   clip: auto;
+  clip-path: none;
   white-space: normal;
   border: 1px solid var(--line);
   border-radius: 0.7rem;
@@ -261,14 +272,34 @@ a:hover {
   font-size: 0.95rem;
 }
 
-.skip {
-  position: absolute;
-  left: -999px;
+.cite-tip.is-open a,
+.cite-tip.is-open .nowrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
-.skip:focus {
+.skip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip:focus,
+.skip:focus-visible {
   left: 1rem;
   top: 1rem;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip: auto;
+  clip-path: none;
+  white-space: normal;
   background: var(--card);
   color: var(--ink);
   padding: 0.5rem 0.7rem;
@@ -996,7 +1027,8 @@ body.board {
   max-width: none;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-x: none;
   background: var(--paper);
   color: var(--ink);
   font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
@@ -1147,6 +1179,7 @@ body.board .section-nav a:hover {
   font-weight: 800;
   letter-spacing: -0.025em;
   line-height: 1.08;
+  text-wrap: balance;
 }
 
 .board-subhead {
@@ -2032,8 +2065,9 @@ body.board footer {
   }
 
   .board-headline {
-    max-width: 34ch;
+    max-width: 28ch;
     font-size: 2.35rem;
+    text-wrap: balance;
   }
 
   .board-subhead {
@@ -2177,6 +2211,10 @@ body.board footer {
 }
 
 @media (min-width: 1024px) {
+  .board-headline {
+    max-width: none;
+  }
+
   .board-inner,
   .price-board,
   .real-inflation-inner,
@@ -2191,8 +2229,8 @@ body.board footer {
   }
 
   .board-range-wrap {
-    flex: 0 1 13.8rem;
-    max-width: 16.5rem;
+    flex: 0 1 17.6rem;
+    max-width: 18.8rem;
   }
 
   .board-sort {
@@ -3497,9 +3535,26 @@ body.board footer {
 
 .century-rank-pct {
   flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.05rem;
   font-size: 0.82rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.century-rank-total {
+  font-variant-numeric: tabular-nums;
+}
+
+.century-rank-annual {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .century-rank-row.faster .century-rank-pct {
@@ -3574,10 +3629,6 @@ body.board footer {
 
   .century-pill {
     min-width: 8.5rem;
-  }
-
-  .century-ranks {
-    display: none;
   }
 
   .century h2 {

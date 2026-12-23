@@ -9,8 +9,10 @@ import {
   SMARTPHONES_ID,
   compareToCpi,
   endPercent,
+  fanAnnualPercent,
   fanChart,
   fanLines,
+  formatFanAnnual,
   formatSignedPercent,
   groupedFan,
   labelsClip,
@@ -27,6 +29,7 @@ import { blsRegistrationKey, blsYearWindows, buildFanSeries, fanApiWindows, fetc
 import { insertSkippedPeriods } from "../src/fetch/index.ts";
 import { parseCuSeriesCatalog } from "../src/fetch/parse.ts";
 import { renderFanChart } from "../src/templates/fan.ts";
+import { annualizedPercent, formatAnnualRate } from "../src/templates/board-range.ts";
 import { fanScript, renderSite, stylesheet } from "../src/templates/index.ts";
 import { validateFanCatalog, validateSeries } from "../src/validate/index.ts";
 import type { Series } from "../src/schema/index.ts";
@@ -132,6 +135,32 @@ describe("fan window grouping", () => {
     assert.equal(grouped2020.slower.some((line) => line.id === "college-tuition"), true);
     assert.equal(grouped2020.slower.some((line) => line.id === "sporting-events"), true);
     assert.equal(grouped2020.faster.some((line) => line.id === "hospital-services"), true);
+  });
+
+  it("prints Price Board CAGR on Since 2020 and Since 2000 list rows from published start and end months", async () => {
+    const html = renderFanChart();
+    const insurance2020 = fanLines(catalog, "2020").find((line) => line.id === "motor-vehicle-insurance");
+    const hospital2000 = fanLines(catalog, "2000").find((line) => line.id === "hospital-services");
+    assert.ok(insurance2020 && hospital2000);
+    assert.equal(insurance2020.startDate, "2020-01-01");
+    assert.equal(hospital2000.startDate, "2000-01-01");
+    const insuranceAnnual = fanAnnualPercent(insurance2020.start, insurance2020.end, insurance2020.startDate, insurance2020.endDate);
+    const hospitalAnnual = fanAnnualPercent(hospital2000.start, hospital2000.end, hospital2000.startDate, hospital2000.endDate);
+    const boardInsurance = annualizedPercent(insurance2020.start, insurance2020.end, insurance2020.startDate, insurance2020.endDate);
+    const boardHospital = annualizedPercent(hospital2000.start, hospital2000.end, hospital2000.startDate, hospital2000.endDate);
+    assert.ok(insuranceAnnual !== null && hospitalAnnual !== null);
+    assert.equal(insuranceAnnual, boardInsurance);
+    assert.equal(hospitalAnnual, boardHospital);
+    assert.equal(formatFanAnnual(insuranceAnnual), formatAnnualRate(boardInsurance));
+    assert.equal(formatFanAnnual(hospitalAnnual), formatAnnualRate(boardHospital));
+    const months2020 = (Number(insurance2020.endDate.slice(0, 4)) * 12 + Number(insurance2020.endDate.slice(5, 7)) - 1)
+      - (Number(insurance2020.startDate.slice(0, 4)) * 12 + Number(insurance2020.startDate.slice(5, 7)) - 1);
+    const expected2020 = ((insurance2020.end / insurance2020.start) ** (12 / months2020) - 1) * 100;
+    assert.ok(Math.abs((insuranceAnnual ?? 0) - expected2020) < 1e-12);
+    assert.match(html, new RegExp(`Motor vehicle insurance</span><span class="century-rank-pct"><span class="century-rank-total">▲ ${formatSignedPercent(insurance2020.endPercent).replace("+", "\\+")}</span><span class="century-rank-annual">${formatFanAnnual(insuranceAnnual).replace("+", "\\+")}</span>`));
+    assert.match(html, new RegExp(`Hospital services</span><span class="century-rank-pct"><span class="century-rank-total">▲ ${formatSignedPercent(hospital2000.endPercent).replace("+", "\\+")}</span><span class="century-rank-annual">${formatFanAnnual(hospitalAnnual).replace("+", "\\+")}</span>`));
+    assert.equal(fanAnnualPercent(100, 110, "2026-01-01", "2026-11-01"), null);
+    assert.equal(formatFanAnnual(null), "");
   });
 });
 
@@ -281,7 +310,10 @@ describe("fan homepage section", () => {
     assert.equal(section.includes("—"), false);
     assert.equal(/because of AI|AI caused|AI moved|driven by AI/i.test(section), false);
     assert.match(stylesheet, /min-height:\s*44px/);
-    assert.match(stylesheet, /\.century-ranks \{[\s\S]*display:\s*none/);
+    assert.match(html, /century-rank-annual/);
+    assert.match(html, /%\s*\/yr|%\/yr/);
+    assert.match(stylesheet, /\.century-rank-annual/);
+    assert.match(stylesheet, /\.century-ranks \{[\s\S]*display:\s*grid/);
     assert.match(html, /<script src="\/fan-charts\.js" defer>/);
     assert.match(html, /<script src="\/fan\.js" defer>/);
     assert.match(fanScript, /century-since/);
