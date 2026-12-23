@@ -16,7 +16,7 @@
   const CAGR_MIN_YEARS = 0.75;
   const FED_TARGET_PACE = "Fed target 2%";
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const FONT = "ui-sans-serif, system-ui, \"Segoe UI\", sans-serif";
+  const FONT = "system-ui, sans-serif";
   const INK = "var(--ink)";
   const MUTED = "var(--muted)";
   const GRID = "var(--grid)";

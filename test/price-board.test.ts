@@ -323,7 +323,7 @@ describe("snappy price board", () => {
     assert.match(css, /\.board-pill \{[\s\S]*min-height:\s*44px/);
     assert.match(css, /#c2410c/i);
     assert.match(css, /#0369a1/i);
-    assert.match(css, /#faf8f4/i);
+    assert.match(css, /#f7f7f4/i);
     assert.equal(/prefers-color-scheme:\s*dark/.test(css), false);
     assert.match(css, /body\.board \.ticker-drawer figure\.chart svg \{[\s\S]*width:\s*100%/);
     assert.match(css, /@media \(min-width: 800px\) \{[\s\S]*\.chart-sizes \.size-720 \{[\s\S]*display:\s*block/);
@@ -346,7 +346,7 @@ describe("snappy price board", () => {
     assert.match(css, /touch-action:\s*pan-y/);
     assert.match(css, /\.board-readout-cpi \{[\s\S]*white-space:\s*nowrap/);
     assert.match(css, /figure\.chart:focus-visible/);
-    assert.match(css, /--chart-surface:\s*#FFFFFF/);
+    assert.match(css, /--chart-surface:\s*#ffffff/);
     assert.equal(/webfont|fonts\.google|typekit/i.test(css), false);
 
     const sources = pages.find((page) => page.path === "sources/index.html");

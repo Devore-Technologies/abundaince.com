@@ -116,7 +116,7 @@ interface Point {
 const INK = "var(--ink)";
 const MUTED = "var(--muted)";
 const GRID = "var(--grid)";
-const FONT = "ui-sans-serif, system-ui, sans-serif";
+const FONT = "system-ui, sans-serif";
 const ABUNDANCE = "var(--abundance)";
 const SCARCITY = "var(--scarcity)";
 const CPI_LINE = "var(--cpi-line)";

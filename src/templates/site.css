@@ -1,11 +1,13 @@
 :root {
   color-scheme: light;
-  --paper: #FAF8F4;
-  --card: #FFFFFF;
-  --ink: #141413;
-  --muted: #57534E;
-  --line: #E5E0D8;
-  --grid: #E5E0D8;
+  --paper: #f7f7f4;
+  --canvas-soft: #fafaf7;
+  --card: #ffffff;
+  --ink: #26251e;
+  --body: #5a5852;
+  --muted: #57544c;
+  --line: #e6e5e0;
+  --grid: #e6e5e0;
   --abundance: #0369A1;
   --scarcity: #C2410C;
   --abundance-soft: #E8F3FA;
@@ -18,44 +20,59 @@
   --ref: #b4aea8;
   --bench: #c8a898;
   --slate: #3d5a73;
-  --focus: #0369A1;
+  --accent: #f54e00;
+  --accent-active: #d04200;
+  --link: #b83800;
+  --focus: #d04200;
   --stale-bg: #f3d2c4;
   --stale-ink: #6e2e16;
-  --chart-surface: #FFFFFF;
+  --chart-surface: #ffffff;
   --shadow: none;
-  --border: #E5E0D8;
-  --border-subtle: #EDE9E1;
-  --surface-subtle: #F1EDE6;
+  --border: #e6e5e0;
+  --border-subtle: #efeee8;
+  --border-strong: #cfcdc4;
+  --surface-subtle: #fafaf7;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --content-max: 1200px;
 }
 
 html[data-theme="dark"] {
   color-scheme: dark;
-  --paper: #141413;
-  --card: #1C1B19;
-  --ink: #F5F2EB;
-  --muted: #A8A29E;
-  --line: #2E2C28;
-  --grid: #2E2C28;
+  --paper: #1c1b16;
+  --canvas-soft: #211f19;
+  --card: #26251e;
+  --ink: #f3f2ed;
+  --body: #c9c5b8;
+  --muted: #b7b3a6;
+  --line: #3f3c34;
+  --grid: #3f3c34;
   --abundance: #38BDF8;
   --scarcity: #FB923C;
   --abundance-soft: #0B3A52;
   --scarcity-soft: #4A2213;
   --cpi-line: #b7c0c6;
-  --line-1: #5ee0b5;
-  --line-2: #1f7a62;
+  --line-1: #e8fff4;
+  --line-2: #2f9e7c;
   --plot-1: #908c88;
   --plot-2: #42403e;
   --ref: #fffcf7;
   --bench: #fff6ee;
   --slate: #9eb4c9;
-  --focus: #38BDF8;
+  --accent: #ff7a33;
+  --accent-active: #f54e00;
+  --link: #ffb080;
+  --focus: #ff7a33;
   --stale-bg: #5a2e1c;
   --stale-ink: #f3b48a;
-  --chart-surface: #1C1B19;
+  --chart-surface: #26251e;
   --shadow: none;
-  --border: #2E2C28;
-  --border-subtle: #262422;
-  --surface-subtle: #181716;
+  --border: #3f3c34;
+  --border-subtle: #2e2c26;
+  --border-strong: #524e44;
+  --surface-subtle: #211f19;
 }
 
 html {
@@ -66,32 +83,37 @@ html {
 }
 
 body {
-  max-width: 72rem;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 1rem 1rem 4rem;
   overflow-x: clip;
   overscroll-behavior-x: none;
-  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   font-size: 1.05rem;
+  font-weight: 400;
   line-height: 1.5;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
 h1,
 h2,
 .wordmark {
-  font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+  font-family: var(--font-sans);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 a {
-  color: var(--abundance);
+  color: var(--link);
 }
 
 a:hover {
-  color: var(--scarcity);
+  color: var(--ink);
 }
 
 :focus-visible {
@@ -120,20 +142,21 @@ a:hover {
 .answer {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   padding: 0.85rem 0.9rem 0.4rem;
 }
 
 .answer-name {
   margin: 0.15rem 0;
   font-size: 1.05rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .answer-number {
   margin: 0.1rem 0 0.35rem;
+  font-family: var(--font-mono);
   font-size: 2rem;
-  font-weight: 750;
+  font-weight: 500;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
 }
@@ -177,12 +200,12 @@ a:hover {
   min-height: 44px;
   margin-top: 0.15rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--paper);
   color: var(--ink);
   font-family: inherit;
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
   cursor: pointer;
 }
@@ -193,7 +216,7 @@ a:hover {
 
 .csv {
   padding: 0 0.8rem;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-control);
 }
 
 .chart-tools {
@@ -227,7 +250,7 @@ a:hover {
 .bar-cite-name {
   min-width: 0;
   font-size: 0.92rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.25;
 }
 
@@ -265,7 +288,7 @@ a:hover {
   clip-path: none;
   white-space: normal;
   border: 1px solid var(--line);
-  border-radius: 0.7rem;
+  border-radius: var(--radius-card);
   background: var(--card);
   color: var(--ink);
   box-shadow: none;
@@ -330,9 +353,9 @@ a:hover {
   margin: 0;
   color: var(--ink);
   font-size: 2.15rem;
-  font-weight: 700;
+  font-weight: 400;
   letter-spacing: -0.03em;
-  line-height: 1;
+  line-height: 1.1;
   text-decoration: none;
 }
 
@@ -349,8 +372,8 @@ a:hover {
 }
 
 .wordmark .ai {
-  color: var(--abundance);
-  font-weight: 800;
+  color: var(--accent);
+  font-weight: 500;
 }
 
 .mark {
@@ -362,10 +385,10 @@ a:hover {
 .dek {
   max-width: 38rem;
   margin: 0.15rem 0 0;
-  color: var(--muted);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  color: var(--body);
+  font-family: var(--font-sans);
   font-size: 1.05rem;
-  font-weight: 650;
+  font-weight: 400;
   line-height: 1.35;
 }
 
@@ -390,7 +413,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  min-height: 36px;
+  min-height: 44px;
   min-width: 0;
   padding: 0.15rem 0;
   border: 0;
@@ -398,7 +421,7 @@ a:hover {
   background: transparent;
   color: var(--muted);
   font-size: 0.86rem;
-  font-weight: 650;
+  font-weight: 500;
   text-decoration: none;
   white-space: nowrap;
   box-shadow: inset 0 -2px 0 transparent;
@@ -411,37 +434,38 @@ a:hover {
 
 .section-nav a[aria-current="page"] {
   color: var(--ink);
-  font-weight: 750;
-  box-shadow: inset 0 -2px 0 var(--ink);
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 h1 {
   font-size: 2.15rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.08;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   margin: 0 0 0.4rem;
 }
 
 h2 {
   font-size: 1.7rem;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 1.12;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   margin: 0 0 0.35rem;
 }
 
 h3 {
   font-size: 1.05rem;
-  font-weight: 750;
+  font-weight: 600;
   margin: 0 0 0.25rem;
 }
 
 .kicker {
   margin: 0 0 0.35rem;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -477,8 +501,9 @@ h3 {
 }
 
 .bench-num {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-weight: 750;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -512,7 +537,7 @@ h3 {
 
 .per-year {
   font-size: 0.38em;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0;
   white-space: nowrap;
 }
@@ -535,7 +560,7 @@ h3 {
 .hero,
 .split,
 .section {
-  margin: 0 0 1.4rem;
+  margin: 0 0 2.5rem;
   scroll-margin-top: 4.5rem;
 }
 
@@ -545,7 +570,7 @@ h3 {
 .method-page {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 1.25rem;
+  border-radius: var(--radius-card);
   padding: 1.15rem 0.95rem 0.6rem;
 }
 
@@ -572,19 +597,20 @@ h3 {
 .spark-stat,
 .multiple-stat,
 .glance-stat {
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-mono);
   font-size: 3.2rem;
-  font-weight: 800;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.05em;
-  line-height: 0.9;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   margin: 0.2rem 0;
 }
 
 .dir {
   margin: 0;
+  font-family: var(--font-mono);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -604,12 +630,14 @@ h3 {
   padding: 0.85rem 0.9rem 0.2rem;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
 }
 
 .cost-panel h3 {
-  font-family: "Iowan Old Style", Palatino, Georgia, serif;
+  font-family: var(--font-sans);
   font-size: 1.35rem;
+  font-weight: 400;
+  letter-spacing: -0.03em;
 }
 
 .hero-stat.up .hero-number,
@@ -627,7 +655,7 @@ h3 {
 }
 
 .swatch {
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .swatch.cpi {
@@ -640,7 +668,7 @@ h3 {
 
 .more {
   margin: 0.2rem 0 0.6rem;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .spark-grid {
@@ -658,7 +686,7 @@ figure.chart,
 .data {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
 }
 
 .spark,
@@ -685,7 +713,7 @@ article.series {
 .spark h3 a:hover,
 .multiple a:hover,
 .glance h3 a:hover {
-  color: var(--abundance);
+  color: var(--link);
 }
 
 figure.chart {
@@ -722,9 +750,9 @@ figure.chart:focus-visible {
 
 .chart-title {
   margin: 0 0 0.2rem;
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.25;
 }
@@ -737,7 +765,7 @@ figure.chart:focus-visible {
   padding: 0;
   list-style: none;
   color: var(--ink);
-  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 12px;
   line-height: 1.35;
 }
@@ -802,7 +830,7 @@ figure.chart:focus-visible {
 }
 
 .leader-readout a {
-  color: var(--abundance);
+  color: var(--link);
 }
 
 .tooltip.leader-tip {
@@ -814,7 +842,7 @@ figure.chart:focus-visible {
 }
 
 .tooltip.leader-tip a {
-  color: var(--abundance);
+  color: var(--link);
 }
 
 .tooltip.leader-tip .tip-value,
@@ -912,6 +940,8 @@ figcaption p,
 .source {
   color: var(--muted);
   margin: 0.35rem 0.15rem;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .notes,
@@ -925,15 +955,17 @@ figcaption p,
   min-height: 44px;
   display: flex;
   align-items: center;
-  font-weight: 750;
+  font-weight: 600;
   cursor: pointer;
 }
 
 .latest {
+  font-family: var(--font-mono);
   font-size: 1.45rem;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.2;
+  font-variant-numeric: tabular-nums;
 }
 
 .badge,
@@ -941,22 +973,23 @@ figcaption p,
   display: inline-block;
   margin: 0 0 0.35rem;
   padding: 0.12rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--stale-bg);
   color: var(--stale-ink);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .unavailable {
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .soon {
   border: 1px dashed var(--line);
-  border-radius: 1rem;
+  border-radius: var(--radius-card);
   padding: 0.9rem 1rem;
   margin: 0.5rem 0 1rem;
 }
@@ -973,10 +1006,10 @@ figcaption p,
   box-sizing: border-box;
   max-height: min(70vh, 28rem);
   overflow: auto;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--card);
+  color: var(--ink);
   border: 1px solid var(--line);
-  border-radius: 0.9rem;
+  border-radius: var(--radius-card);
   padding: 0.8rem 0.9rem 0.9rem;
   font-size: 0.95rem;
   line-height: 1.35;
@@ -988,28 +1021,32 @@ figcaption p,
 }
 
 .tooltip a {
-  color: #9be7d4;
+  color: var(--link);
 }
 
 .tip-kicker,
 .tip-date,
 .tip-note {
-  color: #d5ddd8;
+  color: var(--muted);
 }
 
 .tip-kicker {
+  font-family: var(--font-mono);
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .tip-value {
+  font-family: var(--font-mono);
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
 }
 
 .tip-index {
-  color: #d5ddd8;
+  color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.82rem;
 }
 
@@ -1021,10 +1058,10 @@ figcaption p,
   display: inline-block;
   margin: 0.15rem 0;
   padding: 0.1rem 0.45rem;
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--stale-bg);
   color: var(--stale-ink);
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   font-size: 0.75rem;
@@ -1122,7 +1159,7 @@ body.board {
   overscroll-behavior-x: none;
   background: var(--paper);
   color: var(--ink);
-  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1130,7 +1167,7 @@ body.board h1,
 body.board h2,
 body.board h3,
 body.board .wordmark {
-  font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
   font-synthesis: none;
 }
 
@@ -1151,13 +1188,13 @@ body.board .wordmark {
   display: none;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  min-width: 32px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -1183,14 +1220,14 @@ body.board .wordmark {
 .board-mast {
   background: var(--paper);
   color: var(--ink);
-  padding: 0.2rem 12px 0.55rem;
+  padding: 0.15rem 12px 0.4rem;
 }
 
 .board-inner,
 .price-board {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1040px;
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
@@ -1220,17 +1257,19 @@ body.board .wordmark {
   margin: 0;
   color: var(--ink);
   font-size: 1.15rem;
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
 body.board .wordmark .ai {
-  color: var(--abundance);
+  color: var(--accent);
 }
 
 .board-asof {
   color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 body.board .section-nav {
@@ -1250,13 +1289,13 @@ body.board .section-nav {
 body.board .section-nav a {
   flex: 0 0 auto;
   min-width: 0;
-  min-height: 32px;
+  min-height: 44px;
   padding: 0.1rem 0;
   background: transparent;
   border: 0;
   color: var(--muted);
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 body.board .section-nav a:hover {
@@ -1265,11 +1304,11 @@ body.board .section-nav a:hover {
 
 .board-headline {
   max-width: 26ch;
-  margin: 0.45rem 0 0.14rem;
-  font-size: 1.42rem;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  line-height: 1.08;
+  margin: 0.4rem 0 0.12rem;
+  font-size: 1.48rem;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
   text-wrap: balance;
 }
 
@@ -1280,10 +1319,10 @@ body.board .section-nav a:hover {
   align-items: center;
   gap: 0.15rem 0.2rem;
   max-width: 40rem;
-  margin: 0 0 0.45rem;
-  color: var(--muted);
+  margin: 0 0 0.4rem;
+  color: var(--body);
   font-size: 0.76rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.35;
 }
 
@@ -1299,11 +1338,13 @@ body.board .section-nav a:hover {
   min-height: 0;
   background: var(--card);
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
 }
 
 .economy {
   min-width: 0;
-  padding: 0.42rem 0.52rem 0.4rem;
+  padding: 0.36rem 0.52rem 0.34rem;
   border-top: 3px solid var(--abundance);
 }
 
@@ -1322,8 +1363,9 @@ body.board .section-nav a:hover {
 
 .economy-kicker {
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.58rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.03em;
   line-height: 1.25;
   text-transform: uppercase;
@@ -1332,10 +1374,11 @@ body.board .section-nav a:hover {
 
 .economy-stat {
   margin: 0.08rem 0 0.04rem;
+  font-family: var(--font-mono);
   font-size: 1.38rem;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.03em;
-  line-height: 1.05;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -1352,7 +1395,7 @@ body.board .section-nav a:hover {
 
 .economy-name {
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
 }
 
@@ -1389,7 +1432,7 @@ body.board .section-nav a:hover {
 }
 
 .price-board {
-  padding: 0.2rem 12px 0.85rem;
+  padding: 1.1rem 12px 1.35rem;
 }
 
 .board-card {
@@ -1417,7 +1460,7 @@ body.board .section-nav a:hover {
   height: 38px;
   padding: 3px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-control);
   overflow: hidden;
   background: var(--surface-subtle);
 }
@@ -1433,12 +1476,12 @@ body.board .section-nav a:hover {
   height: 32px;
   padding: 0 0.42rem;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
   font: inherit;
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.1;
   white-space: nowrap;
   cursor: pointer;
@@ -1449,14 +1492,14 @@ body.board .section-nav a:hover {
 }
 
 .view-pill[aria-pressed="true"] {
-  background: #FFFFFF;
+  background: var(--card);
   border-color: var(--border);
   color: var(--ink);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 html[data-theme="dark"] .view-pill[aria-pressed="true"] {
-  background: #2A2825;
+  background: var(--card);
   border-color: var(--border);
   color: var(--ink);
 }
@@ -1485,7 +1528,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
 .board-heading {
   margin: 0;
   font-size: 0.92rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
 }
@@ -1546,7 +1589,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   color: var(--ink);
   font: inherit;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.2;
   appearance: none;
   cursor: pointer;
@@ -1587,9 +1630,9 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font: inherit;
+  font-family: var(--font-mono);
   font-size: 0.58rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.05em;
   line-height: 1.15;
   text-align: right;
@@ -1602,8 +1645,9 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   margin: 0 0 0.35rem;
   min-height: 2.6em;
   color: var(--ink);
+  font-family: var(--font-mono);
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
 }
@@ -1622,7 +1666,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   overflow: hidden;
   background: var(--chart-surface);
   border: 1px solid var(--line);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
 }
 
 .board-crosshair {
@@ -1650,14 +1694,14 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
   margin-left: auto;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -1725,12 +1769,12 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   min-height: 44px;
   padding: 0 0.55rem;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -1761,12 +1805,12 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   margin: 0.35rem 0 0.45rem;
   padding: 0 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 
@@ -1830,7 +1874,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
 .ticker-name {
   display: block;
   font-size: 0.92rem;
-  font-weight: 750;
+  font-weight: 600;
   line-height: 1.2;
 }
 
@@ -1848,7 +1892,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   display: none;
   color: var(--muted);
   font-size: 0.68rem;
-  font-weight: 650;
+  font-weight: 500;
   letter-spacing: 0.02em;
 }
 
@@ -1858,8 +1902,9 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   display: inline;
   min-width: 0;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.68rem;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1877,7 +1922,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   margin: 0.75rem 0 0.4rem;
   padding: 0.85rem 0.9rem;
   border: 1px dashed var(--line);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-card);
   background: var(--surface-subtle);
   color: var(--ink);
   font-size: 0.95rem;
@@ -1893,9 +1938,9 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--abundance);
+  color: var(--link);
   font: inherit;
-  font-weight: 700;
+  font-weight: 500;
   text-decoration: underline;
   cursor: pointer;
 }
@@ -1954,8 +1999,9 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
 
 .ticker-value {
   display: block;
+  font-family: var(--font-mono);
   font-size: 0.92rem;
-  font-weight: 800;
+  font-weight: 500;
   line-height: 1.15;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1986,8 +2032,9 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   border: 0;
   border-radius: 0;
   background: transparent;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   line-height: 1.2;
@@ -2017,7 +2064,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
 .studio-title {
   margin: 0;
   font-size: 1.02rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.02em;
 }
 
@@ -2027,12 +2074,12 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   margin-left: auto;
   padding: 0 0.7rem;
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -2075,7 +2122,7 @@ body.board .board-legend .chart-legend {
 .drawer-headline {
   margin: 0 0 0.25rem;
   font-size: 1.02rem;
-  font-weight: 750;
+  font-weight: 600;
   line-height: 1.3;
 }
 
@@ -2097,7 +2144,7 @@ body.board .board-legend .chart-legend {
 
 .drawer-more {
   margin: 0.15rem 0 0;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 body.board .board-studio figure.chart {
@@ -2117,7 +2164,7 @@ body.board .board-studio figure.chart svg {
 }
 
 body.board footer {
-  max-width: 1040px;
+  max-width: var(--content-max);
   margin: 0 auto;
   padding: 0 12px 2.5rem;
   border: 0;
@@ -2312,7 +2359,7 @@ body.board footer {
   .century-inner,
   .where-ai-inner,
   body.board footer {
-    max-width: 1180px;
+    max-width: var(--content-max);
   }
 
   .board-toolbar {
@@ -2355,6 +2402,7 @@ body.board footer {
     align-self: start;
     background: var(--card);
     border: 1px solid var(--line);
+    border-radius: var(--radius-card);
     padding: 0.75rem 0.8rem 0.7rem;
   }
 
@@ -2397,7 +2445,7 @@ body.board footer {
   .century-inner,
   .where-ai-inner,
   body.board footer {
-    max-width: 1320px;
+    max-width: var(--content-max);
   }
 
   .board-studio .chart-sizes .size-360 {
@@ -2412,13 +2460,13 @@ body.board footer {
 .real-inflation {
   box-sizing: border-box;
   background: var(--paper);
-  padding: 0 12px 1.35rem;
+  padding: 1.6rem 12px 2rem;
 }
 
 .real-inflation-inner {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1040px;
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
@@ -2426,6 +2474,7 @@ body.board footer {
   box-sizing: border-box;
   background: var(--card);
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   padding: 0.85rem 0.8rem 0.9rem;
   box-shadow: none;
 }
@@ -2433,17 +2482,18 @@ body.board footer {
 .basket-kicker {
   margin: 0 0 0.2rem;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.68rem;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.06em;
 }
 
 .real-inflation h2 {
   margin: 0 0 0.3rem;
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.03em;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .basket-lede {
@@ -2457,7 +2507,7 @@ body.board footer {
   display: grid;
   margin: 0 0 0.45rem;
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   overflow: hidden;
   background: var(--card);
 }
@@ -2490,14 +2540,15 @@ body.board footer {
 .basket-row-name {
   min-width: 0;
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
 .basket-row-pct {
+  font-family: var(--font-mono);
   font-size: 0.88rem;
-  font-weight: 800;
+  font-weight: 500;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2521,7 +2572,7 @@ body.board footer {
   margin: 0;
   padding: 0;
   border: 0;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -2546,12 +2597,12 @@ body.board footer {
   min-height: 44px;
   padding: 0 0.75rem;
   border: 1px dashed var(--border);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 600;
   text-align: left;
   cursor: pointer;
 }
@@ -2575,12 +2626,12 @@ body.board footer {
   min-height: 44px;
   padding: 0 0.75rem;
   border: 1px solid var(--line);
-  border-radius: 0.55rem;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 0.88rem;
-  font-weight: 650;
+  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
@@ -2615,13 +2666,13 @@ body.board footer {
   margin: 0;
   color: var(--muted);
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.25;
 }
 
 .basket-figure-pace {
   margin-top: 0.12rem;
-  font-weight: 750;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2632,8 +2683,9 @@ body.board footer {
 
 .basket-figure-value {
   margin: 0.08rem 0 0.05rem;
+  font-family: var(--font-mono);
   font-size: 1.55rem;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -2656,7 +2708,7 @@ body.board footer {
   margin: 0 0 0.55rem;
   color: var(--ink);
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2685,7 +2737,7 @@ body.board footer {
 .basket-bar-name {
   color: var(--muted);
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.2;
   white-space: nowrap;
 }
@@ -2739,7 +2791,7 @@ body.board footer {
   gap: 0.3rem;
   min-height: 32px;
   cursor: pointer;
-  font-weight: 650;
+  font-weight: 500;
   color: var(--muted);
   list-style: none;
 }
@@ -2776,12 +2828,12 @@ body.board footer {
   min-width: 44px;
   padding: 0 0.7rem;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 650;
+  font-weight: 500;
   cursor: pointer;
 }
 
@@ -2792,7 +2844,7 @@ body.board footer {
 .basket-share-status {
   color: var(--muted);
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 @media (min-width: 768px) {
@@ -2838,23 +2890,23 @@ body.board footer {
 .where-ai-inner {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1040px;
+  max-width: var(--content-max);
   margin: 0 auto;
 }
 
 .where-ai h2 {
   margin: 0.2rem 0 0.45rem;
   font-size: 1.45rem;
-  font-weight: 750;
+  font-weight: 400;
   letter-spacing: -0.03em;
-  line-height: 1.2;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .where-ai h3 {
   margin: 0.15rem 0 0.25rem;
   font-size: 1.12rem;
-  font-weight: 750;
+  font-weight: 600;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -2862,8 +2914,9 @@ body.board footer {
 .helps-eyebrow {
   margin: 0 0 0.35rem;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
 }
 
@@ -2891,11 +2944,11 @@ body.board footer {
   min-height: 44px;
   padding: 0 0.2rem;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink);
   font-size: 0.68rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.1;
   text-align: center;
   text-decoration: none;
@@ -2913,7 +2966,7 @@ body.board footer {
   padding: 0.9rem 0.75rem 0.75rem;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-card);
   overflow: hidden;
   scroll-margin-top: 12px;
   box-shadow: none;
@@ -2922,15 +2975,17 @@ body.board footer {
 .helps-kicker {
   margin: 0 0 0.2rem;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.08em;
 }
 
 .helps-stat {
   margin: 0.1rem 0 0.15rem;
+  font-family: var(--font-mono);
   font-size: 1.85rem;
-  font-weight: 800;
+  font-weight: 500;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
@@ -2957,14 +3012,14 @@ body.board footer {
 
 .helps-life-label {
   margin: 0.55rem 0 0.3rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--ink);
 }
 
 .helps-life {
   margin: 0.35rem 0 0.55rem;
   color: var(--ink);
-  font-weight: 750;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2996,12 +3051,12 @@ body.board footer {
   min-height: 44px;
   padding: 0 0.7rem;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-control);
   background: var(--card);
   color: var(--ink);
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 500;
   line-height: 1.1;
   cursor: pointer;
 }
@@ -3059,7 +3114,7 @@ body.board footer {
   min-height: 2.6em;
   color: var(--ink);
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.35;
 }
 
@@ -3080,7 +3135,7 @@ body.board footer {
   min-height: 220px;
   background: var(--chart-surface);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-card);
   overflow: hidden;
   box-shadow: none;
 }
@@ -3128,11 +3183,11 @@ body.board footer {
   transform: translateX(-50%);
   min-width: 4.5rem;
   padding: 0.15rem 0.4rem;
-  border-radius: 0.4rem;
+  border-radius: var(--radius-control);
   background: var(--ink);
   color: var(--paper);
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
   opacity: 0;
   pointer-events: none;
@@ -3153,12 +3208,12 @@ body.board footer {
 .helps-compare-name {
   margin: 0;
   font-size: 0.82rem;
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .helps-rate {
   color: var(--muted);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .helps-bar-track {
@@ -3198,7 +3253,7 @@ body.board footer {
   margin: 0.2rem 0 0;
   color: var(--muted);
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .helps-human-cost,
@@ -3206,7 +3261,7 @@ body.board footer {
   margin: 0.15rem 0 0;
   min-width: 9.5ch;
   min-height: 1.35em;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3226,7 +3281,7 @@ body.board footer {
 .helps-drop {
   color: var(--abundance);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3242,7 +3297,7 @@ body.board footer {
   margin: 0 0 0.15rem;
   color: var(--muted);
   font-size: 0.7rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.06em;
 }
 
@@ -3277,14 +3332,14 @@ body.board footer {
   margin: 0;
   color: var(--muted);
   font-size: 0.68rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.3;
 }
 
 .helps-tile-stat {
   margin: 0.15rem 0 0.12rem;
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -3312,14 +3367,14 @@ body.board footer {
 .helps-strip-when {
   color: var(--muted);
   font-size: 0.72rem;
-  font-weight: 750;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .helps-strip-detail {
   min-width: 0;
   font-size: 0.78rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
@@ -3340,10 +3395,11 @@ body.board footer {
   margin: 0 0 0.4rem;
   padding: 0.28rem 0.55rem;
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-control);
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.64rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: 0.02em;
   line-height: 1.25;
 }
@@ -3379,7 +3435,7 @@ body.board footer {
 }
 
 .helps-radar-name {
-  font-weight: 750;
+  font-weight: 600;
 }
 
 .helps-radar-note {
@@ -3391,7 +3447,7 @@ body.board footer {
 
 .helps-links {
   margin: 0.55rem 0 0;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .helps-featured p,
@@ -3432,13 +3488,13 @@ body.board footer {
 .century {
   box-sizing: border-box;
   background: var(--paper);
-  padding: 0 12px 1.35rem;
+  padding: 1.6rem 12px 2rem;
 }
 
 .century-inner {
   box-sizing: border-box;
   width: 100%;
-  max-width: 1040px;
+  max-width: var(--content-max);
   margin: 0 auto;
   min-width: 0;
 }
@@ -3447,6 +3503,7 @@ body.board footer {
   box-sizing: border-box;
   background: var(--card);
   border: 1px solid var(--line);
+  border-radius: var(--radius-card);
   padding: 0.9rem 0.8rem 0.85rem;
   box-shadow: none;
   overflow: hidden;
@@ -3463,17 +3520,18 @@ body.board footer {
 .century-kicker {
   margin: 0 0 0.2rem;
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.68rem;
-  font-weight: 750;
+  font-weight: 600;
   letter-spacing: 0.06em;
 }
 
 .century h2 {
   margin: 0 0 0.3rem;
   font-size: 1.35rem;
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: -0.03em;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .century-lede {
@@ -3487,6 +3545,7 @@ body.board footer {
   display: flex;
   width: 100%;
   border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   overflow: hidden;
   background: var(--card);
 }
@@ -3502,7 +3561,7 @@ body.board footer {
   color: var(--muted);
   font: inherit;
   font-size: 0.82rem;
-  font-weight: 750;
+  font-weight: 600;
   line-height: 1.1;
   cursor: pointer;
 }
@@ -3521,7 +3580,7 @@ body.board footer {
   min-height: 1.35em;
   color: var(--ink);
   font-size: 0.82rem;
-  font-weight: 650;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3581,7 +3640,7 @@ body.board footer {
 .century-rank h3 {
   margin: 0 0 0.25rem;
   font-size: 0.78rem;
-  font-weight: 800;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 
@@ -3620,7 +3679,7 @@ body.board footer {
 .century-rank-name {
   min-width: 0;
   font-size: 0.82rem;
-  font-weight: 650;
+  font-weight: 500;
   line-height: 1.25;
 }
 
@@ -3630,8 +3689,9 @@ body.board footer {
   flex-direction: column;
   align-items: flex-end;
   gap: 0.05rem;
+  font-family: var(--font-mono);
   font-size: 0.82rem;
-  font-weight: 800;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -3642,8 +3702,9 @@ body.board footer {
 
 .century-rank-annual {
   color: var(--muted);
+  font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 650;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
 }

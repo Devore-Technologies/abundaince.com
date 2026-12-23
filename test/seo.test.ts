@@ -32,7 +32,7 @@ function attr(html: string, selector: { tag: string; attr: string; value?: strin
 }
 
 describe("W5 doubled series H1", () => {
-  it("keeps one H1 on series pages and does not fake-bold the serif headings", async () => {
+  it("keeps one H1 on series pages and does not fake-bold the display headings", async () => {
     const series = await loadSeries();
     const pages = renderSite(series);
     const eggs = pages.find((page) => page.path === "series/eggs/index.html");
@@ -42,12 +42,15 @@ describe("W5 doubled series H1", () => {
     assert.equal((eggs.html.match(/<h1>Eggs<\/h1>/g) ?? []).length, 1);
     const headingBlock = stylesheet.match(/h1,\s*h2,\s*\.wordmark \{([^}]+)\}/)?.[1] ?? "";
     assert.match(headingBlock, /font-synthesis:\s*none/);
-    assert.match(headingBlock, /Iowan Old Style/);
+    assert.match(headingBlock, /var\(--font-sans\)/);
+    assert.match(stylesheet, /--font-sans:\s*system-ui/);
+    assert.match(headingBlock, /font-weight:\s*400/);
+    assert.match(headingBlock, /letter-spacing:\s*-0\.03em/);
     assert.equal(/text-shadow/.test(headingBlock), false);
     assert.equal(/content:/.test(headingBlock), false);
     const h1Block = stylesheet.match(/\nh1 \{([^}]+)\}/)?.[1] ?? "";
-    assert.match(h1Block, /letter-spacing:\s*0/);
-    assert.equal(/letter-spacing:\s*-/.test(h1Block), false);
+    assert.match(h1Block, /letter-spacing:\s*-0\.03em/);
+    assert.match(h1Block, /font-weight:\s*400/);
     for (const page of pages.filter((item) => item.path.startsWith("series/"))) {
       assert.equal([...page.html.matchAll(/<h1\b/g)].length, 1, page.path);
     }

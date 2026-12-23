@@ -204,6 +204,77 @@ describe("section nav at 390px", () => {
   });
 });
 
+describe("restyle overflow at key viewports", () => {
+  it("keeps /, /ai-deflation/, and /housing/ from scrolling sideways at 390, 768, and 1440", async (t) => {
+    const chrome = ["/usr/bin/google-chrome", "/usr/local/bin/google-chrome", "/usr/bin/google-chrome-stable"].find((file) => existsSync(file));
+    if (!chrome) {
+      t.skip("google-chrome is not installed");
+      return;
+    }
+    const series = await loadSeries();
+    const pages = renderSite(series);
+    const wanted = [
+      ["index.html", "home"],
+      ["ai-deflation/index.html", "ai"],
+      ["housing/index.html", "housing"],
+    ] as const;
+    const dir = await mkdtemp(path.join(tmpdir(), "overflow-"));
+    for (const [pagePath, label] of wanted) {
+      const page = pages.find((item) => item.path === pagePath);
+      assert.ok(page, pagePath);
+      const file = path.join(dir, `${label}.html`);
+      await writeFile(file, page.html.replace("</head>", `<style>${stylesheet}</style></head>`));
+      for (const width of [390, 768, 1440]) {
+        const measured = await measureOverflow(chrome, `file://${file}`, width);
+        assert.equal(measured.scrollWidth <= measured.innerWidth, true, `${label} ${width}px scrollWidth ${measured.scrollWidth} innerWidth ${measured.innerWidth}`);
+      }
+    }
+  });
+});
+
+async function measureOverflow(chromePath: string, url: string, width: number): Promise<{ scrollWidth: number; innerWidth: number }> {
+  const port = await freePort();
+  const userData = await mkdtemp(path.join(tmpdir(), "chrome-overflow-"));
+  const chrome = spawn(chromePath, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    "--disable-dev-shm-usage",
+    "--hide-scrollbars",
+    "--remote-allow-origins=*",
+    `--remote-debugging-address=127.0.0.1`,
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${userData}`,
+    `--window-size=${width},900`,
+    "about:blank",
+  ], { stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    const page = await waitForPage(port, () => {
+      if (chrome.exitCode !== null) throw new Error(`chrome exited early (code ${chrome.exitCode})`);
+    });
+    const cdp = await openCdp(page.webSocketDebuggerUrl);
+    await cdp.send("Page.enable");
+    await cdp.send("Runtime.enable");
+    await cdp.send("Emulation.setDeviceMetricsOverride", {
+      width,
+      height: 900,
+      deviceScaleFactor: 1,
+      mobile: width < 800,
+    });
+    await cdp.send("Page.navigate", { url });
+    await wait(500);
+    const result = await cdp.send("Runtime.evaluate", {
+      expression: `({ scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth })`,
+      returnByValue: true,
+    });
+    cdp.close();
+    if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+    return result.result.value;
+  } finally {
+    if (chrome.exitCode === null) chrome.kill("SIGTERM");
+  }
+}
+
 async function measureNav(chromePath: string, url: string, width: number): Promise<{
   scrollWidth: number;
   links: { text: string; left: number; right: number }[];

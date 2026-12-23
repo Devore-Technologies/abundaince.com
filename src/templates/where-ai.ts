@@ -89,7 +89,7 @@ const INK = "var(--ink)";
 const MUTED = "var(--muted)";
 const GRID = "var(--grid)";
 const SURFACE = "var(--chart-surface)";
-const FONT = "ui-sans-serif, system-ui, &quot;Segoe UI&quot;, sans-serif";
+const FONT = "system-ui, sans-serif";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function translateTokens(tokens: number): { then: number; now: number } {
