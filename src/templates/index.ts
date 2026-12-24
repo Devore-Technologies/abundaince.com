@@ -14,7 +14,11 @@ import { boardDataFile, renderPriceBoard, renderSources, sectionNav, themeToggle
 import { renderFanChart } from "./fan.ts";
 import { SECTION_PAGES } from "./sections.ts";
 import { renderWhereAi } from "./where-ai.ts";
+import { HEADER_MARK, WORD } from "../brand/mark.ts";
+import { HOME_SOCIAL_TITLE, ogImageAlt, ogImageVersion } from "../brand/og.ts";
 import { changeSince, EPOCH_LLM_ID, formatMagnitude, isStale, positiveDomain, type SinceBase } from "./stats.ts";
+
+export { HOME_SOCIAL_TITLE } from "../brand/og.ts";
 
 export { DEEP_NAV, boardDataFile, sectionNav, themeToggle } from "./board.ts";
 export { SECTION_PAGES } from "./sections.ts";
@@ -95,12 +99,14 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null, lea
   assertCatalog(series);
   const byId = new Map(series.map((item) => [item.id, item]));
   const reference = byId.get("cpi-u-headline");
+  const ogVersion = ogImageVersion(series);
+  const ogAlt = ogImageAlt(series);
   const pages: SitePage[] = [
-    { path: "index.html", html: document({ title: "abundAInce", current: "home", path: "index.html", body: renderHome(byId) }) },
-    { path: "methodology/index.html", html: document({ title: "Methodology", current: "methodology", path: "methodology/index.html", body: renderMethod(reference) }) },
-    { path: "method/index.html", html: document({ title: "Methodology", current: "methodology", path: "method/index.html", body: renderMethod(reference) }) },
-    { path: "sources/index.html", html: document({ title: "Sources", current: "sources", path: "sources/index.html", body: renderSources(byId) }) },
-    { path: "404.html", html: document({ title: "Page not found", current: "", path: "404.html", body: `<h1>Page not found</h1><p>This page is not on the tracker.</p><p><a href="/">Back to the home page</a></p>` }) },
+    { path: "index.html", html: document({ title: "abundAInce", current: "home", path: "index.html", body: renderHome(byId), ogVersion, ogAlt }) },
+    { path: "methodology/index.html", html: document({ title: "Methodology", current: "methodology", path: "methodology/index.html", body: renderMethod(reference), ogVersion, ogAlt }) },
+    { path: "method/index.html", html: document({ title: "Methodology", current: "methodology", path: "method/index.html", body: renderMethod(reference), ogVersion, ogAlt }) },
+    { path: "sources/index.html", html: document({ title: "Sources", current: "sources", path: "sources/index.html", body: renderSources(byId), ogVersion, ogAlt }) },
+    { path: "404.html", html: document({ title: "Page not found", current: "", path: "404.html", body: `<h1>Page not found</h1><p>This page is not on the tracker.</p><p><a href="/">Back to the home page</a></p>`, ogVersion, ogAlt }) },
   ];
 
   for (const section of SECTION_PAGES) {
@@ -112,6 +118,8 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null, lea
         current: section.id,
         path,
         body: renderSection(section.id, byId, reference, frontier, leaders),
+        ogVersion,
+        ogAlt,
       }),
     });
   }
@@ -125,6 +133,8 @@ export function renderSite(series: Series[], frontier?: FrontierFile | null, lea
         current: item.section,
         path,
         body: renderSeriesCard(item, { compareWith: partnerFor(item, byId), heading: "h1", reference }),
+        ogVersion,
+        ogAlt,
       }),
     });
   }
@@ -1044,22 +1054,21 @@ function assertCatalog(series: Series[]): void {
 
 const TAGLINE = "Tracking the Cost of Goods and Services in the Age of Abundance";
 const SITE_TITLE = `abundAInce: ${TAGLINE}`;
-const MARK = `<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><circle cx="24" cy="7" r="3" fill="var(--scarcity)"/><path d="M4 8h8l4 6 4-2.5 7 10.5" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M27 22v-5M27 22l-4.2-2.2" fill="none" stroke="var(--abundance)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
-const WORD = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
 
-function document(options: { title: string; current: string; body: string; path: string }): string {
+function document(options: { title: string; current: string; body: string; path: string; ogVersion: string; ogAlt: string }): string {
   const home = options.current === "home";
-  const name = `<p class="wordmark"><a href="/">${MARK}${WORD}</a></p>`;
+  const name = `<p class="wordmark"><a href="/">${HEADER_MARK}${WORD}</a></p>`;
   const nav = sectionNav(options.current);
   const pageTitle = home ? SITE_TITLE : `${options.title} | abundAInce`;
   const description = escapeHtml(TAGLINE);
-  const socialTitle = escapeHtml(SITE_TITLE);
+  const socialTitle = escapeHtml(home ? HOME_SOCIAL_TITLE : `${options.title} · abundAInce`);
   const canonical = pageUrl(options.path);
-  const ogImage = `${SITE_ORIGIN}/og.png`;
+  const ogImage = `${SITE_ORIGIN}/og.png?v=${options.ogVersion}`;
+  const ogAlt = escapeHtml(options.ogAlt);
   const scripts = home
     ? `<script src="/chart.js" defer></script><script src="/board.js" defer></script><script src="/basket.js" defer></script><script src="/fan-charts.js" defer></script><script src="/fan.js" defer></script><script src="/where-ai.js" defer></script>`
     : `<script src="/chart.js" defer></script>`;
-  const head = `<!DOCTYPE html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><link rel="canonical" href="${escapeHtml(canonical)}"><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${socialTitle}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"><script src="/theme.js"></script></head>`;
+  const head = `<!DOCTYPE html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(pageTitle)}</title><link rel="canonical" href="${escapeHtml(canonical)}"><meta name="description" content="${description}"><meta property="og:title" content="${socialTitle}"><meta property="og:description" content="${description}"><meta property="og:type" content="website"><meta property="og:url" content="${escapeHtml(canonical)}"><meta property="og:image" content="${ogImage}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${ogAlt}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${socialTitle}"><meta name="twitter:description" content="${description}"><meta name="twitter:image" content="${ogImage}"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css"><script src="/theme.js"></script></head>`;
   if (home) {
     return `${head}<body class="board"><a class="skip" href="#content">Skip to content</a>${options.body}<footer><p>Published figures only. A month with no source value is left blank.</p><p><a href="/methodology/">Methodology</a> · <a href="/sources/">Sources</a></p></footer>${scripts}<!-- ${WEB_ANALYTICS_TODO} --></body></html>`;
   }

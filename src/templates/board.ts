@@ -34,6 +34,7 @@ import {
   yearOverYearPercent,
   type BoardSortId,
 } from "./board-range.ts";
+import { HEADER_MARK, WORD } from "../brand/mark.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_AI_ID, HERO_LLM_ID, type SinceBase } from "./stats.ts";
 
 export const BOARD_IDS = [
@@ -261,7 +262,7 @@ export function renderPriceBoard(byId: Map<string, Series>, boardSrc?: string): 
   const selectedId = rows.some((row) => row.id === DEFAULT_SELECTED) ? DEFAULT_SELECTED : rows[0]?.id;
   const selected = rows.find((row) => row.id === selectedId);
   const latestObs = boardAsOf([...(cpi && cpi.status === "available" ? [cpi] : []), ...rows.map((row) => row.series)]);
-  const word = `<span class="name">abund<span class="ai">AI</span>nce</span>`;
+  const word = `${HEADER_MARK}${WORD}`;
   const nav = sectionNav();
   const rangeOptions = BOARD_RANGE_MENU.map((id) => {
     const on = id === DEFAULT_RANGE;

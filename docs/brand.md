@@ -27,15 +27,15 @@ Charts use these as CSS variables (`--abundance`, `--scarcity`, `--cpi-line`, `-
 
 ## Type
 
-No webfonts and no font CDN. Headlines, the wordmark, body, and chart labels use the system sans stack: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`. Display sits at weight 400 with `-0.03em` tracking. Dates, percentages, prices, source metadata, and kickers use `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`. Big numbers are tabular.
+No webfonts and no font CDN. Headlines, the wordmark, body, and chart labels use the system sans stack: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif`. Display sits at weight 400 with `-0.03em` tracking. The wordmark is weight 700 with the same `-0.03em` tracking. Dates, percentages, prices, source metadata, and kickers use `ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`. Big numbers are tabular.
 
 ## Logo
 
-The mark is a 32-pixel geometric drawing: a warm sun, a price line stepping down, and a two-stroke sprout. Use it in one color each for the sun (scarcity), the line (ink), and the sprout (abundance). Do not add a gradient, a shadow, or a second metaphor.
+The mark is a 32-pixel pair of diverging lines from one origin: a thin upward terracotta stroke (`#C2410C`, pricier / bills) and a bold downward cobalt stroke (`#0369A1`, cheaper / AI). Direction and stroke weight both carry the meaning, so the mark stays readable without color. Do not add a gradient, a shadow, or a second metaphor.
 
-The wordmark is abundAInce, with AI in the brand orange: abund**AI**nce. Do not spell it Abundance or Abundaince in the header. Orange stays scarce and is not the cheaper/pricier encoding.
+The wordmark is abundAInce, with AI in abundance cobalt (`#0369A1` light, `#38BDF8` dark) and the rest in deep charcoal (`#141413` light, light ink dark). Do not spell it Abundance or Abundaince in the header. Orange stays scarce and is not the cheaper/pricier encoding.
 
-The favicon is `src/brand/favicon.svg`. The share image is `src/brand/og.png`, 1200 by 630, with the mark, the wordmark, and the tagline on the paper background.
+The favicon is `src/brand/favicon.svg`. The share image is generated at build time as `og.png`, 1200 by 630, from the live AI intelligence and headline CPI figures. It is served at `/og.png` and referenced as `/og.png?v=<8-char-hash>` in `og:image` and `twitter:image`.
 
 ## Voice
 

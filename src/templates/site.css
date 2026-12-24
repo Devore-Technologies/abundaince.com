@@ -37,6 +37,7 @@
   --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --content-max: 1200px;
+  --wordmark-ink: #141413;
 }
 
 html[data-theme="dark"] {
@@ -73,6 +74,7 @@ html[data-theme="dark"] {
   --border-subtle: #2e2c26;
   --border-strong: #524e44;
   --surface-subtle: #211f19;
+  --wordmark-ink: #f3f2ed;
 }
 
 html {
@@ -351,9 +353,9 @@ a:hover {
   align-items: center;
   gap: 0.55rem;
   margin: 0;
-  color: var(--ink);
+  color: var(--wordmark-ink);
   font-size: 2.15rem;
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
   text-decoration: none;
@@ -372,8 +374,8 @@ a:hover {
 }
 
 .wordmark .ai {
-  color: var(--accent);
-  font-weight: 500;
+  color: var(--abundance);
+  font-weight: 700;
 }
 
 .mark {
@@ -1253,17 +1255,24 @@ body.board .wordmark {
 }
 
 body.board .wordmark {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   margin: 0;
-  color: var(--ink);
+  color: var(--wordmark-ink);
   font-size: 1.15rem;
-  font-weight: 400;
+  font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
 body.board .wordmark .ai {
-  color: var(--accent);
+  color: var(--abundance);
+}
+
+body.board .mark {
+  width: 1.15em;
+  height: 1.15em;
 }
 
 .board-asof {
