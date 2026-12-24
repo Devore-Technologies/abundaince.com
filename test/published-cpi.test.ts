@@ -159,10 +159,10 @@ describe("published series", () => {
     assert.match(home.html, /<title>abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance<\/title>/);
     assert.match(home.html, /Tracking the Cost of Goods and Services in the Age of Abundance/);
     assert.match(home.html, /<meta name="description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
-    assert.match(home.html, /<meta property="og:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
+    assert.match(home.html, /<meta property="og:title" content="abundAInce · AI vs. everyday prices">/);
     assert.match(home.html, /<meta property="og:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.match(home.html, /<meta name="twitter:card" content="summary_large_image">/);
-    assert.match(home.html, /<meta property="og:image" content="https:\/\/abundaince.com\/og.png">/);
+    assert.match(home.html, /<meta property="og:image" content="https:\/\/abundaince.com\/og.png\?v=[a-f0-9]{8}">/);
     for (const href of ["/ai-deflation/", "/realflation/", "/housing/", "/cpi/", "/sources/"]) {
       assert.match(home.html, new RegExp(`<a href="${href}">`));
     }
@@ -171,7 +171,7 @@ describe("published series", () => {
     assert.match(css, /min-width:\s*44px/);
     assert.match(css, /flex-wrap:\s*nowrap/);
     assert.match(css, /border-bottom:\s*1px solid var\(--border\)/);
-    assert.match(home.html, /<meta name="twitter:title" content="abundAInce: Tracking the Cost of Goods and Services in the Age of Abundance">/);
+    assert.match(home.html, /<meta name="twitter:title" content="abundAInce · AI vs. everyday prices">/);
     assert.match(home.html, /<meta name="twitter:description" content="Tracking the Cost of Goods and Services in the Age of Abundance">/);
     assert.equal(home.html.includes("haven't gotten the memo"), false);
     assert.equal(home.html.includes("Blank: none"), false);

@@ -149,8 +149,10 @@ describe("M5 canonical and og:image", () => {
       assert.equal(canonical, pageUrl(page.path), page.path);
       assert.ok(canonical?.startsWith(`${SITE_ORIGIN}/`), page.path);
       const image = page.html.match(/<meta property="og:image" content="([^"]*)"/)?.[1];
-      assert.equal(image, `${SITE_ORIGIN}/og.png`, page.path);
+      assert.match(image ?? "", new RegExp(`^${SITE_ORIGIN.replaceAll(".", "\\.")}/og\\.png\\?v=[a-f0-9]{8}$`), page.path);
       assert.ok(image?.startsWith("https://"), page.path);
+      const twitter = page.html.match(/<meta name="twitter:image" content="([^"]*)"/)?.[1];
+      assert.equal(twitter, image, page.path);
     }
   });
 });

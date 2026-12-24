@@ -863,13 +863,15 @@ export function boardCompareChart(
 export function miniSparkline(
   series: Series,
   from: string,
-  options: { width?: number; height?: number; color?: string; dash?: string } = {},
+  options: { width?: number; height?: number; color?: string; dash?: string; strokeWidth?: number; endRadius?: number } = {},
 ): string {
   const width = options.width ?? 120;
   const height = options.height ?? 36;
   const padX = 2;
   const padY = 3;
   const color = options.color ?? "currentColor";
+  const strokeWidth = options.strokeWidth ?? 1.8;
+  const endRadius = options.endRadius ?? 2.4;
   const dash = options.dash ? ` stroke-dasharray="${options.dash}"` : "";
   const windowed = series.observations.filter((observation) => observation.date >= from);
   const numbered = windowed.filter((observation): observation is { date: string; value: number; provenance: string; note?: string } => observation.value !== null);
@@ -893,10 +895,10 @@ export function miniSparkline(
       const commands = run
         .map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
         .join(" ");
-      return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"${dash}/>`;
+      return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${strokeWidth}" stroke-linejoin="round" stroke-linecap="round"${dash}/>`;
     })
     .join("");
-  const end = `<circle class="spark-end" cx="${xOf(last.date).toFixed(1)}" cy="${yOf(last.value).toFixed(1)}" r="2.4" fill="${color}"/>`;
+  const end = `<circle class="spark-end" cx="${xOf(last.date).toFixed(1)}" cy="${yOf(last.value).toFixed(1)}" r="${endRadius}" fill="${color}"/>`;
   return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false">${paths}${end}</svg>`;
 }
 
