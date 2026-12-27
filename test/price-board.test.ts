@@ -9,7 +9,7 @@ import { describe, it } from "node:test";
 import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
-import { annualizedPercent, changeFromBoardRange, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate, spanYears } from "../src/templates/board-range.ts";
+import { annualizedPercent, changeFromBoardRange, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate, sortKey, spanYears } from "../src/templates/board-range.ts";
 import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { changeSince, formatMagnitude, heroComparison, HERO_AI_ID, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
@@ -201,7 +201,7 @@ describe("snappy price board", () => {
     assert.equal(html.includes('class="chart-data"'), false);
     assert.match(html, /src="\/board\.js"/);
     assert.match(html, /src="\/basket\.js"/);
-    assert.ok(html.length < 470_000, `home HTML is ${html.length} bytes`);
+    assert.ok(html.length < 510_000, `home HTML is ${html.length} bytes`);
 
     const economies = html.slice(html.indexOf('class="economies"'), html.indexOf("price-board"));
     assert.match(economies, /What AI touches/);
@@ -410,11 +410,20 @@ describe("snappy price board", () => {
     const byId = new Map(series.map((item) => [item.id, item]));
     const expected = sortBoardRows(boardRows(byId));
     assert.ok(expected.length >= 8);
-    const percents = expected.map((row) => row.change.percent);
-    for (let index = 1; index < percents.length; index += 1) {
+    const keys = expected.map((row) =>
+      sortKey({
+        name: row.name,
+        percent: row.change.percent,
+        annual: annualizedPercent(row.change.start, row.change.end, row.change.startDate, row.change.endDate),
+      }),
+    );
+    for (let index = 1; index < keys.length; index += 1) {
+      const left = keys[index - 1];
+      const right = keys[index];
+      if (left == null || right == null) continue;
       assert.ok(
-        percents[index - 1] >= percents[index],
-        `${expected[index - 1]?.name} ${percents[index - 1]} should sit above ${expected[index]?.name} ${percents[index]}`,
+        left >= right,
+        `${expected[index - 1]?.name} ${left} should sit above ${expected[index]?.name} ${right}`,
       );
     }
     assert.deepEqual(tickerIds(home.html), expected.map((row) => row.id));

@@ -10,7 +10,7 @@ The Worker `abundaince-test` is the default deploy target (`npx wrangler deploy`
 
 Headline CPI-U and core CPI-U (not seasonally adjusted) are the reference lines. Seasonally adjusted headline, core, and the CPI-U groups are drawn from the FRED public CSV of the BLS series. October 2025 is null where the source published no value. The chart leaves that month blank.
 
-The household basket is loaded from public BLS prices and CPI item indexes, plus the EIA weekly regular gasoline price. Item indexes that FRED does not publish cover the ten years the unregistered BLS API returns.
+The household basket is loaded from public BLS prices and CPI item indexes, plus the EIA weekly regular gasoline price. Item indexes that FRED does not publish are copied from the official BLS CPI-U category flat files, so the full published monthly history is kept. When `BLS_API_KEY` is set, the same history is pulled in 20-year API windows. Family health insurance premiums come from the AHRQ / U.S. Census Bureau MEPS-IC private-sector national tables.
 
 Housing uses the FHFA purchase-only index, BLS rent and owners' equivalent rent, Census new-home prices and household income, and the Freddie Mac 30-year mortgage rate. The mortgage payment and price-to-income lines are derived from those published series.
 
@@ -83,7 +83,9 @@ To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the publ
 
 `npm run fetch:housing` reloads the public housing series from the same FRED CSV. The mortgage payment and the price-to-income ratio are calculated from Census new-home prices. They are labeled derived. A period with a missing input stays null.
 
-`npm run fetch:basket` reloads the household basket the same way. Groceries, eggs, ground beef, electricity, tenants and household insurance, and new and used vehicles come from the FRED CSV. Weekly gasoline is FRED series GASREGW, checked against the EIA weekly regular all-formulations series EMM_EPMR_PTE_NUS_DPG. Motor vehicle insurance, health insurance, day care and preschool, and college tuition are not on FRED. Those four are copied from the BLS public API, which returns ten years without a registration key. The older history is left out, not estimated.
+`npm run fetch:basket` reloads the household basket the same way. Groceries, eggs, ground beef, electricity, tenants and household insurance, and new and used vehicles come from the FRED CSV. Weekly gasoline is FRED series GASREGW, checked against the EIA weekly regular all-formulations series EMM_EPMR_PTE_NUS_DPG. Motor vehicle insurance, health insurance, day care and preschool, college tuition, and tax preparation are not on FRED. Those series are copied from the official BLS CPI-U category files (`cu.data.14` through `cu.data.18`), never `cu.data.0.Current`, which starts in 1997 for some series. When `BLS_API_KEY` is set, the same full history is requested in 20-year API windows. A blank month, including October 2025, stays null.
+
+`npm run fetch:meps-ic` reloads the two annual family premium series from the AHRQ / U.S. Census Bureau MEPS-IC private-sector national workbook. Table I.D.1 is the average total family premium. Table I.D.2 is the employee contribution. 2007 is stored as null because MEPS-IC was not fielded that year.
 
 `npm run fetch:fan` reloads the Chart of the Century CPI-U series into `data/fan/chart-of-the-century.json`. It runs only when `BLS_API_KEY` is set, and it requests two 20-year windows (2000-2019 and 2020 through the current year). Without the key it prints a skip line and exits 0, so unregistered CI is unchanged. Unpublished months stay null.
 
@@ -100,7 +102,7 @@ No key is required. The committed CPI files were fetched that way. Optional keys
 FRED_API_KEY=... BLS_API_KEY=... npm run fetch:cpi
 ```
 
-`FRED_API_KEY` switches the download from the public CSV to the FRED API. `BLS_API_KEY` is sent only as the BLS registration key for the cross-check, and for `npm run fetch:fan` 20-year windows. Neither value is logged.
+`FRED_API_KEY` switches the download from the public CSV to the FRED API. `BLS_API_KEY` is sent as the BLS registration key for the CPI cross-check, for `npm run fetch:fan` 20-year windows, and for full-history household BLS item refreshes. Without the key, those item indexes still load full history from the category flat files. Neither value is logged.
 
 ## Local development
 

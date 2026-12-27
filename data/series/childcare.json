@@ -11,11 +11,1576 @@
   "units": "Index DECEMBER 1990=100",
   "frequency": "monthly",
   "last_updated": "2026-12-10",
-  "method_notes": "Not Seasonally Adjusted monthly series CUUR0000SEEB03, copied on 2026-12-15 from the BLS public API v2. No registration key was used. Unregistered requests are limited to a 10-year window, so this file covers 2017 through 2026. Earlier history published by BLS is not in this file and was not estimated. The cu.series catalog names this item “Day care and preschool in U.S. city average, all urban consumers, not seasonally adjusted” and the base period DECEMBER 1990=100. Last updated is the Last-Modified date of that catalog file, 2026-12-10. A blank or skipped month inside the returned window is stored as null. No value is interpolated, carried forward, or estimated.",
+  "method_notes": "Not Seasonally Adjusted monthly series CUUR0000SEEB03, copied on 2026-12-27 from the BLS CPI-U category flat file cu.data.17.USEducationAndCommunication. Monthly periods only; annual averages (M13) are not mixed into this series. The cu.series catalog names this item “Day care and preschool in U.S. city average, all urban consumers, not seasonally adjusted” and the base period DECEMBER 1990=100. Last updated is the Last-Modified date of that catalog file, 2026-12-10. A blank or skipped month inside the published history is stored as null. No value is interpolated, carried forward, or estimated.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
   "observations": [
+    {
+      "date": "1990-12-01",
+      "value": 100,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-01-01",
+      "value": 100.4,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-02-01",
+      "value": 100.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-03-01",
+      "value": 100.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-04-01",
+      "value": 102,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-05-01",
+      "value": 102.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-06-01",
+      "value": 102,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-07-01",
+      "value": 103.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-08-01",
+      "value": 103,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-09-01",
+      "value": 105.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-10-01",
+      "value": 106,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-11-01",
+      "value": 106.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-12-01",
+      "value": 106.3,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-01-01",
+      "value": 106.4,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-02-01",
+      "value": 106.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-03-01",
+      "value": 106.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-04-01",
+      "value": 107,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-05-01",
+      "value": 107.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-06-01",
+      "value": 107.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-07-01",
+      "value": 107.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-08-01",
+      "value": 108.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-09-01",
+      "value": 110.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-10-01",
+      "value": 110.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-11-01",
+      "value": 110.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-12-01",
+      "value": 111,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-01-01",
+      "value": 111.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-02-01",
+      "value": 111.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-03-01",
+      "value": 111.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-04-01",
+      "value": 111.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-05-01",
+      "value": 112,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-06-01",
+      "value": 112.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-07-01",
+      "value": 113,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-08-01",
+      "value": 113.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-09-01",
+      "value": 115.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-10-01",
+      "value": 116,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-11-01",
+      "value": 116.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-12-01",
+      "value": 116.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-01-01",
+      "value": 117.4,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-02-01",
+      "value": 117.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-03-01",
+      "value": 117.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-04-01",
+      "value": 117.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-05-01",
+      "value": 118.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-06-01",
+      "value": 119,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-07-01",
+      "value": 119.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-08-01",
+      "value": 119.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-09-01",
+      "value": 121.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-10-01",
+      "value": 121.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-11-01",
+      "value": 122.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-12-01",
+      "value": 122.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-01-01",
+      "value": 122.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-02-01",
+      "value": 123.4,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-03-01",
+      "value": 123.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-04-01",
+      "value": 123.3,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-05-01",
+      "value": 123.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-06-01",
+      "value": 123.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-07-01",
+      "value": 123.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-08-01",
+      "value": 124.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-09-01",
+      "value": 126.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-10-01",
+      "value": 126.3,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-11-01",
+      "value": 126.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-12-01",
+      "value": 126.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-01-01",
+      "value": 127.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-02-01",
+      "value": 127.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-03-01",
+      "value": 127.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-04-01",
+      "value": 128.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-05-01",
+      "value": 128.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-06-01",
+      "value": 128.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-07-01",
+      "value": 129.3,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-08-01",
+      "value": 129.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-09-01",
+      "value": 131.3,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-10-01",
+      "value": 131.4,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-11-01",
+      "value": 131.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-12-01",
+      "value": 131.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-01-01",
+      "value": 132.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-02-01",
+      "value": 132.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-03-01",
+      "value": 132.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-04-01",
+      "value": 132.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-05-01",
+      "value": 133,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-06-01",
+      "value": 133.4,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-07-01",
+      "value": 133.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-08-01",
+      "value": 134.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-09-01",
+      "value": 136.3,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-10-01",
+      "value": 136.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-11-01",
+      "value": 137,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-12-01",
+      "value": 137.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-01-01",
+      "value": 138.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-02-01",
+      "value": 138.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-03-01",
+      "value": 138.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-04-01",
+      "value": 139.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-05-01",
+      "value": 139.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-06-01",
+      "value": 139.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-07-01",
+      "value": 139.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-08-01",
+      "value": 141.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-09-01",
+      "value": 143.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-10-01",
+      "value": 143.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-11-01",
+      "value": 144,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-12-01",
+      "value": 144.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-01-01",
+      "value": 144.9,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-02-01",
+      "value": 145.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-03-01",
+      "value": 145.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-04-01",
+      "value": 146.2,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-05-01",
+      "value": 146.6,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-06-01",
+      "value": 146.8,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-07-01",
+      "value": 147.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-08-01",
+      "value": 148.7,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-09-01",
+      "value": 151.1,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-10-01",
+      "value": 151.3,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-11-01",
+      "value": 151.5,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-12-01",
+      "value": 151.6,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-01-01",
+      "value": 152.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-02-01",
+      "value": 153.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-03-01",
+      "value": 154.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-04-01",
+      "value": 154.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-05-01",
+      "value": 154.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-06-01",
+      "value": 155.3,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-07-01",
+      "value": 155.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-08-01",
+      "value": 156,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-09-01",
+      "value": 158.6,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-10-01",
+      "value": 159.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-11-01",
+      "value": 160,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-12-01",
+      "value": 160.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-01-01",
+      "value": 160.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-02-01",
+      "value": 161.2,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-03-01",
+      "value": 161.6,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-04-01",
+      "value": 161.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-05-01",
+      "value": 162.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-06-01",
+      "value": 163.3,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-07-01",
+      "value": 163.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-08-01",
+      "value": 164.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-09-01",
+      "value": 166.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-10-01",
+      "value": 167.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-11-01",
+      "value": 167.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-12-01",
+      "value": 168.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-01-01",
+      "value": 169.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-02-01",
+      "value": 169.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-03-01",
+      "value": 169.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-04-01",
+      "value": 169.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-05-01",
+      "value": 169.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-06-01",
+      "value": 171.6,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-07-01",
+      "value": 172,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-08-01",
+      "value": 173,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-09-01",
+      "value": 176.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-10-01",
+      "value": 176.3,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-11-01",
+      "value": 176.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-12-01",
+      "value": 176.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-01-01",
+      "value": 177.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-02-01",
+      "value": 177.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-03-01",
+      "value": 177.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-04-01",
+      "value": 178.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-05-01",
+      "value": 178.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-06-01",
+      "value": 179.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-07-01",
+      "value": 179.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-08-01",
+      "value": 180.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-09-01",
+      "value": 183.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-10-01",
+      "value": 183.2,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-11-01",
+      "value": 183.2,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-12-01",
+      "value": 183.6,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-01-01",
+      "value": 184.3,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-02-01",
+      "value": 184.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-03-01",
+      "value": 185,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-04-01",
+      "value": 185.2,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-05-01",
+      "value": 185.2,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-06-01",
+      "value": 186.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-07-01",
+      "value": 187.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-08-01",
+      "value": 187.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-09-01",
+      "value": 189.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-10-01",
+      "value": 189.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-11-01",
+      "value": 189.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-12-01",
+      "value": 190,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-01-01",
+      "value": 190.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-02-01",
+      "value": 191.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-03-01",
+      "value": 191.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-04-01",
+      "value": 192.3,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-05-01",
+      "value": 192.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-06-01",
+      "value": 193.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-07-01",
+      "value": 195.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-08-01",
+      "value": 196.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-09-01",
+      "value": 199.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-10-01",
+      "value": 200.3,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-11-01",
+      "value": 200.4,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-12-01",
+      "value": 200.5,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-01-01",
+      "value": 202.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-02-01",
+      "value": 202.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-03-01",
+      "value": 202.7,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-04-01",
+      "value": 203,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-05-01",
+      "value": 203,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-06-01",
+      "value": 203.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-07-01",
+      "value": 204.6,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-08-01",
+      "value": 206.1,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-09-01",
+      "value": 210.3,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-10-01",
+      "value": 210.9,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-11-01",
+      "value": 210.8,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-12-01",
+      "value": 211.2,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-01-01",
+      "value": 211.672,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-02-01",
+      "value": 212.245,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-03-01",
+      "value": 212.286,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-04-01",
+      "value": 212.679,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-05-01",
+      "value": 212.722,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-06-01",
+      "value": 212.62,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-07-01",
+      "value": 213.621,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-08-01",
+      "value": 214.279,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-09-01",
+      "value": 218.909,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-10-01",
+      "value": 219.052,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-11-01",
+      "value": 219.035,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-12-01",
+      "value": 219.405,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-01-01",
+      "value": 221.112,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-02-01",
+      "value": 221.29,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-03-01",
+      "value": 221.293,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-04-01",
+      "value": 221.385,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-05-01",
+      "value": 221.473,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-06-01",
+      "value": 222.094,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-07-01",
+      "value": 222.769,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-08-01",
+      "value": 225.235,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-09-01",
+      "value": 228.961,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-10-01",
+      "value": 229.887,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-11-01",
+      "value": 229.798,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-12-01",
+      "value": 230.326,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-01-01",
+      "value": 230.823,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-02-01",
+      "value": 231.112,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-03-01",
+      "value": 231.295,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-04-01",
+      "value": 231.308,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-05-01",
+      "value": 231.27,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-06-01",
+      "value": 231.641,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-07-01",
+      "value": 232.13,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-08-01",
+      "value": 232.709,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-09-01",
+      "value": 235.349,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-10-01",
+      "value": 235.32,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-11-01",
+      "value": 235.443,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-12-01",
+      "value": 235.532,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-01-01",
+      "value": 236.255,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-02-01",
+      "value": 237.802,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-03-01",
+      "value": 238.296,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-04-01",
+      "value": 239.114,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-05-01",
+      "value": 238.872,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-06-01",
+      "value": 239.628,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-07-01",
+      "value": 239.956,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-08-01",
+      "value": 241.254,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-09-01",
+      "value": 243.396,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-10-01",
+      "value": 243.118,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-11-01",
+      "value": 243.18,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-12-01",
+      "value": 244.308,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-01-01",
+      "value": 244.934,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-02-01",
+      "value": 245.099,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-03-01",
+      "value": 245.189,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-04-01",
+      "value": 245.527,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-05-01",
+      "value": 245.649,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-06-01",
+      "value": 245.825,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-07-01",
+      "value": 246.258,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-08-01",
+      "value": 247.547,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-09-01",
+      "value": 248.782,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-10-01",
+      "value": 250.589,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-11-01",
+      "value": 249.658,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-12-01",
+      "value": 249.713,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-01-01",
+      "value": 250.788,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-02-01",
+      "value": 250.962,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-03-01",
+      "value": 251.085,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-04-01",
+      "value": 251.358,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-05-01",
+      "value": 251.667,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-06-01",
+      "value": 251.549,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-07-01",
+      "value": 252.505,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-08-01",
+      "value": 253.218,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-09-01",
+      "value": 255.904,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-10-01",
+      "value": 256.097,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-11-01",
+      "value": 256.171,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-12-01",
+      "value": 256.385,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-01-01",
+      "value": 257.831,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-02-01",
+      "value": 257.929,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-03-01",
+      "value": 258.088,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-04-01",
+      "value": 258.203,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-05-01",
+      "value": 258.522,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-06-01",
+      "value": 258.094,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-07-01",
+      "value": 258.688,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-08-01",
+      "value": 259.325,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-09-01",
+      "value": 261.098,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-10-01",
+      "value": 261.426,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-11-01",
+      "value": 261.745,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-12-01",
+      "value": 261.922,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-01-01",
+      "value": 261.567,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-02-01",
+      "value": 261.748,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-03-01",
+      "value": 263.114,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-04-01",
+      "value": 263.129,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-05-01",
+      "value": 263.634,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-06-01",
+      "value": 263.831,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-07-01",
+      "value": 264.045,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-08-01",
+      "value": 265.559,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-09-01",
+      "value": 267.892,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-10-01",
+      "value": 267.955,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-11-01",
+      "value": 268.22,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-12-01",
+      "value": 267.799,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-01-01",
+      "value": 269.541,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-02-01",
+      "value": 269.711,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-03-01",
+      "value": 272.082,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-04-01",
+      "value": 274.181,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-05-01",
+      "value": 274.583,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-06-01",
+      "value": 275.183,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-07-01",
+      "value": 275.829,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-08-01",
+      "value": 276.893,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-09-01",
+      "value": 279.145,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-10-01",
+      "value": 279.305,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-11-01",
+      "value": 279.456,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-12-01",
+      "value": 278.668,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-01-01",
+      "value": 279.641,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-02-01",
+      "value": 280.216,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-03-01",
+      "value": 280.664,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-04-01",
+      "value": 280.972,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-05-01",
+      "value": 281.254,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-06-01",
+      "value": 281.709,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-07-01",
+      "value": 282.496,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-08-01",
+      "value": 284.326,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-09-01",
+      "value": 285.811,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-10-01",
+      "value": 286.834,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-11-01",
+      "value": 286.568,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-12-01",
+      "value": 286.699,
+      "provenance": "source"
+    },
     {
       "date": "2017-01-01",
       "value": 288.591,

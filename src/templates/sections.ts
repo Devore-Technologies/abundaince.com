@@ -112,6 +112,8 @@ export const SECTION_PAGES: readonly SectionPage[] = [
       "car-insurance",
       "home-insurance",
       "health-insurance",
+      "health-insurance-premiums-family",
+      "health-insurance-employee-share-family",
       "childcare",
       "college",
       "new-cars",

@@ -53,17 +53,15 @@ export function renderSeriesCard(series: Series, options?: { compareWith?: Serie
   if (partner) {
     const sameUnits = partner.units === series.units || (indexBase(series.units) !== null && indexBase(series.units) === indexBase(partner.units));
     if (sameUnits) {
-      const from = series.observations[0]?.date < "2000-01-01" ? "2000-01-01" : undefined;
-      charts.push(responsiveFigure([series, partner], { transform: "level", from, title: series.title }, [series, partner], "level", options?.reference, from ? "Since 2000. Earlier values are in the data file." : undefined));
+      charts.push(responsiveFigure([series, partner], { transform: "level", title: series.title }, [series, partner], "level", options?.reference));
     } else {
-      const from = comparisonStart(series, partner);
+      const from = laterStart(series, partner);
       charts.push(responsiveFigure([series, partner], { transform: "index100", from, overlay: true, fedTarget: "index", longRun: longRunOption(partner), title: `${series.title} vs ${partner.title}` }, [series, partner], "index100", options?.reference, indexCaption(from)));
     }
-    const from = comparisonStart(series, partner);
     const changeName = series.frequency === "weekly" && partner.frequency === "weekly" ? "52-week change" : "Change from a year earlier";
-    charts.push(responsiveFigure([series, partner], { transform: "yoy", from, title: changeName }, [series, partner], "yoy", options?.reference));
+    charts.push(responsiveFigure([series, partner], { transform: "yoy", title: changeName }, [series, partner], "yoy", options?.reference));
     if (series.series_id === "CPIAUCSL" || series.series_id === "CPILFESL") {
-      charts.push(responsiveFigure([series, partner], { transform: "mom", from, title: "Change from the previous month" }, [series, partner], "mom", options?.reference));
+      charts.push(responsiveFigure([series, partner], { transform: "mom", title: "Change from the previous month" }, [series, partner], "mom", options?.reference));
     }
   } else {
     charts.push(responsiveFigure(series, { transform: "level", title: series.title }, [series], "level", options?.reference));
@@ -975,6 +973,8 @@ function barName(series: Series | undefined, fallback: string): string {
     "car-insurance": "Car insurance",
     "home-insurance": "Home insurance",
     "health-insurance": "Health insurance",
+    "health-insurance-premiums-family": "Family premiums",
+    "health-insurance-employee-share-family": "Employee share",
   };
   return (series && names[series.id]) || fallback;
 }
@@ -1085,18 +1085,25 @@ function shortWhen(date: string): string {
 }
 
 function unitPhrase(units: string): string {
+  if (/\$\/year/i.test(units)) return " a year";
   const per = units.match(/\bper\s+(.+)$/i)?.[1]?.trim();
   if (!per) return "";
   const words = per.replace(/^1m\b/i, "1M");
   return ` per ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
 }
 
+function moneyForUnits(value: number, units: string): string {
+  if (/\$\/year/i.test(units)) return `${formatWholeDollars(value)} a year`;
+  return `${formatMoney(value)}${unitPhrase(units)}`;
+}
+
 function plainSpan(start: number, end: number, units: string, startDate: string): string {
-  if (/USD|dollar/i.test(units)) return `${formatMoney(start)}${unitPhrase(units)} in ${shortWhen(startDate)}, now ${formatMoney(end)}`;
+  if (/USD|dollar|\$/i.test(units)) return `${moneyForUnits(start, units)} in ${shortWhen(startDate)}, now ${moneyForUnits(end, units)}`;
   return `${formatFull(start)} in ${shortWhen(startDate)}, now ${formatFull(end)}`;
 }
 
 function quantity(value: number, units: string): string {
+  if (/\$\/year/i.test(units)) return moneyForUnits(value, units);
   if (/USD|dollar/i.test(units)) return `${formatMoney(value)}${unitPhrase(units)}`;
   if (/^percent$/i.test(units.trim())) return `${formatFull(value)}%`;
   return `${formatFull(value)} ${units}`;
@@ -1114,7 +1121,10 @@ function gapNotes(seriesList: Series[]): string {
       byNote.set(note, months);
     }
   }
-  return [...byNote].map(([note, months]) => `<p class="gap">${escapeHtml(months.slice(0, 6).join(", "))}: ${escapeHtml(note)}.</p>`).join("");
+  return [...byNote].map(([note, months]) => {
+    const body = /[.!?]$/.test(note) ? note : `${note}.`;
+    return `<p class="gap">${escapeHtml(months.slice(0, 6).join(", "))}: ${escapeHtml(body)}</p>`;
+  }).join("");
 }
 
 function formatFull(value: number): string {
