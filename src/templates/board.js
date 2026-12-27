@@ -685,29 +685,13 @@
     return true;
   }
 
-  function packValueIndexes(labels, xs, fontSize, svgWidth) {
-    const count = labels.length;
-    if (count === 0) return [];
-    const all = labels.map((_, index) => index);
-    if (valueLabelsFit(all, labels, xs, fontSize, svgWidth)) return all;
-    const last = count - 1;
-    const ordered = [last, ...all.filter((index) => index !== last)];
-    const kept = [];
-    for (const index of ordered) {
-      const next = [...kept, index].sort((left, right) => left - right);
-      if (valueLabelsFit(next, labels, xs, fontSize, svgWidth)) kept.push(index);
-    }
-    return kept.sort((left, right) => left - right);
-  }
-
   function valueLabelLayout(labels, xs, svgWidth) {
     const sizes = labels.length <= 8 ? [11, 10, 9, 8] : [11];
     for (const fontSize of sizes) {
       const all = labels.map((_, index) => index);
       if (valueLabelsFit(all, labels, xs, fontSize, svgWidth)) return { indexes: all, fontSize };
     }
-    const fontSize = sizes[sizes.length - 1];
-    return { indexes: packValueIndexes(labels, xs, fontSize, svgWidth), fontSize };
+    return { indexes: [], fontSize: 11 };
   }
 
   function yearlyChart(bars, size, key) {

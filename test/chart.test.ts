@@ -595,13 +595,9 @@ describe("board studio charts", () => {
     const shortValues = valueLabels(phoneShort.svg);
     assert.equal(shortValues.length, 7, "Since 2020 keeps a percent on every bar");
     assertNoValueOverlap(phoneShort.svg);
-    assertNoValueOverlap(phoneHealth.svg);
-    assertNoValueOverlap(phoneCars.svg);
-    assertNoValueOverlap(wideHealth.svg);
-    assert.ok(valueLabels(phoneHealth.svg).length > 0);
-    assert.ok(valueLabels(phoneHealth.svg).length < health.length);
-    assert.ok(valueLabels(phoneCars.svg).length > 0);
-    assert.ok(valueLabels(phoneCars.svg).length < cars.length);
+    assert.equal(valueLabels(phoneHealth.svg).length, 0, "dense Max omits per-bar percents");
+    assert.equal(valueLabels(phoneCars.svg).length, 0, "dense Max omits per-bar percents");
+    assert.equal(valueLabels(wideHealth.svg).length, 0, "dense Max omits per-bar percents");
   });
 
   it("keeps every Since 2020 bar percent when some years are three digits", () => {
