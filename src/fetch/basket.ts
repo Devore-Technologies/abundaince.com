@@ -25,7 +25,15 @@ const FRED_SPECS: readonly PublicFredSpec[] = [
 
 const BLS_SPECS: readonly BlsItemSpec[] = [
   { id: "car-insurance", title: "Motor vehicle insurance", section: "realflation", seriesId: "CUUR0000SETE", seasonalCode: "U" },
-  { id: "health-insurance", title: "Health insurance", section: "realflation", seriesId: "CUUR0000SEME", seasonalCode: "U" },
+  {
+    id: "health-insurance",
+    title: "Health insurance",
+    section: "realflation",
+    seriesId: "CUUR0000SEME",
+    seasonalCode: "U",
+    descriptionNote:
+      "This BLS index measures what insurers keep after they pay claims, not the premium a household pays. The MEPS-IC family-premium series on this site track the actual yearly employer-sponsored premium.",
+  },
   { id: "childcare", title: "Day care and preschool", section: "realflation", seriesId: "CUUR0000SEEB03", seasonalCode: "U" },
   { id: "college", title: "College tuition and fees", section: "realflation", seriesId: "CUUR0000SEEB01", seasonalCode: "U" },
 ];

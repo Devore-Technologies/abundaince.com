@@ -186,6 +186,53 @@ export interface CuSeriesRecord {
   endPeriod: string;
 }
 
+/** Read BLS cu.footnote codes. Unknown codes stay as the raw letter. */
+export function parseBlsFootnotes(text: string): Map<string, string> {
+  const footnotes = new Map<string, string>();
+  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
+    if (line.trim() === "" || line.startsWith("footnote_code")) continue;
+    const tab = line.indexOf("\t");
+    if (tab < 0) continue;
+    const code = line.slice(0, tab).trim();
+    const note = line.slice(tab + 1).trim();
+    if (code && note) footnotes.set(code, note);
+  }
+  return footnotes;
+}
+
+/**
+ * Read monthly rows from a BLS cu.data.* category file.
+ * Annual averages (M13) are skipped. A blank or "-" value stays null.
+ */
+export function parseBlsFlatFile(text: string, seriesId: string, footnotes = new Map<string, string>()): DatedValue[] {
+  const rows: DatedValue[] = [];
+  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
+    if (line.trim() === "" || line.startsWith("series_id")) continue;
+    const parts = line.split("\t");
+    if (parts.length < 4) continue;
+    if (parts[0].trim() !== seriesId) continue;
+    const period = parts[2].trim();
+    if (!/^M(0[1-9]|1[0-2])$/.test(period)) continue;
+    const year = parts[1].trim();
+    const date = `${year}-${period.slice(1)}-01`;
+    if (!isIsoDate(date)) throw new Error(`BLS date is invalid: ${date}`);
+    const value = parseSourceNumber(parts[3].trim() === "-" ? "" : parts[3].trim());
+    const codes = (parts[4] ?? "").trim();
+    const note = codes
+      .split(/(?=[A-Z])/)
+      .map((code) => code.trim())
+      .filter(Boolean)
+      .map((code) => footnotes.get(code) ?? "")
+      .filter(Boolean)
+      .join("; ");
+    const row: DatedValue = { date, value };
+    if (note) row.note = note;
+    rows.push(row);
+  }
+  rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return rows;
+}
+
 /** Read the public BLS cu.series catalog. The series title and base period come from that file. */
 export function parseCuSeriesCatalog(text: string): Map<string, CuSeriesRecord> {
   const catalog = new Map<string, CuSeriesRecord>();

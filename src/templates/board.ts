@@ -46,6 +46,8 @@ export const BOARD_IDS = [
   "car-insurance",
   "home-insurance",
   "health-insurance",
+  "health-insurance-premiums-family",
+  "health-insurance-employee-share-family",
   "childcare",
   "college",
   "used-cars",
@@ -99,6 +101,8 @@ const PLAIN_NAMES: Record<string, string> = {
   "car-insurance": "Car insurance",
   "home-insurance": "Home insurance",
   "health-insurance": "Health insurance",
+  "health-insurance-premiums-family": "Family premiums",
+  "health-insurance-employee-share-family": "Employee share",
   childcare: "Day care",
   college: "College",
   "used-cars": "Used cars",
@@ -116,6 +120,8 @@ export const UNIT_PHRASE: Record<string, string> = {
   electricity: "a kilowatt-hour",
   gasoline: "a gallon",
   "mortgage-payment-median-home": "a month",
+  "health-insurance-premiums-family": "a year",
+  "health-insurance-employee-share-family": "a year",
   [HERO_LLM_ID]: "per 1M tokens",
 };
 
@@ -125,6 +131,8 @@ export const HEADLINE_UNIT: Record<string, string> = {
   electricity: "/kWh",
   gasoline: "/gal",
   "mortgage-payment-median-home": "/mo",
+  "health-insurance-premiums-family": "/yr",
+  "health-insurance-employee-share-family": "/yr",
   [HERO_LLM_ID]: "/1M tok",
 };
 
@@ -137,6 +145,8 @@ const CATEGORY: Record<string, string> = {
   "car-insurance": "Insurance",
   "home-insurance": "Insurance",
   "health-insurance": "Insurance",
+  "health-insurance-premiums-family": "Insurance",
+  "health-insurance-employee-share-family": "Insurance",
   childcare: "Care",
   college: "Education",
   "used-cars": "Vehicles",
@@ -622,6 +632,7 @@ function lapseNote(series: Series, cpi: Series | undefined): string {
 }
 
 function plainUnits(series: Series): string {
+  if (/\$\/year/i.test(series.units)) return "U.S. dollars a year";
   if (UNIT_PHRASE[series.id]) return capitalize(UNIT_PHRASE[series.id]);
   if (isIndexUnits(series.units)) return "Price index";
   if (/dollar|usd/i.test(series.units)) return "U.S. dollars";
@@ -632,6 +643,7 @@ function unitFromUnits(units: string): string {
   if (/per\s+gallon/i.test(units)) return "a gallon";
   if (/per\s+month/i.test(units)) return "a month";
   if (/per\s+1m\s+tokens/i.test(units)) return "per 1M tokens";
+  if (/\$\/year/i.test(units)) return "a year";
   return "";
 }
 

@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "id": "health-insurance-employee-share-family",
+  "title": "Health insurance employee share (family)",
+  "section": "realflation",
+  "description": "Average yearly amount employees pay toward family health insurance at private-sector firms in the United States. MEPS-IC was not fielded in 2007, so that year is left blank.",
+  "status": "available",
+  "source_org": "AHRQ / U.S. Census Bureau",
+  "source_url": "https://datatools.ahrq.gov/meps-ic/",
+  "series_id": "I.D.2",
+  "units": "$/year",
+  "frequency": "annual",
+  "last_updated": "2026-11-30",
+  "method_notes": "Annual private-sector national MEPS-IC table I.D.2, copied on 2026-12-27 from the AHRQ / U.S. Census Bureau workbook https://datatools.ahrq.gov/meps-ic/wp-content/uploads/sites/6/2026/07/508CompliantExport-for-MEPSICDasboardData_PrivateNatl_July2026.xlsx. Rows are United States totals (row_label = \"United States\", col_group = \"Firm size\", col_label = \"Total\", percent = \"NO\"). Values are the official whole-dollar rounded figures (value_rounded). MEPS-IC was not fielded in 2007, so 2007 is stored as null. No value is interpolated, carried forward, or estimated. Last updated is the Last-Modified date of that workbook, 2026-11-30.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": [
+    {
+      "date": "1996-01-01",
+      "value": 1275,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-01-01",
+      "value": 1305,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-01-01",
+      "value": 1382,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-01-01",
+      "value": 1438,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-01-01",
+      "value": 1614,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-01-01",
+      "value": 1741,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-01-01",
+      "value": 1987,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-01-01",
+      "value": 2283,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-01-01",
+      "value": 2438,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-01-01",
+      "value": 2585,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-01-01",
+      "value": 2890,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-01-01",
+      "value": null,
+      "provenance": "source",
+      "note": "MEPS-IC was not fielded in 2007."
+    },
+    {
+      "date": "2008-01-01",
+      "value": 3394,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-01-01",
+      "value": 3474,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-01-01",
+      "value": 3721,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-01-01",
+      "value": 3962,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-01-01",
+      "value": 4236,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-01-01",
+      "value": 4421,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-01-01",
+      "value": 4518,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-01-01",
+      "value": 4710,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-01-01",
+      "value": 4956,
+      "provenance": "source"
+    },
+    {
+      "date": "2017-01-01",
+      "value": 5218,
+      "provenance": "source"
+    },
+    {
+      "date": "2018-01-01",
+      "value": 5431,
+      "provenance": "source"
+    },
+    {
+      "date": "2019-01-01",
+      "value": 5726,
+      "provenance": "source"
+    },
+    {
+      "date": "2020-01-01",
+      "value": 5978,
+      "provenance": "source"
+    },
+    {
+      "date": "2021-01-01",
+      "value": 6174,
+      "provenance": "source"
+    },
+    {
+      "date": "2022-01-01",
+      "value": 6492,
+      "provenance": "source"
+    },
+    {
+      "date": "2023-01-01",
+      "value": 6889,
+      "provenance": "source"
+    },
+    {
+      "date": "2024-01-01",
+      "value": 7216,
+      "provenance": "source"
+    },
+    {
+      "date": "2025-01-01",
+      "value": 7314,
+      "provenance": "source"
+    }
+  ]
+}
