@@ -598,8 +598,33 @@ describe("board studio charts", () => {
     assertNoValueOverlap(phoneHealth.svg);
     assertNoValueOverlap(phoneCars.svg);
     assertNoValueOverlap(wideHealth.svg);
+    assert.ok(valueLabels(phoneHealth.svg).length > 0);
     assert.ok(valueLabels(phoneHealth.svg).length < health.length);
+    assert.ok(valueLabels(phoneCars.svg).length > 0);
     assert.ok(valueLabels(phoneCars.svg).length < cars.length);
+  });
+
+  it("keeps every Since 2020 bar percent when some years are three digits", () => {
+    const items = [20.7, 8.3, 11.2, 137.7, -41.0, 6.4, 8.8];
+    const bars = items.map((item, index) => {
+      const year = 2020 + index;
+      const partial = year === 2026;
+      return {
+        year,
+        label: partial ? `${year} YTD (partial)` : String(year),
+        shortLabel: partial ? `${year}*` : String(year),
+        partial,
+        item,
+        cpi: 2.1,
+      };
+    });
+    const chart = boardYearlyChart(bars, 360, "eggs-360", "Eggs");
+    const labels = valueLabels(chart.svg);
+    assert.equal(labels.length, 7, "Since 2020 keeps a percent on every bar");
+    assert.ok(labels.some((label) => label.text === "+137.7%"));
+    assert.ok(labels.some((label) => label.text === "−41.0%"));
+    assertNoValueOverlap(chart.svg);
+    assert.equal(axisLabels(chart.svg).length, 7);
   });
 });
 
@@ -620,12 +645,13 @@ function yearlyFixture(first: number, last: number, partialLast: boolean) {
   return bars;
 }
 
-function valueLabels(svg: string): { x: number; y: number; text: string; size: number }[] {
-  return [...svg.matchAll(/<text class="yoy-value" x="([\d.]+)" y="([\d.]+)"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)].map((match) => ({
+function valueLabels(svg: string): { x: number; y: number; text: string; size: number; anchor: string }[] {
+  return [...svg.matchAll(/<text class="yoy-value" x="([\d.]+)" y="([\d.]+)" text-anchor="(start|middle|end)"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)].map((match) => ({
     x: Number(match[1]),
     y: Number(match[2]),
-    size: Number(match[3]),
-    text: match[4] ?? "",
+    anchor: match[3] ?? "middle",
+    size: Number(match[4]),
+    text: match[5] ?? "",
   }));
 }
 
@@ -633,6 +659,8 @@ function assertNoValueOverlap(svg: string): void {
   const labels = valueLabels(svg).slice().sort((left, right) => left.x - right.x);
   const boxes = labels.map((label) => {
     const boxWidth = label.text.length * label.size * 0.64;
+    if (label.anchor === "start") return { left: label.x, right: label.x + boxWidth, text: label.text };
+    if (label.anchor === "end") return { left: label.x - boxWidth, right: label.x, text: label.text };
     return { left: label.x - boxWidth / 2, right: label.x + boxWidth / 2, text: label.text };
   });
   for (let index = 1; index < boxes.length; index += 1) {

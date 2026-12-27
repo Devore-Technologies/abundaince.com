@@ -969,7 +969,8 @@ export function boardYearlyChart(
   const tickAt = new Set(yearTickIndexes(yearTexts, centers, 12, width));
   const itemCenters = centers.map((cx) => cx - pair / 2 - gap / 2);
   const valueTexts = bars.map((bar) => `${bar.item >= 0 ? "+" : "−"}${Math.abs(bar.item).toFixed(1)}%`);
-  const valueAt = new Set(valueLabelIndexes(valueTexts, itemCenters, 11));
+  const valueLayout = valueLabelLayout(valueTexts, itemCenters, width);
+  const valueAt = new Set(valueLayout.indexes);
   const defs = `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--chart-surface)"/><line x1="0" y1="0" x2="0" y2="5" stroke="${YOY_CPI}" stroke-width="1.6"/></pattern></defs>`;
   const grid = rangeTicks(y.min, y.max, 4).map((tick) => {
     const yPosition = yOf(tick);
@@ -1018,7 +1019,7 @@ export function boardYearlyChart(
       ? `<text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="${tickAnchor(cx, yearTexts[index] ?? "", 12, width)}" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(yearTexts[index] ?? "")}</text>`
       : "";
     const valueMarkup = valueAt.has(index)
-      ? `<text class="yoy-value" x="${(itemX + pair / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${itemFill}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(valueTexts[index] ?? "")}</text>`
+      ? `<text class="yoy-value" x="${(itemX + pair / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${tickAnchor(itemX + pair / 2, valueTexts[index] ?? "", valueLayout.fontSize, width)}" fill="${itemFill}" font-size="${valueLayout.fontSize}" font-weight="700" font-family="${FONT}">${escapeXml(valueTexts[index] ?? "")}</text>`
       : "";
     return `${itemBar}${cpiBar}${valueMarkup}${yearMarkup}`;
   }).join("");
@@ -1623,20 +1624,37 @@ function yearTickIndexes(labels: readonly string[], xs: readonly number[], fontS
   return kept.sort((left, right) => left - right);
 }
 
-function valueLabelIndexes(labels: readonly string[], xs: readonly number[], fontSize: number): number[] {
+function valueLabelsFit(indexes: readonly number[], labels: readonly string[], xs: readonly number[], fontSize: number, svgWidth: number): boolean {
+  const boxes = indexes.map((index) => labelBox(xs[index] ?? 0, labels[index] ?? "", fontSize, svgWidth));
+  for (let i = 1; i < boxes.length; i += 1) {
+    if (boxes[i].left < boxes[i - 1].right + VALUE_LABEL_GAP) return false;
+  }
+  return true;
+}
+
+function packValueIndexes(labels: readonly string[], xs: readonly number[], fontSize: number, svgWidth: number): number[] {
+  const count = labels.length;
+  if (count === 0) return [];
   const all = labels.map((_, index) => index);
-  const fit = (indexes: readonly number[]) => {
-    const boxes = indexes.map((index) => {
-      const width = (labels[index] ?? "").length * fontSize * LABEL_EM;
-      const x = xs[index] ?? 0;
-      return { left: x - width / 2, right: x + width / 2 };
-    });
-    for (let i = 1; i < boxes.length; i += 1) {
-      if (boxes[i].left < boxes[i - 1].right + VALUE_LABEL_GAP) return false;
-    }
-    return true;
-  };
-  return fit(all) ? all : [];
+  if (valueLabelsFit(all, labels, xs, fontSize, svgWidth)) return all;
+  const last = count - 1;
+  const ordered = [last, ...all.filter((index) => index !== last)];
+  const kept: number[] = [];
+  for (const index of ordered) {
+    const next = [...kept, index].sort((left, right) => left - right);
+    if (valueLabelsFit(next, labels, xs, fontSize, svgWidth)) kept.push(index);
+  }
+  return kept.sort((left, right) => left - right);
+}
+
+function valueLabelLayout(labels: readonly string[], xs: readonly number[], svgWidth: number): { indexes: number[]; fontSize: number } {
+  const sizes = labels.length <= 8 ? [11, 10, 9, 8] : [11];
+  for (const fontSize of sizes) {
+    const all = labels.map((_, index) => index);
+    if (valueLabelsFit(all, labels, xs, fontSize, svgWidth)) return { indexes: all, fontSize };
+  }
+  const fontSize = sizes.at(-1) ?? 11;
+  return { indexes: packValueIndexes(labels, xs, fontSize, svgWidth), fontSize };
 }
 
 interface AxisTick {

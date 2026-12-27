@@ -385,7 +385,7 @@ describe("snappy price board", () => {
     assert.match(boardScript, /YTD \(partial\)/);
     assert.match(boardScript, /frequency === "annual"/);
     assert.match(boardScript, /yearTickIndexes/);
-    assert.match(boardScript, /valueLabelIndexes/);
+    assert.match(boardScript, /valueLabelLayout/);
     assert.match(boardScript, /yearGroups/);
     assert.match(boardScript, /board-share/);
     assert.match(boardScript, /board-empty/);
