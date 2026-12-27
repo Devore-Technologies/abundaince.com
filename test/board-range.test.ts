@@ -143,6 +143,25 @@ describe("board range helpers", () => {
     assert.ok(Math.abs((byYear.get(2026)?.percent ?? 0) - 5) < 0.01);
   });
 
+  it("never marks an annual series' latest complete year as YTD (partial)", () => {
+    const bars = yearOverYearBars(
+      [
+        { date: "2023-01-01", value: 100 },
+        { date: "2024-01-01", value: 110 },
+        { date: "2025-01-01", value: 111.54 },
+      ],
+      undefined,
+      "2026-11-01",
+      "annual",
+    );
+    const byYear = new Map(bars.map((bar) => [bar.year, bar]));
+    assert.equal(byYear.get(2025)?.partial, false);
+    assert.equal(byYear.get(2025)?.label, "2025");
+    assert.equal(byYear.get(2025)?.shortLabel, "2025");
+    assert.equal(bars.some((bar) => bar.partial || bar.shortLabel.endsWith("*") || bar.label.includes("YTD")), false);
+    assert.equal(byYear.has(2026), false);
+  });
+
   it("keeps factual event pins inside the active window only", () => {
     const all = eventsInWindow("2020-01-01", "2026-11-01");
     assert.deepEqual(all.map((event) => event.label), ["COVID '20", "Ukraine '22", "ChatGPT '22", "Tariffs '25"]);

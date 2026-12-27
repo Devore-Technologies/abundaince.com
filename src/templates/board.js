@@ -386,19 +386,20 @@
     return points.filter((point) => point.value !== null && point.date.startsWith(`${year}-`)).at(-1) || null;
   }
 
-  function yearlyBars(points, from, latest) {
+  function yearlyBars(points, from, latest, frequency) {
     const numbered = points.filter((point) => point.value !== null && Number.isFinite(point.value));
     if (numbered.length < 2 || !latest) return [];
     const currentYear = Number(latest.slice(0, 4));
     const currentMonth = Number(latest.slice(5, 7));
     const startYear = from ? Number(from.slice(0, 4)) : Number(numbered[0].date.slice(0, 4));
+    const annual = frequency === "annual";
     const bars = [];
     for (let year = startYear; year <= currentYear; year += 1) {
       const prev = lastInYear(numbered, year - 1);
       const curr = lastInYear(numbered, year);
       if (!prev || !curr || curr.date <= prev.date || prev.value === 0) continue;
       const completeDec = prev.date.startsWith(`${year - 1}-12`) && curr.date.startsWith(`${year}-12`);
-      const partial = !completeDec || (year === currentYear && currentMonth < 12);
+      const partial = annual ? false : (!completeDec || (year === currentYear && currentMonth < 12));
       bars.push({
         year,
         label: partial ? `${year} YTD (partial)` : String(year),
@@ -619,14 +620,78 @@
     return { svg, points, color, plotTop: top, plotBottom: axisY };
   }
 
-  function yearGroups(itemPoints, cpiPoints, from, latest) {
-    const itemBars = yearlyBars(itemPoints, from, latest);
+  function yearGroups(itemPoints, cpiPoints, from, latest, frequency) {
+    const itemBars = yearlyBars(itemPoints, from, latest, frequency);
     const cpiByYear = new Map(yearlyBars(cpiPoints, from, latest).map((bar) => [bar.year, bar.percent]));
     return itemBars.map((bar) => ({
       ...bar,
       item: bar.percent,
       cpi: cpiByYear.has(bar.year) ? cpiByYear.get(bar.year) : null,
     }));
+  }
+
+  function tickAnchor(x, text, fontSize, svgWidth) {
+    const width = text.length * fontSize * 0.64;
+    if (x - width / 2 < 1) return "start";
+    if (x + width / 2 > svgWidth - 1) return "end";
+    return "middle";
+  }
+
+  function labelBox(x, text, fontSize, svgWidth) {
+    const width = text.length * fontSize * 0.64;
+    const anchor = tickAnchor(x, text, fontSize, svgWidth);
+    if (anchor === "start") return { left: x, right: x + width };
+    if (anchor === "end") return { left: x - width, right: x };
+    return { left: x - width / 2, right: x + width / 2 };
+  }
+
+  function indexesFit(indexes, labels, xs, fontSize, svgWidth, gap) {
+    const boxes = indexes.map((index) => labelBox(xs[index], labels[index], fontSize, svgWidth));
+    if (boxes.some((box) => box.left < 1 || box.right > svgWidth - 1)) return false;
+    for (let i = 1; i < boxes.length; i += 1) {
+      if (boxes[i].left < boxes[i - 1].right + gap) return false;
+    }
+    return true;
+  }
+
+  function yearTickIndexes(labels, xs, fontSize, svgWidth) {
+    const count = labels.length;
+    if (count === 0) return [];
+    const all = labels.map((_, index) => index);
+    if (indexesFit(all, labels, xs, fontSize, svgWidth, 6)) return all;
+    const maxWidth = Math.max(...labels.map((label) => label.length * fontSize * 0.64));
+    const spanPx = Math.max(xs[count - 1] - xs[0], 1);
+    const maxLabels = Math.max(2, Math.min(count, Math.floor(spanPx / (maxWidth + 6)) + 1));
+    const raw = (count - 1) / Math.max(maxLabels - 1, 1);
+    const steps = [1, 2, 5, 10, 20, 25, 50, 100];
+    const step = steps.find((value) => value >= raw - 0.01) ?? 100;
+    const grid = [];
+    for (let index = 0; index < count; index += step) grid.push(index);
+    const last = count - 1;
+    const ordered = [last, ...grid.filter((index) => index !== last)];
+    const kept = [];
+    for (const index of ordered) {
+      const next = [...kept, index].sort((left, right) => left - right);
+      if (indexesFit(next, labels, xs, fontSize, svgWidth, 6)) kept.push(index);
+    }
+    return kept.sort((left, right) => left - right);
+  }
+
+  function valueLabelsFit(indexes, labels, xs, fontSize, svgWidth) {
+    const boxes = indexes.map((index) => labelBox(xs[index], labels[index], fontSize, svgWidth));
+    for (let i = 1; i < boxes.length; i += 1) {
+      if (boxes[i].left < boxes[i - 1].right + 2) return false;
+    }
+    return true;
+  }
+
+  function valueLabelLayout(labels, xs, svgWidth) {
+    const sizes = labels.length <= 8 ? [11, 10, 9, 8] : [11];
+    for (const fontSize of sizes) {
+      const all = labels.map((_, index) => index);
+      if (valueLabelsFit(all, labels, xs, fontSize, svgWidth)) return { indexes: all, fontSize };
+    }
+    return { indexes: [], fontSize: 11 };
   }
 
   function yearlyChart(bars, size, key) {
@@ -653,6 +718,13 @@
     const slot = plotWidth / bars.length;
     const pair = Math.min(18, Math.max(5, slot * 0.32));
     const gap = Math.min(4, pair * 0.2);
+    const yearTexts = bars.map((bar) => (bar.partial ? `${bar.year}*` : String(bar.year)));
+    const centers = bars.map((_, index) => left + slot * index + slot / 2);
+    const tickAt = new Set(yearTickIndexes(yearTexts, centers, 12, width));
+    const itemCenters = centers.map((cx) => cx - pair / 2 - gap / 2);
+    const valueTexts = bars.map((bar) => `${bar.item >= 0 ? "+" : "−"}${Math.abs(bar.item).toFixed(1)}%`);
+    const valueLayout = valueLabelLayout(valueTexts, itemCenters, width);
+    const valueAt = new Set(valueLayout.indexes);
     const defs = `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--chart-surface)"/><line x1="0" y1="0" x2="0" y2="5" stroke="${CPI}" stroke-width="1.6"/></pattern></defs>`;
     const grid = niceTicks(yMin, yMax).map((tick) => {
       const y = yOf(tick);
@@ -661,7 +733,7 @@
     }).join("");
     const points = [];
     const columns = bars.map((bar, index) => {
-      const cx = left + slot * index + slot / 2;
+      const cx = centers[index];
       const itemX = cx - pair - gap / 2;
       const cpiX = cx + gap / 2;
       const itemY = yOf(bar.item);
@@ -669,10 +741,8 @@
       const itemRectY = itemUp ? itemY : zeroY;
       const itemH = Math.max(1.5, Math.abs(itemY - zeroY));
       const itemFill = bar.item < 0 ? DOWN : UP;
-      const itemLabel = `${itemUp ? "+" : "−"}${Math.abs(bar.item).toFixed(1)}%`;
       const labelY = itemUp ? itemY - 6 : itemY + 14;
       const yearY = height - bottom + 16;
-      const yearLabel = bar.partial ? `${bar.year}*` : String(bar.year);
       const itemBar = `<rect class="yoy-bar item${bar.item < 0 ? " down" : " up"}" x="${itemX.toFixed(1)}" y="${itemRectY.toFixed(1)}" width="${pair.toFixed(1)}" height="${itemH.toFixed(1)}" rx="1.5" fill="${itemFill}"/>`;
       let cpiBar = "";
       if (bar.cpi !== null) {
@@ -684,7 +754,13 @@
         points.push({ date: `${bar.year}-12-01`, value: bar.cpi, raw: bar.cpi, cpi: bar.cpi, x: cpiX + pair / 2, y: cpiY, label: bar.label, seriesIndex: 1 });
       }
       points.push({ date: `${bar.year}-12-01`, value: bar.item, raw: bar.item, cpi: bar.cpi, x: itemX + pair / 2, y: itemY, label: bar.label, seriesIndex: 0 });
-      return `${itemBar}${cpiBar}<text class="yoy-value" x="${(itemX + pair / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" fill="${itemFill}" font-size="11" font-weight="700" font-family="${FONT}">${escapeXml(itemLabel)}</text><text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(yearLabel)}</text>`;
+      const yearMarkup = tickAt.has(index)
+        ? `<text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="${tickAnchor(cx, yearTexts[index], 12, width)}" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(yearTexts[index])}</text>`
+        : "";
+      const valueMarkup = valueAt.has(index)
+        ? `<text class="yoy-value" x="${(itemX + pair / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${tickAnchor(itemX + pair / 2, valueTexts[index], valueLayout.fontSize, width)}" fill="${itemFill}" font-size="${valueLayout.fontSize}" font-weight="700" font-family="${FONT}">${escapeXml(valueTexts[index])}</text>`
+        : "";
+      return `${itemBar}${cpiBar}${valueMarkup}${yearMarkup}`;
     }).join("");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" data-plot-top="${top}" data-plot-bottom="${height - bottom}">${defs}<line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${height - bottom}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${height - bottom}" x2="${width - right}" y2="${height - bottom}" stroke="${GRID}"/>${grid}<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${ZERO}" stroke-width="1.5"/>${columns}</svg>`;
     return { svg, points, plotTop: top, plotBottom: height - bottom };
@@ -767,7 +843,7 @@
     for (const figure of figures) {
       const size = figure.classList.contains("size-720") ? 720 : 360;
       if (view === "yearly") {
-        const bars = yearGroups(row.points, data.cpi, from, data.latest);
+        const bars = yearGroups(row.points, data.cpi, from, data.latest, row.frequency);
         const drawn = yearlyChart(bars, size, key);
         const svg = figure.querySelector("svg");
         if (svg) svg.outerHTML = drawn.svg;

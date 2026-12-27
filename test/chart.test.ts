@@ -569,7 +569,111 @@ describe("board studio charts", () => {
     assert.ok(chart.legend.some((item) => item.label === "Beef"));
     assert.ok(chart.legend.some((item) => item.label === "Official CPI"));
   });
+
+  it("thins By year x-axis ticks and colliding bar labels on long history at phone width", () => {
+    const health = yearlyFixture(2006, 2026, true);
+    const cars = yearlyFixture(1947, 2026, true);
+    const since2020 = yearlyFixture(2020, 2026, true);
+    assert.equal(health.length, 21);
+    assert.equal(cars.length, 80);
+    assert.equal(since2020.length, 7);
+
+    const phoneHealth = boardYearlyChart(health, 360, "health-360", "Health insurance");
+    const phoneCars = boardYearlyChart(cars, 360, "cars-360", "Car insurance");
+    const phoneShort = boardYearlyChart(since2020, 360, "short-360", "Health insurance");
+    const wideHealth = boardYearlyChart(health, 720, "health-720", "Health insurance");
+
+    assertYearTicksReadable(phoneHealth.svg, { min: 4, max: 8, first: "2006", last: "2026*" });
+    assertYearTicksReadable(phoneCars.svg, { min: 4, max: 8, first: "1947", last: "2026*" });
+    assertYearTicksReadable(wideHealth.svg, { min: 6, max: 12, first: "2006", last: "2026*" });
+    assertNoOverlap(phoneHealth.svg);
+    assertNoOverlap(phoneCars.svg);
+    assertNoOverlap(wideHealth.svg);
+    assertNoOverlap(phoneShort.svg);
+    assert.equal(axisLabels(phoneShort.svg).length, 7);
+
+    const shortValues = valueLabels(phoneShort.svg);
+    assert.equal(shortValues.length, 7, "Since 2020 keeps a percent on every bar");
+    assertNoValueOverlap(phoneShort.svg);
+    assert.equal(valueLabels(phoneHealth.svg).length, 0, "dense Max omits per-bar percents");
+    assert.equal(valueLabels(phoneCars.svg).length, 0, "dense Max omits per-bar percents");
+    assert.equal(valueLabels(wideHealth.svg).length, 0, "dense Max omits per-bar percents");
+  });
+
+  it("keeps every Since 2020 bar percent when some years are three digits", () => {
+    const items = [20.7, 8.3, 11.2, 137.7, -41.0, 6.4, 8.8];
+    const bars = items.map((item, index) => {
+      const year = 2020 + index;
+      const partial = year === 2026;
+      return {
+        year,
+        label: partial ? `${year} YTD (partial)` : String(year),
+        shortLabel: partial ? `${year}*` : String(year),
+        partial,
+        item,
+        cpi: 2.1,
+      };
+    });
+    const chart = boardYearlyChart(bars, 360, "eggs-360", "Eggs");
+    const labels = valueLabels(chart.svg);
+    assert.equal(labels.length, 7, "Since 2020 keeps a percent on every bar");
+    assert.ok(labels.some((label) => label.text === "+137.7%"));
+    assert.ok(labels.some((label) => label.text === "−41.0%"));
+    assertNoValueOverlap(chart.svg);
+    assert.equal(axisLabels(chart.svg).length, 7);
+  });
 });
+
+function yearlyFixture(first: number, last: number, partialLast: boolean) {
+  const bars = [];
+  for (let year = first; year <= last; year += 1) {
+    const partial = partialLast && year === last;
+    const item = year === last ? 8.8 : year % 5 === 0 ? -3.5 : 6.4;
+    bars.push({
+      year,
+      label: partial ? `${year} YTD (partial)` : String(year),
+      shortLabel: partial ? `${year}*` : String(year),
+      partial,
+      item,
+      cpi: 2.1,
+    });
+  }
+  return bars;
+}
+
+function valueLabels(svg: string): { x: number; y: number; text: string; size: number; anchor: string }[] {
+  return [...svg.matchAll(/<text class="yoy-value" x="([\d.]+)" y="([\d.]+)" text-anchor="(start|middle|end)"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)].map((match) => ({
+    x: Number(match[1]),
+    y: Number(match[2]),
+    anchor: match[3] ?? "middle",
+    size: Number(match[4]),
+    text: match[5] ?? "",
+  }));
+}
+
+function assertNoValueOverlap(svg: string): void {
+  const labels = valueLabels(svg).slice().sort((left, right) => left.x - right.x);
+  const boxes = labels.map((label) => {
+    const boxWidth = label.text.length * label.size * 0.64;
+    if (label.anchor === "start") return { left: label.x, right: label.x + boxWidth, text: label.text };
+    if (label.anchor === "end") return { left: label.x - boxWidth, right: label.x, text: label.text };
+    return { left: label.x - boxWidth / 2, right: label.x + boxWidth / 2, text: label.text };
+  });
+  for (let index = 1; index < boxes.length; index += 1) {
+    assert.ok(boxes[index].left >= boxes[index - 1].right + 2, `${boxes[index - 1].text} overlaps ${boxes[index].text}`);
+  }
+}
+
+function assertYearTicksReadable(svg: string, spec: { min: number; max: number; first: string; last: string }): void {
+  const labels = axisLabels(svg);
+  const texts = labels.map((label) => label.text);
+  assert.ok(labels.length >= spec.min, `too few year ticks: ${texts.join(",")}`);
+  assert.ok(labels.length <= spec.max, `too many year ticks: ${texts.join(",")}`);
+  assert.equal(texts[0], spec.first);
+  assert.equal(texts.at(-1), spec.last);
+  assert.ok(labels.every((label) => /^\d{4}\*?$/.test(label.text)));
+  assert.equal(texts.join("").includes("2006007"), false, `colliding year ticks ${texts.join(",")}`);
+}
 
 function contrast(a: string, b: string): number {
   const lum = (hex: string) => {

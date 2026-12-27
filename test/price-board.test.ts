@@ -238,6 +238,11 @@ describe("snappy price board", () => {
     assert.equal(html.includes("APU0000703112"), false);
     assert.equal(html.includes("GPT-3 level / blend"), false);
 
+    assert.match(html, /Health ins\. \(family\)/);
+    assert.match(html, /Health ins\. \(your share\)/);
+    assert.equal(html.includes("Family premiums"), false);
+    assert.equal(html.includes("Employee share"), false);
+
     const beefRow = ticker(html, "beef");
     assert.match(beefRow, /Ground beef/);
     assert.match(beefRow, /\$6\.76\/lb/);
@@ -378,6 +383,9 @@ describe("snappy price board", () => {
     assert.match(boardScript, /searchParams\.delete\("sort"\)/);
     assert.match(boardScript, /board-sort/);
     assert.match(boardScript, /YTD \(partial\)/);
+    assert.match(boardScript, /frequency === "annual"/);
+    assert.match(boardScript, /yearTickIndexes/);
+    assert.match(boardScript, /valueLabelLayout/);
     assert.match(boardScript, /yearGroups/);
     assert.match(boardScript, /board-share/);
     assert.match(boardScript, /board-empty/);
@@ -627,8 +635,7 @@ describe("snappy price board", () => {
     assert.equal(measured.yearlyHasUp, true);
     assert.equal(measured.yearlyHasCpi, true);
     assert.match(measured.yearlyText, /\d{4}\*/);
-    assert.match(measured.yearlyText, /\+/);
-    assert.match(measured.yearlyText, /−|-/);
+    assert.match(measured.yearlyReadout, /\+|−|-/);
     assert.equal(measured.yearlyHasCpi, true);
     assert.match(measured.yearlyReadout, /\(partial\)|from a year earlier/);
     assert.equal(/NaN|undefined/.test(measured.yearlyReadout), false);

@@ -964,6 +964,13 @@ export function boardYearlyChart(
   const slot = plotWidth / bars.length;
   const pair = Math.min(18, Math.max(5, slot * 0.32));
   const gap = Math.min(4, pair * 0.2);
+  const yearTexts = bars.map((bar) => (bar.partial ? `${bar.year}*` : String(bar.year)));
+  const centers = bars.map((_, index) => left + slot * index + slot / 2);
+  const tickAt = new Set(yearTickIndexes(yearTexts, centers, 12, width));
+  const itemCenters = centers.map((cx) => cx - pair / 2 - gap / 2);
+  const valueTexts = bars.map((bar) => `${bar.item >= 0 ? "+" : "−"}${Math.abs(bar.item).toFixed(1)}%`);
+  const valueLayout = valueLabelLayout(valueTexts, itemCenters, width);
+  const valueAt = new Set(valueLayout.indexes);
   const defs = `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--chart-surface)"/><line x1="0" y1="0" x2="0" y2="5" stroke="${YOY_CPI}" stroke-width="1.6"/></pattern></defs>`;
   const grid = rangeTicks(y.min, y.max, 4).map((tick) => {
     const yPosition = yOf(tick);
@@ -972,7 +979,7 @@ export function boardYearlyChart(
   }).join("");
   const points: ChartPoint[] = [];
   const columns = bars.map((bar, index) => {
-    const cx = left + slot * index + slot / 2;
+    const cx = centers[index] ?? 0;
     const itemX = cx - pair - gap / 2;
     const cpiX = cx + gap / 2;
     const itemY = yOf(bar.item);
@@ -1006,9 +1013,15 @@ export function boardYearlyChart(
       note: bar.label,
       cpiPercent: bar.cpi,
     });
-    const yearLabel = bar.partial ? `${bar.year}*` : String(bar.year);
     const yearY = height - bottom + 16;
-    return `${itemBar}${cpiBar}<text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(yearLabel)}</text>`;
+    const labelY = itemUp ? itemY - 6 : itemY + 14;
+    const yearMarkup = tickAt.has(index)
+      ? `<text class="x-label" x="${cx.toFixed(1)}" y="${yearY.toFixed(1)}" text-anchor="${tickAnchor(cx, yearTexts[index] ?? "", 12, width)}" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(yearTexts[index] ?? "")}</text>`
+      : "";
+    const valueMarkup = valueAt.has(index)
+      ? `<text class="yoy-value" x="${(itemX + pair / 2).toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${tickAnchor(itemX + pair / 2, valueTexts[index] ?? "", valueLayout.fontSize, width)}" fill="${itemFill}" font-size="${valueLayout.fontSize}" font-weight="700" font-family="${FONT}">${escapeXml(valueTexts[index] ?? "")}</text>`
+      : "";
+    return `${itemBar}${cpiBar}${valueMarkup}${yearMarkup}`;
   }).join("");
   const zero = `<line class="zero" x1="${left}" y1="${zeroY.toFixed(1)}" x2="${width - right}" y2="${zeroY.toFixed(1)}" stroke="${YOY_ZERO}" stroke-width="1.5"/>`;
   const description = `Year-over-year percent change. Solid bars are ${itemName}. Hatched bars are official CPI. A star marks a partial year.`;
@@ -1562,6 +1575,71 @@ const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "A
 /** Upper bound on glyph width for this font stack, so ticks stay apart on a phone. */
 const LABEL_EM = 0.64;
 const LABEL_GAP = 6;
+const VALUE_LABEL_GAP = 2;
+
+function tickAnchor(x: number, text: string, fontSize: number, svgWidth: number): "start" | "middle" | "end" {
+  const width = text.length * fontSize * LABEL_EM;
+  if (x - width / 2 < 1) return "start";
+  if (x + width / 2 > svgWidth - 1) return "end";
+  return "middle";
+}
+
+function labelBox(x: number, text: string, fontSize: number, svgWidth: number): { left: number; right: number } {
+  const width = text.length * fontSize * LABEL_EM;
+  const anchor = tickAnchor(x, text, fontSize, svgWidth);
+  if (anchor === "start") return { left: x, right: x + width };
+  if (anchor === "end") return { left: x - width, right: x };
+  return { left: x - width / 2, right: x + width / 2 };
+}
+
+function indexesFit(indexes: readonly number[], labels: readonly string[], xs: readonly number[], fontSize: number, svgWidth: number, gap: number): boolean {
+  const boxes = indexes.map((index) => labelBox(xs[index] ?? 0, labels[index] ?? "", fontSize, svgWidth));
+  if (boxes.some((box) => box.left < 1 || box.right > svgWidth - 1)) return false;
+  for (let i = 1; i < boxes.length; i += 1) {
+    if (boxes[i].left < boxes[i - 1].right + gap) return false;
+  }
+  return true;
+}
+
+function yearTickIndexes(labels: readonly string[], xs: readonly number[], fontSize: number, svgWidth: number): number[] {
+  const count = labels.length;
+  if (count === 0) return [];
+  const all = labels.map((_, index) => index);
+  if (indexesFit(all, labels, xs, fontSize, svgWidth, LABEL_GAP)) return all;
+  const maxWidth = Math.max(...labels.map((label) => label.length * fontSize * LABEL_EM));
+  const spanPx = Math.max((xs[count - 1] ?? 0) - (xs[0] ?? 0), 1);
+  const maxLabels = Math.max(2, Math.min(count, Math.floor(spanPx / (maxWidth + LABEL_GAP)) + 1));
+  const raw = (count - 1) / Math.max(maxLabels - 1, 1);
+  const steps = [1, 2, 5, 10, 20, 25, 50, 100];
+  const step = steps.find((value) => value >= raw - 0.01) ?? 100;
+  const grid: number[] = [];
+  for (let index = 0; index < count; index += step) grid.push(index);
+  const last = count - 1;
+  const ordered = [last, ...grid.filter((index) => index !== last)];
+  const kept: number[] = [];
+  for (const index of ordered) {
+    const next = [...kept, index].sort((left, right) => left - right);
+    if (indexesFit(next, labels, xs, fontSize, svgWidth, LABEL_GAP)) kept.push(index);
+  }
+  return kept.sort((left, right) => left - right);
+}
+
+function valueLabelsFit(indexes: readonly number[], labels: readonly string[], xs: readonly number[], fontSize: number, svgWidth: number): boolean {
+  const boxes = indexes.map((index) => labelBox(xs[index] ?? 0, labels[index] ?? "", fontSize, svgWidth));
+  for (let i = 1; i < boxes.length; i += 1) {
+    if (boxes[i].left < boxes[i - 1].right + VALUE_LABEL_GAP) return false;
+  }
+  return true;
+}
+
+function valueLabelLayout(labels: readonly string[], xs: readonly number[], svgWidth: number): { indexes: number[]; fontSize: number } {
+  const sizes = labels.length <= 8 ? [11, 10, 9, 8] : [11];
+  for (const fontSize of sizes) {
+    const all = labels.map((_, index) => index);
+    if (valueLabelsFit(all, labels, xs, fontSize, svgWidth)) return { indexes: all, fontSize };
+  }
+  return { indexes: [], fontSize: 11 };
+}
 
 interface AxisTick {
   date: string;

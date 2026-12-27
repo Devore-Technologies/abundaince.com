@@ -973,8 +973,8 @@ function barName(series: Series | undefined, fallback: string): string {
     "car-insurance": "Car insurance",
     "home-insurance": "Home insurance",
     "health-insurance": "Health insurance",
-    "health-insurance-premiums-family": "Family premiums",
-    "health-insurance-employee-share-family": "Employee share",
+    "health-insurance-premiums-family": "Health ins. (family)",
+    "health-insurance-employee-share-family": "Health ins. (your share)",
   };
   return (series && names[series.id]) || fallback;
 }

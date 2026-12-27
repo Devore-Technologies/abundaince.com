@@ -243,19 +243,21 @@ export function yearOverYearBars(
   observations: readonly { date: string; value: number | null }[],
   from: string | undefined,
   latest: string,
+  frequency?: string,
 ): YearBar[] {
   const published = observations.filter((observation): observation is { date: string; value: number } => observation.value !== null);
   if (published.length < 2) return [];
   const currentYear = Number(latest.slice(0, 4));
   const currentMonth = Number(latest.slice(5, 7));
   const startYear = from ? Number(from.slice(0, 4)) : Number(published[0].date.slice(0, 4));
+  const annual = frequency === "annual";
   const bars: YearBar[] = [];
   for (let year = startYear; year <= currentYear; year += 1) {
     const prev = lastInYear(published, year - 1);
     const curr = lastInYear(published, year);
     if (!prev || !curr || curr.date <= prev.date || prev.value === 0) continue;
     const completeDec = prev.date.startsWith(`${year - 1}-12`) && curr.date.startsWith(`${year}-12`);
-    const partial = !completeDec || (year === currentYear && currentMonth < 12);
+    const partial = annual ? false : (!completeDec || (year === currentYear && currentMonth < 12));
     bars.push({
       year,
       label: partial ? `${year} YTD (partial)` : String(year),

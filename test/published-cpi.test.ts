@@ -394,8 +394,10 @@ describe("published series", () => {
     assert.match(premiums.observations.find((row) => row.date === "2007-01-01")?.note ?? "", /not fielded in 2007/);
     assert.match(premiums.method_notes, /value_rounded/);
     assert.equal(premiums.method_notes.includes("10-year"), false);
-    assert.match(household.html, /Family premiums/);
-    assert.match(household.html, /Employee share/);
+    assert.match(household.html, /Health ins\. \(family\)/);
+    assert.match(household.html, /Health ins\. \(your share\)/);
+    assert.equal(household.html.includes("Family premiums"), false);
+    assert.equal(household.html.includes("Employee share"), false);
     const healthPage = pages.find((page) => page.path === "series/health-insurance/index.html");
     const premiumsPage = pages.find((page) => page.path === "series/health-insurance-premiums-family/index.html");
     assert.ok(healthPage && premiumsPage);
