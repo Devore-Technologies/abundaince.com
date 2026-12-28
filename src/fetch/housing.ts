@@ -3,8 +3,18 @@
  * Derived values use only published inputs from the same period.
  */
 
-import type { Series } from "../schema/index.ts";
-import { fetchPublicFredSeries, type PublicFredSpec } from "./fred.ts";
+import type { Observation, Series } from "../schema/index.ts";
+import {
+  CENSUS_H5_FOOTNOTES_URL,
+  CENSUS_H5_LANDING_URL,
+  CENSUS_H5_URL,
+  censusRowsBefore,
+  fetchCensusH5,
+  footnoteTextFor,
+  type CensusH5Table,
+} from "./census-h5.ts";
+import { fetchPublicFredSeries, insertSkippedPeriods, type PublicFredSpec } from "./fred.ts";
+import type { DatedValue } from "./parse.ts";
 
 const BLS = "U.S. Bureau of Labor Statistics";
 const CENSUS = "U.S. Census Bureau";
@@ -23,7 +33,7 @@ const HOUSING_SPECS: readonly PublicFredSpec[] = [
 
 export const MORTGAGE_FORMULA = "Monthly principal and interest equals the payment on a 30-year fixed loan for 80 percent of the Census median new-home price (MSPNHSUS). The interest rate is the last published Freddie Mac 30-year weekly rate (MORTGAGE30US) in that month, divided by 12. Taxes and insurance are excluded. If the price is blank or that month has no published weekly rate, the payment is null. The rate is not carried into a later month.";
 
-export const PRICE_TO_INCOME_FORMULA = "Price to income is the quarterly Census median new-home price (MSPUS) divided by the Census median household income (MEHOINUSA646N) for the same calendar year. If either published value is missing, the ratio is null. Income from another year is not used.";
+export const PRICE_TO_INCOME_FORMULA = "Price to income is the quarterly Census median new-home price (MSPUS) divided by Census median household income for the same calendar year. Income is Census table H-5 current-dollar median household income (All Races) for 1967–1983 and FRED MEHOINUSA646N, which matches H-5, for 1984 onward. If either published value is missing, the ratio is null. Income from another year is not used.";
 
 export function monthlyPrincipalAndInterest(price: number, annualPercent: number): number {
   const loan = price * 0.8;
@@ -100,7 +110,10 @@ export function priceToIncome(price: Series, income: Series): Series {
   });
 }
 
-export async function fetchHousing(retrieved = new Date().toISOString().slice(0, 10)): Promise<Series[]> {
+export async function fetchHousing(
+  retrieved = new Date().toISOString().slice(0, 10),
+  storedIncome?: Series,
+): Promise<Series[]> {
   const loaded: Series[] = [];
   for (const spec of HOUSING_SPECS) {
     const series = await fetchPublicFredSeries(spec, retrieved);
@@ -110,9 +123,105 @@ export async function fetchHousing(retrieved = new Date().toISOString().slice(0,
   const price = byId.get("new-home-price");
   const rate = byId.get("mortgage-rate");
   const quarterly = byId.get("new-home-price-quarterly");
-  const income = byId.get("household-income");
-  if (!price || !rate || !quarterly || !income) throw new Error("housing inputs were not fetched");
-  return [...loaded, mortgagePayment(price, rate), priceToIncome(quarterly, income)];
+  const fredIncome = byId.get("household-income");
+  if (!price || !rate || !quarterly || !fredIncome) throw new Error("housing inputs were not fetched");
+  let census: CensusH5Table | undefined;
+  try {
+    census = await fetchCensusH5(new Date(`${retrieved}T00:00:00Z`));
+  } catch (error) {
+    console.warn(`Census H-5 was not read: ${error instanceof Error ? error.message : String(error)}`);
+    census = undefined;
+  }
+  const income = extendHouseholdIncome(fredIncome, census, storedIncome, retrieved);
+  byId.set("household-income", income);
+  const seriesList = loaded.map((series) => (series.id === "household-income" ? income : series));
+  return [...seriesList, mortgagePayment(price, rate), priceToIncome(quarterly, income)];
+}
+
+export function extendHouseholdIncome(
+  fred: Series,
+  census: CensusH5Table | undefined,
+  stored: Series | undefined,
+  retrieved: string,
+): Series {
+  if (fred.status !== "available") return fred;
+  const fredFirst = firstPublishedYear(fred.observations);
+  if (fredFirst === null) return fred;
+  const censusExtra = census ? censusRowsBefore(census.rows, fredFirst) : [];
+  const storedExtra = storedDatedBefore(stored, fredFirst);
+  const extra = mergeDated(storedExtra, censusExtra);
+  if (extra.length === 0) return fred;
+  const merged = insertSkippedPeriods(
+    mergeDated(extra, fred.observations.map(observationToDated)),
+    "annual",
+  );
+  const footnoteIds = [
+    ...new Set([
+      ...(census?.rows.filter((row) => row.year < fredFirst).flatMap((row) => row.footnoteIds) ?? []),
+      ...footnoteIdsFromNotes(extra),
+    ]),
+  ];
+  const usedNotes = footnoteTextFor(footnoteIds, census?.footnotes ?? new Map());
+  const censusCite = censusExtra.length > 0
+    ? `Years ${extra[0]?.date.slice(0, 4)}–${fredFirst - 1} are the All Races current-dollar median from Census table H-5 (${CENSUS_H5_URL}), retrieved ${retrieved}.`
+    : `Years before ${fredFirst} are stored Census table H-5 current-dollar medians kept because the live H-5 workbook was not read.`;
+  const overlapNote =
+    "Overlapping 1984-forward values come from FRED MEHOINUSA646N and match the published Census H-5 current-dollar median; a year with two Census rows uses the FRED value, which is one of those published figures, not an average.";
+  const footnoteNote = usedNotes.length > 0
+    ? `Census methodology footnotes on the backfilled years: ${usedNotes.join(" ")} Full note list: ${CENSUS_H5_FOOTNOTES_URL}.`
+    : `Census methodology footnotes: ${CENSUS_H5_FOOTNOTES_URL}.`;
+  return {
+    ...fred,
+    last_updated: latestDate(fred.last_updated, stored?.last_updated ?? "", census?.lastUpdated ?? ""),
+    source_url: CENSUS_H5_LANDING_URL,
+    method_notes: [
+      censusCite,
+      overlapNote,
+      fred.method_notes,
+      "The inflation-adjusted H-5 column is not used.",
+      footnoteNote,
+      "A later FRED refresh keeps the pre-1984 Census years. No value is interpolated, carried forward, or estimated.",
+    ].join(" "),
+    observations: merged.map((row) => ({
+      date: row.date,
+      value: row.value,
+      provenance: "source" as const,
+      ...(row.note ? { note: row.note } : {}),
+    })),
+  };
+}
+
+function firstPublishedYear(observations: readonly Observation[]): number | null {
+  const first = observations.find((observation) => observation.value !== null);
+  if (!first) return null;
+  const year = Number(first.date.slice(0, 4));
+  return Number.isInteger(year) ? year : null;
+}
+
+function storedDatedBefore(stored: Series | undefined, beforeYear: number): DatedValue[] {
+  if (!stored) return [];
+  return stored.observations
+    .filter((observation) => Number(observation.date.slice(0, 4)) < beforeYear)
+    .map(observationToDated);
+}
+
+function observationToDated(observation: Observation): DatedValue {
+  return {
+    date: observation.date,
+    value: observation.value,
+    ...(observation.note ? { note: observation.note } : {}),
+  };
+}
+
+function mergeDated(left: readonly DatedValue[], right: readonly DatedValue[]): DatedValue[] {
+  const map = new Map<string, DatedValue>();
+  for (const row of left) map.set(row.date, { date: row.date, value: row.value, ...(row.note ? { note: row.note } : {}) });
+  for (const row of right) {
+    const previous = map.get(row.date);
+    const note = row.note || previous?.note;
+    map.set(row.date, { date: row.date, value: row.value, ...(note ? { note } : {}) });
+  }
+  return [...map.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
 function citeFreddieMac(series: Series): Series {
@@ -135,7 +244,20 @@ function lastPublishedInMonth(series: Series): Map<string, number> {
 }
 
 function laterDate(left: string, right: string): string {
-  return left > right ? left : right;
+  return latestDate(left, right);
+}
+
+function latestDate(...dates: string[]): string {
+  const valid = dates.filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+  return valid.at(-1) ?? dates.find(Boolean) ?? "";
+}
+
+function footnoteIdsFromNotes(rows: readonly DatedValue[]): number[] {
+  const ids: number[] = [];
+  for (const row of rows) {
+    for (const match of (row.note ?? "").matchAll(/\((\d+)\)/g)) ids.push(Number(match[1]));
+  }
+  return ids;
 }
 
 function derivedSeries(input: {

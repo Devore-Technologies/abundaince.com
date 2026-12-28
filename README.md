@@ -81,13 +81,13 @@ To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the publ
 
 `npm run fetch:cpi-items` reloads the seasonally adjusted and not seasonally adjusted CPI groups from the keyless FRED CSV at `https://fred.stlouisfed.org/graph/fredgraph.csv?id=ID`. It also reads the FRED series page for the title, units, frequency, seasonal adjustment, source, and latest observation. The file is not written if that page disagrees with the CSV.
 
-`npm run fetch:housing` reloads the public housing series from the same FRED CSV. The mortgage payment and the price-to-income ratio are calculated from Census new-home prices. They are labeled derived. A period with a missing input stays null.
+`npm run fetch:housing` reloads the public housing series from the same FRED CSV. Median household income then prepends Census table H-5 current-dollar All Races medians for 1967–1983. FRED MEHOINUSA646N keeps 1984 onward. A later refresh that omits those early years keeps the stored Census values. The mortgage payment and the price-to-income ratio are calculated from Census new-home prices. They are labeled derived. A period with a missing input stays null. Price-to-income starts in 1967, the first year both MSPUS and H-5 income are published.
 
 `npm run fetch:basket` reloads the household basket the same way. Groceries, eggs, ground beef, electricity, tenants and household insurance, and new and used vehicles come from the FRED CSV. Weekly gasoline is FRED series GASREGW, checked against the EIA weekly regular all-formulations series EMM_EPMR_PTE_NUS_DPG. Motor vehicle insurance, health insurance, day care and preschool, college tuition, and tax preparation are not on FRED. Those series are copied from the official BLS CPI-U category files (`cu.data.14` through `cu.data.18`), never `cu.data.0.Current`, which starts in 1997 for some series. When `BLS_API_KEY` is set, the same full history is requested in 20-year API windows. A blank month, including October 2025, stays null.
 
 `npm run fetch:meps-ic` reloads the two annual family premium series from the AHRQ / U.S. Census Bureau MEPS-IC private-sector national workbook. Table I.D.1 is the average total family premium. Table I.D.2 is the employee contribution. 2007 is stored as null because MEPS-IC was not fielded that year.
 
-`npm run fetch:fan` reloads the Chart of the Century CPI-U series into `data/fan/chart-of-the-century.json`. It runs only when `BLS_API_KEY` is set, and it requests two 20-year windows (2000-2019 and 2020 through the current year). Without the key it prints a skip line and exits 0, so unregistered CI is unchanged. Unpublished months stay null.
+`npm run fetch:fan` reloads the Chart of the Century CPI-U series into `data/fan/chart-of-the-century.json` from the official BLS CPI-U category flat files, from each series’ first published month. When `BLS_API_KEY` is set, the same full history is requested in 20-year API windows starting in 1913. A later refresh keeps stored months the live pull omitted. Unpublished months stay null. Annual averages (M13) are not mixed in.
 
 ## Fetch CPI
 

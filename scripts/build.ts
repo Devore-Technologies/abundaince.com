@@ -3,7 +3,7 @@ import path from "node:path";
 import { renderOgPng } from "../src/brand/og.ts";
 import type { FrontierFile, FrontierLeadersFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
-import { fanChart, loadFanCatalog } from "../src/chart/fan.ts";
+import { FAN_SIZES, FAN_WINDOWS, fanChart, loadFanCatalog } from "../src/chart/fan.ts";
 import { basketScript, boardDataFile, boardScript, chartScript, fanScript, renderSite, renderSitemap, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { validateFanCatalog, validateFrontierFile, validateFrontierLeadersFile, validateSeries } from "../src/validate/index.ts";
 
@@ -70,13 +70,17 @@ await writeFile(path.join(dist, "where-ai.js"), whereAiScript);
 await writeFile(path.join(dist, "fan.js"), fanScript);
 const fanCatalog = loadFanCatalog();
 const fanCharts: Record<string, { svg: string; payload: ReturnType<typeof fanChart>["payload"] }> = {};
-for (const window of ["2000", "2020"] as const) {
-  for (const size of [360, 1100] as const) {
+const fanChartsMax: Record<string, { svg: string; payload: ReturnType<typeof fanChart>["payload"] }> = {};
+for (const window of FAN_WINDOWS) {
+  for (const size of FAN_SIZES) {
     const drawn = fanChart(fanCatalog, window, size);
-    fanCharts[`${window}-${size}`] = { svg: drawn.svg, payload: drawn.payload };
+    const pack = { svg: drawn.svg, payload: drawn.payload };
+    if (window === "max") fanChartsMax[`${window}-${size}`] = pack;
+    else fanCharts[`${window}-${size}`] = pack;
   }
 }
 await writeFile(path.join(dist, "fan-charts.js"), `window.FAN_CHARTS = ${JSON.stringify(fanCharts).replaceAll("<", "\\u003c")};\n`);
+await writeFile(path.join(dist, "fan-charts-max.js"), `window.FAN_CHARTS_MAX = ${JSON.stringify(fanChartsMax).replaceAll("<", "\\u003c")};\n`);
 await writeFile(path.join(dist, "theme.js"), themeScript);
 await writeFile(path.join(dist, board.path), board.json);
 await writeFile(path.join(dist, "favicon.svg"), await readFile(path.join(root, "src/brand/favicon.svg")));

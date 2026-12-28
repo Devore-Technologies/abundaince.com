@@ -2,9 +2,9 @@
 
 export const HEADLINE_ID = "headline-cpi";
 export const SMARTPHONES_ID = "smartphones";
-export const FAN_WINDOWS = ["2000", "2020"] as const;
+export const FAN_WINDOWS = ["2000", "2020", "max"] as const;
 export type FanWindow = (typeof FAN_WINDOWS)[number];
-export const WINDOW_START: Record<FanWindow, string> = {
+export const WINDOW_START: Record<Exclude<FanWindow, "max">, string> = {
   "2000": "2000-01-01",
   "2020": "2020-01-01",
 };

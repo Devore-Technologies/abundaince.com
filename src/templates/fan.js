@@ -22,6 +22,57 @@
 
   hydrate();
 
+  let maxLoading = null;
+  let wantedWindow = root.getAttribute("data-window") || "2000";
+
+  function loadMaxCharts() {
+    if (charts["max-360"] && charts["max-720"] && charts["max-1100"]) return Promise.resolve();
+    if (maxLoading) return maxLoading;
+    maxLoading = new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[src="/fan-charts-max.js"]');
+      const onReady = () => {
+        const extra = window.FAN_CHARTS_MAX || {};
+        for (const key of Object.keys(extra)) charts[key] = extra[key];
+        hydrate();
+        resolve();
+      };
+      const onError = () => {
+        maxLoading = null;
+        reject(new Error("Max fan charts failed to load"));
+      };
+      if (existing) {
+        if (window.FAN_CHARTS_MAX) {
+          onReady();
+          return;
+        }
+        existing.addEventListener("load", onReady, { once: true });
+        existing.addEventListener("error", onError, { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "/fan-charts-max.js";
+      script.async = true;
+      script.addEventListener("load", onReady, { once: true });
+      script.addEventListener("error", onError, { once: true });
+      document.head.appendChild(script);
+    });
+    return maxLoading;
+  }
+
+  function loadErrorNode() {
+    return root.querySelector(".century-window[data-window='max'] .century-load-error");
+  }
+
+  function hideLoadError() {
+    const node = loadErrorNode();
+    if (node) node.hidden = true;
+  }
+
+  function showLoadError() {
+    const node = loadErrorNode();
+    if (node) node.hidden = false;
+  }
+
   function visibleWindow() {
     return root.querySelector(`.century-window[data-window="${root.getAttribute("data-window") || "2000"}"]`);
   }
@@ -90,6 +141,14 @@
     }
   }
 
+  function rebasePercent(current, start) {
+    if (current == null || start == null) return null;
+    const currentIndex = 100 * (1 + current / 100);
+    const startIndex = 100 * (1 + start / 100);
+    if (!(startIndex > 0)) return null;
+    return (currentIndex / startIndex - 1) * 100;
+  }
+
   function restReadout(block) {
     const figure = visibleFigure(block);
     const data = read(figure);
@@ -99,10 +158,13 @@
     const date = data.months[last];
     const cpiValue = cpi && cpi.percents[last];
     const readout = block.querySelector(".century-readout");
+    const cpiStart = data.window === "max" && cpi && cpi.startDate
+      ? ` from ${formatMonth(cpi.startDate)}`
+      : "";
     if (readout && date) {
       readout.textContent = cpiValue == null
-        ? `${formatMonth(date)} · Official CPI no published value`
-        : `${formatMonth(date)} · Official CPI ${signed(cpiValue)}`;
+        ? `${formatMonth(date)} · Official CPI no published value${cpiStart}`
+        : `${formatMonth(date)} · Official CPI ${signed(cpiValue)}${cpiStart}`;
     }
     hideCrosshair(block);
   }
@@ -114,10 +176,24 @@
     const readout = block.querySelector(".century-readout");
     if (!readout || !date || !item) return;
     const itemValue = item.percents[monthIndex];
-    const cpiValue = cpi ? cpi.percents[monthIndex] : null;
+    const cpiStartDate = data.window === "max" && item.id !== "headline-cpi" && item.startDate
+      ? item.startDate
+      : (cpi && cpi.startDate);
+    const cpiStartMonth = cpi && cpiStartDate ? data.months.indexOf(cpiStartDate) : -1;
+    const cpiAtStart = cpiStartMonth >= 0 && cpi ? cpi.percents[cpiStartMonth] : null;
+    const cpiRaw = cpi ? cpi.percents[monthIndex] : null;
+    const cpiValue = data.window === "max" && item.id !== "headline-cpi"
+      ? rebasePercent(cpiRaw, cpiAtStart)
+      : cpiRaw;
     const itemText = itemValue == null ? "no published value" : signed(itemValue);
     const cpiText = cpiValue == null ? "no published value" : signed(cpiValue);
-    readout.textContent = `${formatMonth(date)} · ${item.title} ${itemText} · Official CPI ${cpiText}`;
+    const start = data.window === "max" && item.startDate
+      ? ` from ${formatMonth(item.startDate)}`
+      : "";
+    const cpiStart = data.window === "max" && cpiStartDate
+      ? ` from ${formatMonth(cpiStartDate)}`
+      : "";
+    readout.textContent = `${formatMonth(date)} · ${item.title} ${itemText}${start} · Official CPI ${cpiText}${cpiStart}`;
     const x = data.xs[monthIndex];
     const hair = block.querySelector(".century-crosshair");
     const figure = visibleFigure(block);
@@ -129,9 +205,10 @@
     const height = box && box.height ? box.height : rect.height;
     const plot = data.plot;
     const left = (plot.left / width) * rect.width;
+    const right = (plot.right / width) * rect.width;
     const top = (plot.top / height) * rect.height;
     const bottom = (plot.bottom / height) * rect.height;
-    const px = (x / width) * rect.width;
+    const px = Math.min(right, Math.max(left, (x / width) * rect.width));
     const winRect = block.getBoundingClientRect();
     hair.hidden = false;
     hair.style.left = `${rect.left - winRect.left + px}px`;
@@ -144,20 +221,60 @@
     if (hair) hair.hidden = true;
   }
 
-  function setWindow(windowId) {
-    root.setAttribute("data-window", windowId);
-    for (const button of root.querySelectorAll(".century-pill")) {
-      button.setAttribute("aria-pressed", button.getAttribute("data-window") === windowId ? "true" : "false");
-    }
-    for (const block of root.querySelectorAll(".century-window")) {
-      block.hidden = block.getAttribute("data-window") !== windowId;
-    }
-    const units = root.querySelector(".century-units");
-    if (units) units.textContent = windowId === "2020" ? "% change since Jan 2020" : "% change since Jan 2000";
-    const since = root.querySelector(".century-since");
-    if (since) since.textContent = windowId === "2020" ? "since Jan 2020" : "since Jan 2000";
+  function applyWindowCopy(windowId) {
     const block = visibleWindow();
-    if (block) lockSeries(block, "");
+    const figure = block && visibleFigure(block);
+    const data = figure && read(figure);
+    const units = root.querySelector(".century-units");
+    const since = root.querySelector(".century-since");
+    if (units) {
+      units.textContent = data && data.units
+        ? data.units
+        : windowId === "max"
+          ? "% change from each series' first published month"
+          : windowId === "2020"
+            ? "% change since Jan 2020"
+            : "% change since Jan 2000";
+    }
+    if (since) {
+      since.textContent = data && data.since
+        ? data.since
+        : windowId === "max"
+          ? "from each series' first published month"
+          : windowId === "2020"
+            ? "since Jan 2020"
+            : "since Jan 2000";
+    }
+  }
+
+  function setWindow(windowId) {
+    wantedWindow = windowId;
+    const go = () => {
+      if (wantedWindow !== windowId) return;
+      root.setAttribute("data-window", windowId);
+      for (const button of root.querySelectorAll(".century-pill")) {
+        button.setAttribute("aria-pressed", button.getAttribute("data-window") === windowId ? "true" : "false");
+      }
+      for (const block of root.querySelectorAll(".century-window")) {
+        block.hidden = block.getAttribute("data-window") !== windowId;
+      }
+      applyWindowCopy(windowId);
+      const block = visibleWindow();
+      if (block) lockSeries(block, "");
+    };
+    if (windowId === "max") {
+      hideLoadError();
+      loadMaxCharts().then(() => {
+        hideLoadError();
+        go();
+      }).catch(() => {
+        if (wantedWindow !== "max") return;
+        showLoadError();
+      });
+      return;
+    }
+    hideLoadError();
+    go();
   }
 
   function lockSeries(block, id) {
@@ -172,6 +289,27 @@
     showReadout(block, data, data.months.length - 1, id);
   }
 
+  function yOfValue(data, value) {
+    const plot = data.plot;
+    const yMin = data.yMin;
+    const yMax = data.yMax;
+    if (data.scale === "log-index" && yMin > 0 && yMax > 0) {
+      const index = 100 * (1 + value / 100);
+      if (!(index > 0)) return plot.bottom;
+      return plot.top + ((Math.log10(yMax) - Math.log10(index)) / (Math.log10(yMax) - Math.log10(yMin))) * (plot.bottom - plot.top);
+    }
+    if (typeof yMin === "number" && typeof yMax === "number" && yMax !== yMin) {
+      return plot.top + ((yMax - value) / (yMax - yMin)) * (plot.bottom - plot.top);
+    }
+    const values = data.series.flatMap((item) => item.percents.filter((point) => point != null));
+    const min = Math.min(0, ...values);
+    const max = Math.max(0, ...values);
+    const pad = (max - min) * 0.08;
+    const lo = min - pad;
+    const hi = max + pad;
+    return plot.top + ((hi - value) / (hi - lo)) * (plot.bottom - plot.top);
+  }
+
   function seriesAt(data, x, y) {
     const month = nearestMonth(data, x);
     if (y == null) return { month, id: "" };
@@ -180,14 +318,7 @@
     for (const row of data.series) {
       const value = row.percents[month];
       if (value == null) continue;
-      const plot = data.plot;
-      const values = data.series.flatMap((item) => item.percents.filter((point) => point != null));
-      const min = Math.min(0, ...values);
-      const max = Math.max(0, ...values);
-      const pad = (max - min) * 0.08;
-      const yMin = min - pad;
-      const yMax = max + pad;
-      const py = plot.top + ((yMax - value) / (yMax - yMin)) * (plot.bottom - plot.top);
+      const py = yOfValue(data, value);
       const dist = Math.abs(py - y);
       if (dist < bestDist) {
         best = row.id;
@@ -198,6 +329,11 @@
   }
 
   root.addEventListener("click", (event) => {
+    const retry = event.target.closest(".century-retry");
+    if (retry) {
+      setWindow("max");
+      return;
+    }
     const pill = event.target.closest(".century-pill");
     if (pill) {
       setWindow(pill.getAttribute("data-window") || "2000");

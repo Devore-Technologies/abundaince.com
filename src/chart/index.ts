@@ -238,10 +238,12 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const scale = options.scale ?? "linear";
   const compact = options.compact === true;
   const sized = options.size === 360 || options.size === 720;
-  const projected = withFedTarget(project(seriesList, options), options);
+  const gutterLabels = options.gutterLabels === true || (options.overlay === true && transform === "index100" && !compact);
+  const chartOptions: ChartOptions = { ...options, gutterLabels };
+  const projected = withFedTarget(project(seriesList, chartOptions), chartOptions);
   const legendRows = compact || sized ? 0 : Math.max(1, Math.ceil(projected.length / 2));
-  const frame = layout(compact, legendRows, options.size);
-  if (options.gutterLabels) frame.right = Math.max(frame.right, options.percentEndLabels ? 118 : 102);
+  const frame = layout(compact, legendRows, chartOptions.size);
+  if (chartOptions.gutterLabels) frame.right = Math.max(frame.right, chartOptions.percentEndLabels ? 118 : 102);
   if (options.events && options.events.length > 0) frame.top = Math.max(frame.top, EVENT_TOP);
   const labelSize = sized || compact ? 12 : 18;
   const title = options.title ?? seriesList[0]?.title ?? "Series";
@@ -359,8 +361,8 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const titleText = sized || compact ? "" : `<text x="${frame.left}" y="24" fill="${INK}" font-size="22" font-weight="700" font-family="${FONT}">${escapeXml(shortLabel(title, 28))}</text>`;
   const axisNote = scale === "log" ? " Log scale." : y.min > 0 ? " Vertical axis does not start at zero." : "";
   const axisSentence = axis.summary ? ` Horizontal axis: ${axis.summary}.` : "";
-  const marks = options.lineLabels || options.labelEnds || options.percentEndLabels || (!compact && multi)
-    ? endLabelMarkup(projected, options, {
+  const marks = chartOptions.lineLabels || chartOptions.labelEnds || chartOptions.percentEndLabels || (!compact && multi)
+    ? endLabelMarkup(projected, chartOptions, {
       compact,
       multi,
       transform,
@@ -1293,9 +1295,7 @@ interface Projected {
 }
 
 function ownIndex(series: Series, from: string | undefined): Point[] {
-  const anchor = from ?? series.observations.find((observation) => observation.value !== null)?.date;
-  if (!anchor) return [];
-  const base = publishedBase(series, anchor);
+  const base = firstPublished(series, from);
   if (!base) return [];
   return series.observations
     .filter((observation) => observation.date >= base.date)

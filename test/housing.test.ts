@@ -71,5 +71,6 @@ describe("derived housing lines", () => {
     );
     assert.match(series.description, /Derived/);
     assert.match(series.method_notes, /another year is not used/);
+    assert.match(series.method_notes, /1967–1983/);
   });
 });
