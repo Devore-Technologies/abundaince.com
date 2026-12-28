@@ -1,5 +1,7 @@
 export {
   agreeOnOverlap,
+  parseBeaNipaAnnual,
+  parseBlsAnnualAverages,
   parseBlsFlatFile,
   parseBlsFootnotes,
   parseBlsSeries,
@@ -11,7 +13,8 @@ export {
   readFredSeriesFacts,
   readFredUpdatedDate,
 } from "./parse.ts";
-export { fetchCpi } from "./cpi.ts";
+export { buildHeadlineAnnualFile, fetchCpi, fetchHeadlineAnnuals, mergeHeadlineAnnuals } from "./cpi.ts";
+export type { HeadlineAnnualFile } from "./cpi.ts";
 export { buildPublicFredSeries, fetchPublicFredSeries, insertSkippedPeriods, unavailableFredSeries } from "./fred.ts";
 export { CPI_ITEM_SPECS, fetchCpiItems } from "./cpi-items.ts";
 export { blsCategoryFile, blsRegistrationKey, blsYearWindows, buildBlsItemSeries, fetchBlsItems } from "./bls.ts";
@@ -29,6 +32,17 @@ export {
   storedDatedValues,
 } from "./fan.ts";
 export { fetchBasket } from "./basket.ts";
+export {
+  BLS_HISTORY_SPECS,
+  CHILDCARE_PCE_CODE,
+  CHILDCARE_PCE_ID,
+  FHFA_ALL_TRANSACTIONS_SPEC,
+  buildChildcarePce,
+  electricityCpiFromFan,
+  fetchChildcarePce,
+  fetchHistorySeries,
+  preserveHistory,
+} from "./history.ts";
 export {
   CENSUS_H5_FOOTNOTES_URL,
   CENSUS_H5_LANDING_URL,

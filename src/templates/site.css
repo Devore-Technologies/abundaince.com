@@ -1668,6 +1668,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
 .board-plot {
   position: relative;
   touch-action: pan-y;
+  user-select: none;
 }
 
 .board-chart-card .chart-sizes {
@@ -1695,6 +1696,63 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   margin: 0 0 0.45rem;
   color: var(--muted);
   font-size: 0.82rem;
+}
+
+.history-pills {
+  display: flex;
+  flex-wrap: wrap;
+  width: 100%;
+  margin: 0 0 0.4rem;
+}
+
+.history-pills[hidden],
+.history-measure[hidden],
+.history-load-error[hidden] {
+  display: none;
+}
+
+.history-pills .view-pill {
+  flex: 1 1 7.5rem;
+  min-height: 44px;
+}
+
+.history-measure {
+  margin: 0 0 0.45rem;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.4;
+}
+
+.history-reach {
+  margin: 0.4rem 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.history-reach a {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+
+.history-reach a:hover {
+  color: var(--ink);
+}
+
+.history-view {
+  margin: 1.6rem 0 0;
+}
+
+.history-view h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.history-host-note {
+  margin: 0.35rem 0 0.7rem;
 }
 
 .board-search-toggle {
@@ -3655,13 +3713,15 @@ body.board footer {
   line-height: 1.35;
 }
 
-.century-load-error {
+.century-load-error,
+.history-load-error {
   margin: 0 0 0.4rem;
   color: var(--ink);
   font-size: 0.82rem;
 }
 
-.century-retry {
+.century-retry,
+.history-retry {
   margin-left: 0.35rem;
   min-height: 44px;
   padding: 0 0.6rem;

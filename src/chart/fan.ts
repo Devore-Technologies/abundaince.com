@@ -268,7 +268,7 @@ const MOBILE_NAMES: Record<string, string> = {
 const MAX_MOBILE_NAMES: Record<string, string> = {
   ...MOBILE_NAMES,
   "hospital-services": "Hosp.",
-  "motor-vehicle-insurance": "Cars",
+  "motor-vehicle-insurance": "Car ins",
   "college-tuition": "College",
   shelter: "Shelter",
   "computer-software": "Soft.",
@@ -504,12 +504,12 @@ export function fanChart(catalog: FanCatalog, window: FanWindow, size: FanSize):
       title: line.title,
       group: line.group,
       startDate: line.startDate,
-      endPercent: round1(line.endPercent * 10) / 10,
+      endPercent: line.endPercent,
       percents: (() => {
         const byDate = new Map(line.points.map((point) => [point.date, point.value]));
         return months.map((date) => {
           const value = byDate.get(date);
-          return value === null || value === undefined ? null : round1(value * 10) / 10;
+          return value === null || value === undefined ? null : value;
         });
       })(),
     })),

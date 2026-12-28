@@ -60,7 +60,9 @@ describe("published series", () => {
     };
     const svg = seriesToSvg(slice, { transform: "level" });
     const moves = [...svg.matchAll(/<path d="([^"]*)"/g)].reduce((count, pathData) => count + (pathData[1].match(/M/g)?.length ?? 0), 0);
-    assert.equal(moves, 2);
+    const dots = svg.match(/class="isolated-dot"/g)?.length ?? 0;
+    assert.equal(moves + dots, 2);
+    assert.equal(dots, 2);
 
     const pages = renderSite(series);
     const home = pages.find((page) => page.path === "index.html");

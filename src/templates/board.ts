@@ -3,7 +3,8 @@
 import { createHash } from "node:crypto";
 import { boardCompareChart, firstPublished, miniSparkline } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
-import { formatMonth } from "../schema/index.ts";
+import { formatMonth, formatPeriod, historyForHost } from "../schema/index.ts";
+import { headlineCpiAnnuals } from "./cpi-annual.ts";
 import {
   BOARD_EVENTS,
   BOARD_RANGE_MENU,
@@ -29,6 +30,7 @@ import {
   rangeHeader,
   rangeMenuLabel,
   shortMonthYear,
+  shortPeriod,
   sortablePercent,
   startYearNote,
   yearOverYearPercent,
@@ -165,6 +167,22 @@ const SECTION_HREF: Record<string, string> = {
   cpi: "/cpi/",
 };
 
+export interface BoardHistoryMeta {
+  id: string;
+  name: string;
+  hostLabel: string;
+  historyLabel: string;
+  measure: string;
+  units: string;
+  source: string;
+  updated: string;
+  frequency: string;
+  seriesId: string;
+  sourceUrl: string;
+  startYear: string;
+  indexLabel: string;
+}
+
 export interface BoardRow {
   id: string;
   name: string;
@@ -178,6 +196,7 @@ export interface BoardRow {
   indexLabel: string;
   priceLine: string;
   headlinePrice: string;
+  history?: BoardHistoryMeta;
 }
 
 export function boardItemName(id: string, fallback = id): string {
@@ -205,12 +224,40 @@ export function categoryLabel(id: string, group: BoardRow["group"]): string {
 
 export function indexSourceLabel(series: Series): string {
   if (!isIndexUnits(series.units)) return "";
-  if (series.id === "fhfa-purchase-only" || /fhfa|federal housing/i.test(series.source_org)) return "FHFA index";
+  if (series.id === "fhfa-purchase-only" || series.id === "fhfa-all-transactions" || /fhfa|federal housing/i.test(series.source_org)) return "FHFA index";
+  if (/bureau of economic analysis/i.test(series.source_org) || series.id === "childcare-pce") return "BEA PCE";
   return "BLS CPI";
+}
+
+export function boardHistoryMeta(hostId: string, byId: Map<string, Series>): BoardHistoryMeta | undefined {
+  const attachment = historyForHost(hostId);
+  if (!attachment) return undefined;
+  const series = byId.get(attachment.id);
+  if (!series || series.status !== "available") return undefined;
+  const first = firstPublished(series);
+  const startYear = first?.date.slice(0, 4) ?? "";
+  if (!startYear) return undefined;
+  return {
+    id: series.id,
+    name: series.title,
+    hostLabel: attachment.hostLabel,
+    historyLabel: `${attachment.historyLabel} from ${startYear}`,
+    measure: attachment.measure,
+    units: series.units,
+    source: series.source_org,
+    updated: series.last_updated,
+    frequency: series.frequency,
+    seriesId: series.series_id,
+    sourceUrl: series.source_url,
+    startYear,
+    indexLabel: indexSourceLabel(series),
+  };
 }
 
 export function endLabelName(name: string): string {
   if (/official cpi/i.test(name)) return "CPI";
+  if (/headline cpi/i.test(name)) return "CPI";
+  if (/household income/i.test(name)) return "Income";
   if (/ground beef/i.test(name)) return "Beef";
   if (/new-home/i.test(name)) return "Homes";
   if (/mortgage/i.test(name)) return "Mortgage";
@@ -242,6 +289,7 @@ export function boardRows(byId: Map<string, Series>): BoardRow[] {
       indexLabel: indexSourceLabel(series),
       priceLine: priceSubtitle(series, change.end),
       headlinePrice: headlinePrice(series, change.end),
+      history: boardHistoryMeta(id, byId),
     });
   }
   return rows;
@@ -332,6 +380,7 @@ export interface CompactBoardRow {
   updated: string;
   rate: boolean;
   points: BoardPoint[];
+  history?: BoardHistoryMeta;
 }
 
 export interface CompactBoardData {
@@ -342,6 +391,7 @@ export interface CompactBoardData {
   centuryEvents: { date: string; label: string }[];
   longEvents: { date: string; label: string }[];
   cpi: BoardPoint[];
+  cpiAnnual: BoardPoint[];
   rows: CompactBoardRow[];
 }
 
@@ -371,6 +421,7 @@ export function compactBoardData(byId: Map<string, Series>): CompactBoardData | 
       updated: series.last_updated,
       rate: isRateSeries(series),
       points: series.observations.map((observation) => ({ date: observation.date, value: observation.value })),
+      history: boardHistoryMeta(id, byId),
     });
   }
   if (rows.length === 0) return null;
@@ -383,12 +434,13 @@ export function compactBoardData(byId: Map<string, Series>): CompactBoardData | 
     centuryEvents: CENTURY_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     longEvents: LONG_BOARD_EVENTS.map((event) => ({ date: event.date, label: event.label })),
     cpi: cpi.observations.map((observation) => ({ date: observation.date, value: observation.value })),
+    cpiAnnual: headlineCpiAnnuals().map((row) => ({ date: row.date, value: row.value })),
     rows,
   };
 }
 
 export function boardDataFile(byId: Map<string, Series>): { url: string; path: string; json: string } {
-  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], maxEvents: [], centuryEvents: [], longEvents: [], cpi: [], rows: [] };
+  const payload = compactBoardData(byId) ?? { latest: "", chatgpt: "2022-11-01", events: [], maxEvents: [], centuryEvents: [], longEvents: [], cpi: [], cpiAnnual: [], rows: [] };
   const json = JSON.stringify(payload);
   const hash = createHash("sha256").update(json).digest("hex").slice(0, 16);
   const file = `board.${hash}.json`;
@@ -465,7 +517,7 @@ function tickerRow(row: BoardRow, cpi: Series | undefined, selected: boolean): s
   const search = `${row.name} ${row.id.replaceAll("-", " ")} ${row.category}`.toLowerCase();
   const unit = HEADLINE_UNIT[row.id] ?? "";
   const phrase = UNIT_PHRASE[row.id] ?? "";
-  const aligned = cpi && cpi.status === "available" ? alignedItemCpi(row.series, cpi, row.from) : null;
+  const aligned = cpi && cpi.status === "available" ? alignedItemCpi(row.series, cpi, row.from, headlineCpiAnnuals()) : null;
   const cpiPercent = aligned?.cpiPercent ?? null;
   const annual = isRateSeries(row.series)
     ? null
@@ -515,7 +567,7 @@ function chartCard(row: BoardRow, cpi: Series | undefined, studio: boolean): str
   const sign = row.cheaper ? "−" : "+";
   const priceBit = row.index ? "" : row.headlinePrice ? `${row.headlinePrice}, ` : "";
   const headline = `${row.name}: ${priceBit}${arrow} ${sign}${formatMagnitude(row.change.percent)}`;
-  const aligned = cpi && cpi.status === "available" ? alignedItemCpi(row.series, cpi, row.from) : null;
+  const aligned = cpi && cpi.status === "available" ? alignedItemCpi(row.series, cpi, row.from, headlineCpiAnnuals()) : null;
   const cpiPercent = aligned?.cpiPercent ?? null;
   const cpiBit = cpiPercent !== null
     ? `compared with ${cpiPercent < 0 ? "▼ −" : "▲ +"}${formatMagnitude(cpiPercent)} for official CPI.`
@@ -531,10 +583,10 @@ function chartCard(row: BoardRow, cpi: Series | undefined, studio: boolean): str
     ? eventsForBoard(DEFAULT_RANGE, row.from, boardAsOf([row.series, cpi]), seriesStart)
     : [...BOARD_EVENTS];
   const chart = cpi && cpi.status === "available"
-    ? boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360, events)
+    ? boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360, events, headlineCpiAnnuals())
     : null;
   const charts = cpi && cpi.status === "available" && chart
-    ? `<div class="board-chart-card"><div class="studio-head"><p class="studio-title">${escapeHtml(row.name)}</p><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div></div><p class="board-readout">${readoutLine(row, cpiPercent)}</p><div class="board-plot"><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes"><div class="board-crosshair" hidden aria-hidden="true"></div>${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
+    ? `<div class="board-chart-card"><div class="studio-head"><p class="studio-title">${escapeHtml(row.name)}</p><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div></div>${historySwitch(row)}<p class="board-readout">${readoutLine(row, cpiPercent)}</p><div class="board-plot"><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes"><div class="board-crosshair" hidden aria-hidden="true"></div>${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
     : "";
   const href = SECTION_HREF[row.series.section] ?? "/";
   const sectionLabel = row.group === "ai" ? "All AI prices" : row.group === "housing" ? "Housing charts" : "Household prices";
@@ -543,20 +595,26 @@ function chartCard(row: BoardRow, cpi: Series | undefined, studio: boolean): str
   return `<p class="${titleClass}">${escapeHtml(headline)}</p><p class="drawer-compare">${escapeHtml(compare)}</p>${noteHtml}${charts}<p class="drawer-foot">${escapeHtml(footerLine(row, cpi))}</p><p class="drawer-more"><a href="${escapeHtml(href)}">${escapeHtml(sectionLabel)}</a>${share}</p>`;
 }
 
+function historySwitch(row: BoardRow): string {
+  const history = row.history;
+  if (!history) return "";
+  return `<div class="history-pills" role="group" aria-label="History length"><button type="button" class="view-pill" data-history="host" aria-pressed="true">${escapeHtml(history.hostLabel)}</button><button type="button" class="view-pill" data-history="long" aria-pressed="false">${escapeHtml(history.historyLabel)}</button></div><p class="history-measure" hidden>${escapeHtml(history.measure)}</p><p class="history-load-error" hidden>Longer history did not load. <button type="button" class="history-retry">Try again</button></p>`;
+}
+
 function namedSeries(row: BoardRow): Series {
   return { ...row.series, title: row.name, series_id: "" };
 }
 
 function boardFigure(row: BoardRow, cpi: Series, size: 360 | 720, events: readonly { date: string; label: string }[]): string {
-  const chart = boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, size, events);
+  const chart = boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, size, events, headlineCpiAnnuals());
   const caption = `Percent change since ${formatMonth(row.from)}. The solid line is ${row.name}. The dashed line is official CPI.`;
   return `<figure class="chart board-chart size-${size}" data-snap="x" data-id="${escapeHtml(row.id)}" tabindex="0" aria-label="${escapeHtml(caption)}"><p class="sr-only">Arrow keys read each point. Escape closes the tip.</p>${chart.svg}</figure>`;
 }
 
 function readoutLine(row: BoardRow, cpiPercent: number | null): string {
-  const when = shortMonthYear(row.change.endDate);
+  const when = shortPeriod(row.change.endDate, row.series.frequency);
   const arrow = row.cheaper ? "▼" : "▲";
-  const change = `${arrow} ${formatSignedPercent(row.change.percent)} since ${shortMonthYear(row.change.startDate)}`;
+  const change = `${arrow} ${formatSignedPercent(row.change.percent)} since ${shortPeriod(row.change.startDate, row.series.frequency)}`;
   const cpi = cpiPercent !== null && Number.isFinite(cpiPercent) ? `CPI ${formatSignedPercent(cpiPercent)}` : "CPI";
   const price = row.index ? change : `${row.headlinePrice} · ${change}`;
   if (row.index) {
@@ -607,7 +665,9 @@ function headlinePrice(series: Series, value: number): string {
 }
 
 function startCopy(row: BoardRow): string {
-  const when = formatMonth(row.change.startDate);
+  const when = row.series.frequency === "annual" || row.series.frequency === "quarterly"
+    ? formatPeriod(row.change.startDate, row.series.frequency)
+    : formatMonth(row.change.startDate);
   if (isIndexUnits(row.series.units)) return `since ${when}`;
   const money = formatBoardMoney(row.change.start);
   const unit = UNIT_PHRASE[row.id] ?? unitFromUnits(row.series.units);

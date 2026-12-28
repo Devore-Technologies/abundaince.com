@@ -118,6 +118,12 @@ export const SECTION_PAGES: readonly SectionPage[] = [
       "college",
       "new-cars",
       "used-cars",
+      "eggs-cpi",
+      "beef-cpi",
+      "electricity-cpi",
+      "gasoline-cpi",
+      "new-cars-nsa",
+      "childcare-pce",
     ],
   },
   {
@@ -134,6 +140,8 @@ export const SECTION_PAGES: readonly SectionPage[] = [
       "household-income",
       "mortgage-payment-median-home",
       "price-to-income",
+      "rents-nsa",
+      "fhfa-all-transactions",
     ],
   },
 ];

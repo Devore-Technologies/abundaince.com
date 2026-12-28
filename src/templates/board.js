@@ -33,10 +33,15 @@
   const EVENT_MIN_GAP = 8;
   const EVENT_TIER_GAP = 16;
   const EVENT_TIERS = [0, 1, 2];
+  const EVENT_MARKER_PAD = 3;
+  const Y_LABEL_EM = 0.72;
+  const Y_LABEL_PAD = 12;
   let data = null;
   let range = "2020";
   let view = "total";
   let sort = "increase";
+  let historyOn = false;
+  const historyCache = new Map();
   let pending = null;
   let raf = 0;
   let selectedId = board.getAttribute("data-selected") || rows.find((row) => row.classList.contains("is-selected"))?.getAttribute("data-id") || "beef";
@@ -196,7 +201,13 @@
     return "";
   }
 
-  function shortWhen(date) {
+  function shortWhen(date, frequency) {
+    if (frequency === "annual") return date.slice(0, 4);
+    if (frequency === "quarterly") {
+      const month = Number(date.slice(5, 7));
+      const quarter = Number.isFinite(month) ? Math.floor((month - 1) / 3) + 1 : 1;
+      return `${date.slice(0, 4)} Q${quarter}`;
+    }
     return `${MONTHS[Number(date.slice(5, 7)) - 1] || date} ${date.slice(0, 4)}`;
   }
 
@@ -225,6 +236,8 @@
 
   function endLabelName(name) {
     if (/official cpi/i.test(name)) return "CPI";
+    if (/headline cpi/i.test(name)) return "CPI";
+    if (/household income/i.test(name)) return "Income";
     if (/ground beef/i.test(name)) return "Beef";
     if (/new-home/i.test(name)) return "Homes";
     if (/mortgage/i.test(name)) return "Mortgage";
@@ -269,17 +282,59 @@
     return points.filter((point) => point.value !== null && Number.isFinite(point.value) && point.date.startsWith(month)).at(-1) || null;
   }
 
-  function alignedCpiPercent(cpiPoints, startDate, endDate, itemPoints) {
+  function periodStart(date, frequency) {
+    if (frequency === "annual") return `${date.slice(0, 4)}-01-01`;
+    if (frequency === "quarterly") {
+      const month = Number(date.slice(5, 7));
+      const start = Number.isFinite(month) ? Math.floor((month - 1) / 3) * 3 + 1 : 1;
+      return `${date.slice(0, 4)}-${String(start).padStart(2, "0")}-01`;
+    }
+    return date;
+  }
+
+  function matchingCpiPoints(cpiPoints, frequency, officialAnnuals) {
+    if (frequency !== "annual" && frequency !== "quarterly") return cpiPoints;
+    const needed = frequency === "annual" ? 12 : 3;
+    const officialByYear = new Map((officialAnnuals || []).map((row) => [String(row.date).slice(0, 4), row.value]));
+    const groups = new Map();
+    for (const point of cpiPoints) {
+      const key = periodStart(point.date, frequency);
+      const group = groups.get(key) || { date: key, values: [] };
+      group.values.push(point.value);
+      groups.set(key, group);
+    }
+    return [...groups.values()].sort((left, right) => left.date.localeCompare(right.date)).map((group) => {
+      const incomplete = group.values.length !== needed || group.values.some((value) => value === null || !Number.isFinite(value));
+      if (incomplete) {
+        const official = frequency === "annual" ? officialByYear.get(group.date.slice(0, 4)) : undefined;
+        if (official !== undefined && Number.isFinite(official)) return { date: group.date, value: official };
+        return { date: group.date, value: null };
+      }
+      return { date: group.date, value: group.values.reduce((total, value) => total + value, 0) / needed };
+    });
+  }
+
+  function alignedCpiPercent(cpiPoints, startDate, endDate, itemPoints, frequency) {
+    const matched = matchingCpiPoints(cpiPoints, frequency, data && data.cpiAnnual);
     const candidates = (itemPoints && itemPoints.length ? itemPoints : [{ date: endDate, value: 1 }])
       .filter((point) => point.value !== null && point.date >= startDate && point.date <= endDate);
     for (let index = candidates.length - 1; index >= 0; index -= 1) {
       const at = candidates[index];
-      const base = pointInMonth(cpiPoints, startDate);
-      const end = pointInMonth(cpiPoints, at.date);
+      const base = pointInMonth(matched, periodStart(startDate, frequency || "monthly"));
+      const end = pointInMonth(matched, periodStart(at.date, frequency || "monthly"));
       if (!base || !end || !base.value) continue;
       return (end.value / base.value - 1) * 100;
     }
     return null;
+  }
+
+  function axisLeft(size, labels) {
+    let widest = 24;
+    for (const label of labels) {
+      const width = label.length * 12 * Y_LABEL_EM;
+      if (width > widest) widest = width;
+    }
+    return Math.max(size === 720 ? 56 : 52, Math.ceil(widest + Y_LABEL_PAD));
   }
 
   function eventLabelWidth(label) {
@@ -332,6 +387,11 @@
       if (anchor === "end") return { left: x - width, right: x };
       return { left: x - width / 2, right: x + width / 2 };
     };
+    const markerHits = (box, selfX) => visible.some((event) => (
+      Math.abs(event.x - selfX) >= 0.51
+      && event.x > box.left - EVENT_MARKER_PAD
+      && event.x < box.right + EVENT_MARKER_PAD
+    ));
     const searched = [];
     const walk = (index) => {
       if (index >= visible.length) return true;
@@ -345,6 +405,7 @@
             const candidate = { x: event.x, y: yOfTier(tier), label, anchor, tier, hidden: false };
             if (!eventFitsFrame(candidate, frame.width)) continue;
             if (searched.some((other) => placementConflict(other, candidate))) continue;
+            if (markerHits(eventBox(candidate), candidate.x)) continue;
             searched.push(candidate);
             if (walk(index + 1)) return true;
             searched.pop();
@@ -367,6 +428,7 @@
             const box = boxFor(event.x, label, anchor);
             if (box.left < 1 || box.right > frame.width - 1) continue;
             if (occupied.some((other) => other.tier === tier && box.left < other.right + EVENT_MIN_GAP && other.left < box.right + EVENT_MIN_GAP)) continue;
+            if (markerHits(box, event.x)) continue;
             const candidate = { x: event.x, y: yOfTier(tier), label, anchor, tier, hidden: false };
             if (eventBox(candidate).top < 1) continue;
             chosen = candidate;
@@ -444,13 +506,14 @@
     const start = Number(minDate.slice(0, 4));
     const end = Number(maxDate.slice(0, 4));
     const labels = [];
+    const name = (_date, year) => String(year);
     for (let year = start; year <= end; year += 1) {
       const january = `${year}-01-01`;
-      if (january >= minDate && january <= maxDate) labels.push({ date: january, label: String(year) });
+      if (january >= minDate && january <= maxDate) labels.push({ date: january, label: name(january, year) });
       else if (year === start && monthIndex(`${year + 1}-01-01`) - monthIndex(minDate) > 3) {
-        labels.push({ date: minDate, label: String(year) });
-      } else if (year === end && labels.at(-1)?.label !== String(year)) {
-        labels.push({ date: maxDate, label: String(year) });
+        labels.push({ date: minDate, label: name(minDate, year) });
+      } else if (year === end && labels.at(-1)?.label !== name(maxDate, year)) {
+        labels.push({ date: maxDate, label: name(maxDate, year) });
       }
     }
     const spaced = [];
@@ -469,7 +532,32 @@
     return spaced;
   }
 
-  function sparkline(points, from, color, dash) {
+  function maxGapMonths(frequency) {
+    if (frequency === "monthly") return 1;
+    if (frequency === "quarterly") return 3;
+    if (frequency === "annual") return 12;
+    return Infinity;
+  }
+
+  function pathSegments(points, frequency) {
+    const maxGap = maxGapMonths(frequency);
+    const runs = [];
+    let current = [];
+    let previous = null;
+    for (const point of points) {
+      const gap = previous !== null && monthIndex(point.date) - monthIndex(previous) > maxGap;
+      if (point.value === null || !Number.isFinite(point.value) || gap) {
+        if (current.length) runs.push(current);
+        current = [];
+      }
+      if (point.value !== null && Number.isFinite(point.value)) current.push(point);
+      previous = point.date;
+    }
+    if (current.length) runs.push(current);
+    return runs;
+  }
+
+  function sparkline(points, from, color, dash, frequency) {
     const width = 160;
     const height = 36;
     const windowed = points.filter((point) => !from || point.date >= from);
@@ -484,10 +572,16 @@
     const xOf = (date) => 2 + ((dayNumber(date) - t0) / (t1 === t0 ? 1 : t1 - t0)) * (width - 4);
     const yOf = (value) => 3 + ((max - value) / span) * (height - 6);
     const last = numbered[numbered.length - 1];
-    const commands = numbered.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
     const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
+    const paths = pathSegments(windowed, frequency).map((segment) => {
+      if (segment.length === 1) {
+        return `<circle class="isolated-dot" cx="${xOf(segment[0].date).toFixed(1)}" cy="${yOf(segment[0].value).toFixed(1)}" r="2.2" fill="${color}"/>`;
+      }
+      const commands = segment.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
+      return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>`;
+    }).join("");
     const end = last ? `<circle class="spark-end" cx="${xOf(last.date).toFixed(1)}" cy="${yOf(last.value).toFixed(1)}" r="2.4" fill="${color}"/>` : "";
-    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true"><path d="${commands}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>${end}</svg>`;
+    return `<svg class="sparkline" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">${paths}${end}</svg>`;
   }
 
   function annualizedPercent(start, end, startDate, endDate) {
@@ -509,16 +603,18 @@
   function lineChart(itemPoints, cpiPoints, from, size, events, name, frequency) {
     const itemBase = basePoint(itemPoints, from, frequency);
     const itemEndObs = lastPoint(itemPoints);
-    const itemLastMonth = itemEndObs ? itemEndObs.date.slice(0, 7) : "";
-    const cpiWindow = itemLastMonth
-      ? cpiPoints.filter((point) => point.date.slice(0, 7) <= itemLastMonth)
-      : cpiPoints;
-    const cpiBase = itemBase
-      ? (pointInMonth(cpiWindow, itemBase.date) || basePoint(cpiWindow, itemBase.date, "monthly"))
-      : (from ? pointInMonth(cpiWindow, from) : null) || basePoint(cpiWindow, from, "monthly");
+    const cpiFreq = frequency === "annual" || frequency === "quarterly" ? frequency : "monthly";
+    const cpiMatched = matchingCpiPoints(cpiPoints, cpiFreq, data && data.cpiAnnual);
+    const lastPeriod = itemEndObs ? periodStart(itemEndObs.date, cpiFreq) : "";
+    const cpiWindow = lastPeriod
+      ? cpiMatched.filter((point) => periodStart(point.date, cpiFreq) <= lastPeriod)
+      : cpiMatched;
+    const cpiBaseDate = itemBase ? periodStart(itemBase.date, cpiFreq) : (from ? periodStart(from, cpiFreq) : "");
+    const cpiBase = (cpiBaseDate ? pointInMonth(cpiWindow, cpiBaseDate) : null)
+      || (itemBase ? basePoint(cpiWindow, itemBase.date, cpiFreq) : null)
+      || basePoint(cpiWindow, from, cpiFreq);
     const width = size;
     const height = size === 720 ? 340 : 248;
-    const left = size === 720 ? 56 : 48;
     const right = 118;
     const visibleEvents = events || [];
     const top = visibleEvents.length ? EVENT_TOP : 28;
@@ -554,26 +650,30 @@
     const pad = (yMax - yMin) * 0.08;
     yMin -= pad;
     yMax += pad;
+    const ticks = niceTicks(yMin, yMax);
+    const tickLabels = ticks.map((tick) => `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`);
+    const left = axisLeft(size, tickLabels);
     const plotWidth = width - left - right;
     const plotHeight = height - top - bottom;
     const xOf = (date) => (xMax === xMin ? left + plotWidth / 2 : left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
     const yOf = (value) => top + ((yMax - value) / (yMax - yMin)) * plotHeight;
-    const ticks = niceTicks(yMin, yMax);
-    const grid = ticks.map((tick) => {
+    const grid = ticks.map((tick, index) => {
       const y = yOf(tick);
-      const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
+      const label = tickLabels[index] || "";
       return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(label)}</text>`;
     }).join("");
-    const pathOf = (series) => {
-      const numbered = series.filter((point) => point.value !== null);
-      if (!numbered.length) return "";
-      const commands = numbered.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
-      return commands;
-    };
+    const marksOf = (series, stroke, width, dash, freq) => pathSegments(series, freq).map((segment) => {
+      if (segment.length === 1) {
+        return `<circle class="isolated-dot" cx="${xOf(segment[0].date).toFixed(1)}" cy="${yOf(segment[0].value).toFixed(1)}" r="3" fill="${stroke}"/>`;
+      }
+      const commands = segment.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
+      const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
+      return `<path d="${commands}" fill="none" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>`;
+    }).join("");
     const itemEnd = itemSeries.filter((point) => point.value !== null).at(-1);
     const color = itemEnd && itemEnd.value < 0 ? DOWN : UP;
-    const itemPath = pathOf(itemSeries);
-    const cpiPath = pathOf(cpiSeries);
+    const itemPath = marksOf(itemSeries, color, 3, "", frequency);
+    const cpiPath = marksOf(cpiSeries, CPI, 1.25, "6 4", cpiFreq);
     const itemLast = itemSeries.filter((point) => point.value !== null).at(-1);
     const cpiLast = cpiSeries.filter((point) => point.value !== null).at(-1);
     const axisY = height - bottom;
@@ -616,13 +716,14 @@
         y: yOf(point.value),
       };
     });
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" data-plot-top="${top}" data-plot-bottom="${axisY}"><line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${axisY}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${axisY}" x2="${width - right}" y2="${axisY}" stroke="${GRID}"/>${grid}${zero}${eventMarks}<path d="${itemPath}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><path d="${cpiPath}" fill="none" stroke="${CPI}" stroke-width="1.25" stroke-dasharray="6 4" stroke-linejoin="round"/>${labels}${xTicks}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" data-plot-top="${top}" data-plot-bottom="${axisY}"><line class="y-axis" x1="${left}" y1="${top}" x2="${left}" y2="${axisY}" stroke="${GRID}"/><line class="x-axis" x1="${left}" y1="${axisY}" x2="${width - right}" y2="${axisY}" stroke="${GRID}"/>${grid}${zero}${eventMarks}${itemPath}${cpiPath}${labels}${xTicks}</svg>`;
     return { svg, points, color, plotTop: top, plotBottom: axisY };
   }
 
   function yearGroups(itemPoints, cpiPoints, from, latest, frequency) {
     const itemBars = yearlyBars(itemPoints, from, latest, frequency);
-    const cpiByYear = new Map(yearlyBars(cpiPoints, from, latest).map((bar) => [bar.year, bar.percent]));
+    const cpiMatched = matchingCpiPoints(cpiPoints, frequency === "annual" || frequency === "quarterly" ? frequency : "monthly", data && data.cpiAnnual);
+    const cpiByYear = new Map(yearlyBars(cpiMatched, from, latest, frequency === "annual" || frequency === "quarterly" ? frequency : undefined).map((bar) => [bar.year, bar.percent]));
     return itemBars.map((bar) => ({
       ...bar,
       item: bar.percent,
@@ -697,7 +798,6 @@
   function yearlyChart(bars, size, key) {
     const width = size;
     const height = size === 720 ? 340 : 248;
-    const left = size === 720 ? 56 : 48;
     const right = 16;
     const top = 28;
     const bottom = 46;
@@ -711,6 +811,9 @@
     const pad = (yMax - yMin || 1) * 0.12;
     yMin -= pad;
     yMax += pad;
+    const ticks = niceTicks(yMin, yMax);
+    const tickLabels = ticks.map((tick) => `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`);
+    const left = axisLeft(size, tickLabels);
     const plotWidth = width - left - right;
     const plotHeight = height - top - bottom;
     const yOf = (value) => top + ((yMax - value) / (yMax - yMin)) * plotHeight;
@@ -726,9 +829,9 @@
     const valueLayout = valueLabelLayout(valueTexts, itemCenters, width);
     const valueAt = new Set(valueLayout.indexes);
     const defs = `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--chart-surface)"/><line x1="0" y1="0" x2="0" y2="5" stroke="${CPI}" stroke-width="1.6"/></pattern></defs>`;
-    const grid = niceTicks(yMin, yMax).map((tick) => {
+    const grid = ticks.map((tick, index) => {
       const y = yOf(tick);
-      const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
+      const label = tickLabels[index] || "";
       return `<line x1="${left}" y1="${y.toFixed(1)}" x2="${width - right}" y2="${y.toFixed(1)}" stroke="${GRID}"/><text class="y-label" x="${left - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(label)}</text>`;
     }).join("");
     const points = [];
@@ -777,16 +880,116 @@
     };
   }
 
+  function overlayRow(row) {
+    if (!historyOn || !row || !row.history || !row.history.points) return row;
+    const history = row.history;
+    return {
+      ...row,
+      name: history.name,
+      index: true,
+      indexLabel: history.indexLabel || "Price index",
+      unit: "",
+      phrase: "",
+      frequency: history.frequency,
+      source: history.source,
+      updated: history.updated,
+      rate: false,
+      points: history.points,
+      historyMeasure: history.measure,
+    };
+  }
+
+  function historyReady(row) {
+    return Boolean(row && row.history && Array.isArray(row.history.points) && row.history.points.length);
+  }
+
+  function loadHistory(row) {
+    if (!row || !row.history) return Promise.resolve(null);
+    if (historyReady(row)) return Promise.resolve(row.history);
+    const id = row.history.id;
+    if (historyCache.has(id)) return historyCache.get(id);
+    const pending = fetch(`/data/${encodeURIComponent(id)}.json`)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((series) => {
+        if (!series || series.status !== "available" || !Array.isArray(series.observations)) {
+          historyCache.delete(id);
+          return null;
+        }
+        const packed = data && data.rows.find((item) => item.history && item.history.id === id);
+        if (packed && packed.history) {
+          packed.history.points = series.observations.map((observation) => ({ date: observation.date, value: observation.value }));
+          packed.history.units = series.units || packed.history.units;
+          packed.history.source = series.source_org || packed.history.source;
+          packed.history.updated = series.last_updated || packed.history.updated;
+          packed.history.frequency = series.frequency || packed.history.frequency;
+        }
+        return packed ? packed.history : null;
+      })
+      .catch(() => {
+        historyCache.delete(id);
+        return null;
+      });
+    historyCache.set(id, pending);
+    return pending;
+  }
+
+  function showHistoryError(host, show) {
+    let node = host.querySelector(".history-load-error");
+    if (!node && show) {
+      const pills = host.querySelector(".history-pills");
+      if (pills) {
+        pills.insertAdjacentHTML("afterend", `<p class="history-load-error">Longer history did not load. <button type="button" class="history-retry">Try again</button></p>`);
+        node = host.querySelector(".history-load-error");
+      }
+    }
+    if (node) node.hidden = !show;
+  }
+
+  function historySwitchHtml(history) {
+    return `<div class="history-pills" role="group" aria-label="History length"><button type="button" class="view-pill" data-history="host" aria-pressed="true">${escapeXml(history.hostLabel)}</button><button type="button" class="view-pill" data-history="long" aria-pressed="false">${escapeXml(history.historyLabel)}</button></div><p class="history-measure" hidden>${escapeXml(history.measure)}</p><p class="history-load-error" hidden>Longer history did not load. <button type="button" class="history-retry">Try again</button></p>`;
+  }
+
+  function syncHistoryPills(host, row) {
+    const has = Boolean(row && row.history);
+    let group = host.querySelector(".history-pills");
+    let measure = host.querySelector(".history-measure");
+    if (!has) {
+      if (group) group.hidden = true;
+      if (measure) measure.hidden = true;
+      showHistoryError(host, false);
+      return;
+    }
+    if (!group) {
+      const head = host.querySelector(".studio-head");
+      if (!head) return;
+      head.insertAdjacentHTML("afterend", historySwitchHtml(row.history));
+      group = host.querySelector(".history-pills");
+      measure = host.querySelector(".history-measure");
+    }
+    group.hidden = false;
+    const hostBtn = group.querySelector('[data-history="host"]');
+    const longBtn = group.querySelector('[data-history="long"]');
+    if (hostBtn) hostBtn.textContent = row.history.hostLabel;
+    if (longBtn) longBtn.textContent = row.history.historyLabel;
+    const on = historyOn && historyReady(row);
+    if (hostBtn) hostBtn.setAttribute("aria-pressed", on ? "false" : "true");
+    if (longBtn) longBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    if (measure) {
+      measure.textContent = row.history.measure;
+      measure.hidden = !on;
+    }
+  }
+
   function readout(row, point, cpiPercent, startDate) {
     if (view === "yearly") {
-      const label = point.label || shortWhen(point.date);
+      const label = point.label || shortWhen(point.date, row.frequency);
       const who = point.seriesIndex === 1 ? "Official CPI " : "";
       return `${escapeXml(label)} · ${escapeXml(who)}${escapeXml(signed(point.value))} from a year earlier`;
     }
-    const when = shortWhen(point.date);
+    const when = shortWhen(point.date, row.frequency);
     const price = priceText(point.raw, row);
     const arrow = point.value < 0 ? "▼" : "▲";
-    const change = `${arrow} ${signed(point.value)} since ${shortWhen(startDate)}`;
+    const change = `${arrow} ${signed(point.value)} since ${shortWhen(startDate, row.frequency)}`;
     const cpi = cpiPercent === null || cpiPercent === undefined || !Number.isFinite(cpiPercent)
       ? "CPI no published value"
       : `CPI ${signed(cpiPercent)}`;
@@ -814,7 +1017,7 @@
       figure.innerHTML = `<span class="ticker-value ${tone}"><span aria-hidden="true">${arrow}</span> ${signed(percent)}</span><span class="ticker-index-note">BLS CPI-U</span>`;
     }
     const spark = bench.querySelector(".ticker-spark");
-    if (spark) spark.innerHTML = sparkline(data.cpi, from || itemBase.date, CPI, "6 4");
+    if (spark) spark.innerHTML = sparkline(data.cpi, from || itemBase.date, CPI, "6 4", "monthly");
     const pace = bench.querySelector(".board-bench-pace");
     if (pace) {
       const rate = formatAnnualRate(annual);
@@ -869,32 +1072,32 @@
   }
 
   function paintHost(host, row) {
-    const itemBase = windowBase(row.points, row.frequency);
-    const end = lastPoint(row.points);
-    if (!itemBase || !end || !itemBase.date || !end.date || itemBase.value === 0) {
+    const tickerBase = windowBase(row.points, row.frequency);
+    const tickerEnd = lastPoint(row.points);
+    if (!tickerBase || !tickerEnd || !tickerBase.date || !tickerEnd.date || tickerBase.value === 0) {
       if (host.classList.contains("ticker")) host.removeAttribute("data-change");
       return;
     }
-    const from = range === "1y" ? itemBase.date : rangeFrom(data.latest);
-    const percent = (end.value / itemBase.value - 1) * 100;
-    const cheaper = percent < 0;
-    const tone = cheaper ? "cheaper" : "pricier";
-    const arrow = cheaper ? "▼" : "▲";
-    const cpiPercent = alignedCpiPercent(data.cpi, itemBase.date, end.date, row.points);
+    const tickerFrom = range === "1y" ? tickerBase.date : rangeFrom(data.latest);
+    const tickerPercent = (tickerEnd.value / tickerBase.value - 1) * 100;
+    const tickerCheaper = tickerPercent < 0;
+    const tickerTone = tickerCheaper ? "cheaper" : "pricier";
+    const tickerArrow = tickerCheaper ? "▼" : "▲";
+    const tickerCpi = alignedCpiPercent(data.cpi, tickerBase.date, tickerEnd.date, row.points, row.frequency);
     if (host.classList.contains("ticker")) {
-      if (Number.isFinite(percent)) host.setAttribute("data-change", String(percent));
+      if (Number.isFinite(tickerPercent)) host.setAttribute("data-change", String(tickerPercent));
       else host.removeAttribute("data-change");
-      host.setAttribute("data-tone", tone);
-      if (cpiPercent !== null) host.setAttribute("data-cpi", String(cpiPercent));
+      host.setAttribute("data-tone", tickerTone);
+      if (tickerCpi !== null) host.setAttribute("data-cpi", String(tickerCpi));
       const figure = host.querySelector(".ticker-figure");
-      if (figure) figure.innerHTML = tickerFigureHtml(row, end, percent, tone, arrow);
+      if (figure) figure.innerHTML = tickerFigureHtml(row, tickerEnd, tickerPercent, tickerTone, tickerArrow);
       const spark = host.querySelector(".ticker-spark");
-      if (spark) spark.innerHTML = sparkline(row.points, itemBase.date, cheaper ? DOWN : UP);
-      const years = (monthIndex(end.date) - monthIndex(itemBase.date)) / 12;
+      if (spark) spark.innerHTML = sparkline(row.points, tickerBase.date, tickerCheaper ? DOWN : UP, "", row.frequency);
+      const years = (monthIndex(tickerEnd.date) - monthIndex(tickerBase.date)) / 12;
       const rawAnnual = row.rate || host.getAttribute("data-rate") === "true"
         ? null
-        : annualizedPercent(itemBase.value, end.value, itemBase.date, end.date);
-      const annual = headlineAnnual(percent, rawAnnual, years);
+        : annualizedPercent(tickerBase.value, tickerEnd.value, tickerBase.date, tickerEnd.date);
+      const annual = headlineAnnual(tickerPercent, rawAnnual, years);
       if (annual !== null && Number.isFinite(annual)) host.setAttribute("data-annual", String(annual));
       else host.removeAttribute("data-annual");
       const pace = host.querySelector(".annual-rate");
@@ -902,33 +1105,62 @@
       const since = host.querySelector(".ticker-since");
       if (since) {
         const first = seriesStartDate(row, host);
-        const note = startYearNote(first, from);
+        const note = startYearNote(first, tickerFrom);
         since.textContent = note;
         since.hidden = !note;
       }
     }
+    const charted = overlayRow(row);
+    const itemBase = windowBase(charted.points, charted.frequency);
+    const end = lastPoint(charted.points);
+    if (!itemBase || !end || !itemBase.date || !end.date || itemBase.value === 0) return;
+    const from = range === "1y" ? itemBase.date : rangeFrom(data.latest);
+    const percent = (end.value / itemBase.value - 1) * 100;
+    const cheaper = percent < 0;
+    const arrow = cheaper ? "▼" : "▲";
+    const cpiPercent = alignedCpiPercent(data.cpi, itemBase.date, end.date, charted.points, charted.frequency);
     const headline = host.querySelector(".studio-headline, .drawer-headline");
-    const priceBit = row.index ? "" : (priceText(end.value, row) ? `${priceText(end.value, row)}, ` : "");
-    if (headline) headline.textContent = `${row.name}: ${priceBit}${arrow} ${signed(percent)}`;
+    const priceBit = charted.index ? "" : (priceText(end.value, charted) ? `${priceText(end.value, charted)}, ` : "");
+    if (headline) headline.textContent = `${charted.name}: ${priceBit}${arrow} ${signed(percent)}`;
     const compare = host.querySelector(".drawer-compare");
-    const startBit = row.index ? `since ${shortWhen(itemBase.date)}` : `from ${phrasePrice(itemBase.value, row) || money(itemBase.value)} in ${shortWhen(itemBase.date)}`;
+    const startBit = charted.index ? `since ${shortWhen(itemBase.date, charted.frequency)}` : `from ${phrasePrice(itemBase.value, charted) || money(itemBase.value)} in ${shortWhen(itemBase.date, charted.frequency)}`;
     const cpiBit = cpiPercent === null ? "compared with official CPI." : `compared with ${cpiPercent < 0 ? "▼" : "▲"} ${signed(cpiPercent)} for official CPI.`;
     if (compare) compare.textContent = `${cheaper ? "Down" : "Up"} ${startBit}, ${cpiBit}`;
     const note = host.querySelector(".drawer-note");
-    const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date)}` : "";
+    const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date, charted.frequency)}` : "";
     if (note) {
       note.textContent = starts;
       note.hidden = !starts;
     }
     const title = host.querySelector(".studio-title");
-    if (title) title.textContent = row.name;
-    const events = eventsForRow(row);
-    paintCharts(host, row, from, events);
+    if (title) title.textContent = charted.name;
+    const foot = host.querySelector(".drawer-foot");
+    if (foot) {
+      if (!host._hostFoot) host._hostFoot = foot.textContent;
+      if (historyOn && row.history && historyReady(row)) {
+        foot.textContent = `Source: ${row.history.source}. ${row.history.units}. Updated ${shortWhen(row.history.updated)}.`;
+      } else {
+        foot.textContent = host._hostFoot;
+      }
+    }
+    const events = eventsForRow(charted);
+    paintCharts(host, charted, from, events);
     host._boardStart = itemBase.date;
     const readoutNode = host.querySelector(".board-readout");
     const lastScrub = (host._boardPoints || []).at(-1);
-    if (readoutNode && lastScrub) readoutNode.innerHTML = readout(row, lastScrub, cpiPercent, itemBase.date);
+    if (readoutNode && lastScrub) readoutNode.innerHTML = readout(charted, lastScrub, cpiPercent, itemBase.date);
     syncViewPills(host);
+    syncHistoryPills(host, row);
+    const selectedHost = host.classList.contains("board-studio") || host.getAttribute("data-id") === selectedId;
+    if (historyOn && selectedHost && row.history && !historyReady(row)) {
+      loadHistory(row).then((result) => {
+        const node = host.classList.contains("ticker") ? host : selectedTicker();
+        const next = node ? rowMeta(node) : row;
+        if (result && next && historyReady(next)) paintHost(host, next);
+        else showHistoryError(host, true);
+      });
+    }
+    showHistoryError(host, selectedHost && historyOn && Boolean(row.history) && !historyReady(row) && !historyCache.has(row.history.id));
   }
 
   function applyRow(node) {
@@ -982,10 +1214,21 @@
     if (!studio || !data) return;
     studio.setAttribute("data-id", selectedId);
     const packed = rowMeta(node);
-    if (packed) paintHost(studio, packed);
+    if (packed) {
+      paintHost(studio, packed);
+      if (historyOn && packed.history && !historyReady(packed)) {
+        loadHistory(packed).then(() => {
+          const next = rowMeta(node);
+          if (next) paintHost(studio, next);
+        });
+      }
+    }
     const srcFoot = node.querySelector(".drawer-foot");
     const destFoot = studio.querySelector(".drawer-foot");
-    if (srcFoot && destFoot) destFoot.innerHTML = srcFoot.innerHTML;
+    if (srcFoot && destFoot) {
+      destFoot.innerHTML = srcFoot.innerHTML;
+      studio._hostFoot = destFoot.textContent;
+    }
     const srcMore = node.querySelector(".drawer-more a");
     const destMore = studio.querySelector(".drawer-more a");
     if (srcMore && destMore) {
@@ -1024,6 +1267,8 @@
     else url.searchParams.delete("view");
     if (sort === "increase") url.searchParams.delete("sort");
     else url.searchParams.set("sort", sort);
+    if (historyOn) url.searchParams.set("history", "1");
+    else url.searchParams.delete("history");
     history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   }
 
@@ -1032,6 +1277,7 @@
     range = parseRange(params.get("range"));
     view = parseView(params.get("view"));
     sort = parseSort(params.get("sort"));
+    historyOn = params.get("history") === "1";
   }
 
   function activeFilter() {
@@ -1113,7 +1359,7 @@
   }
 
   function showScrub(node, index) {
-    const row = rowMeta(node);
+    const row = overlayRow(rowMeta(node));
     const points = node._boardPoints || [];
     const point = points[index];
     const readoutNode = node.querySelector(".board-readout");
@@ -1145,7 +1391,7 @@
     const last = points.at(-1);
     const readoutNode = node.querySelector(".board-readout");
     const cross = node.querySelector(".board-crosshair");
-    const row = rowMeta(node);
+    const row = overlayRow(rowMeta(node));
     if (row && last && readoutNode) readoutNode.innerHTML = readout(row, last, last.cpi, node._boardStart);
     if (cross) {
       cross.hidden = true;
@@ -1283,6 +1529,30 @@
       shareChart(shareBtn);
       return;
     }
+    const historyRetry = target.closest(".history-retry");
+    if (historyRetry) {
+      event.preventDefault();
+      const packed = selectedTicker() ? rowMeta(selectedTicker()) : null;
+      if (packed && packed.history) {
+        historyCache.delete(packed.history.id);
+        loadHistory(packed).then(() => applyAll());
+      }
+      return;
+    }
+    const historyPill = target.closest("[data-history]");
+    if (historyPill) {
+      event.preventDefault();
+      historyOn = historyPill.getAttribute("data-history") === "long";
+      if (historyOn) range = "max";
+      writeUrl();
+      const packed = selectedTicker() ? rowMeta(selectedTicker()) : null;
+      if (historyOn && packed && packed.history && !historyReady(packed)) {
+        loadHistory(packed).then(() => applyAll());
+      } else {
+        applyAll();
+      }
+      return;
+    }
     const viewPill = target.closest(".view-pill");
     if (viewPill) {
       view = parseView(viewPill.getAttribute("data-view"));
@@ -1324,7 +1594,12 @@
       .then((payload) => {
         if (!payload) return;
         data = payload;
-        applyAll();
+        const packed = selectedTicker() ? rowMeta(selectedTicker()) : null;
+        if (historyOn && packed && packed.history && !historyReady(packed)) {
+          loadHistory(packed).then(() => applyAll());
+        } else {
+          applyAll();
+        }
       })
       .catch(() => {});
   }

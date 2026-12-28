@@ -101,17 +101,32 @@ describe("mini sparkline", () => {
     });
     const steepSvg = miniSparkline(steep, "2020-01-01", { width: 100, height: 36, color: "#C2410C" });
     const mildSvg = miniSparkline(mild, "2020-01-01", { width: 100, height: 36, color: "#0F766E" });
-    assert.match(steepSvg, /<path d="/);
-    assert.match(mildSvg, /<path d="/);
-    const steepYs = [...steepSvg.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((match) => Number(match[2]));
-    const mildYs = [...mildSvg.matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((match) => Number(match[2]));
+    assert.match(steepSvg, /<path d="|<circle class="isolated-dot"/);
+    assert.match(mildSvg, /<path d="|<circle class="isolated-dot"/);
+    const sparkYs = (svg: string) => [
+      ...[...svg.matchAll(/[ML][\d.]+,([\d.]+)/g)].map((match) => Number(match[1])),
+      ...[...svg.matchAll(/\scy="([\d.]+)"/g)].map((match) => Number(match[1])),
+    ];
+    const steepYs = sparkYs(steepSvg);
+    const mildYs = sparkYs(mildSvg);
     const steepSpan = Math.max(...steepYs) - Math.min(...steepYs);
     const mildSpan = Math.max(...mildYs) - Math.min(...mildYs);
     assert.ok(steepSpan >= 28, `steep span ${steepSpan}`);
     assert.ok(mildSpan >= 28, `mild span ${mildSpan}`);
     const steepPath = [...steepSvg.matchAll(/<path d="([^"]*)"/g)].map((match) => match[1]).join(" ");
     assert.equal(/[CSTQ]/.test(steepPath), false);
-    const dashed = miniSparkline(steep, "2020-01-01", { width: 100, height: 36, color: "var(--cpi-line)", dash: "6 4" });
+    const dashed = miniSparkline(
+      availableSeries({
+        id: "beef",
+        observations: [
+          { date: "2020-01-01", value: 100, provenance: "source" },
+          { date: "2020-02-01", value: 110, provenance: "source" },
+          { date: "2020-03-01", value: 120, provenance: "source" },
+        ],
+      }),
+      "2020-01-01",
+      { width: 100, height: 36, color: "var(--cpi-line)", dash: "6 4" },
+    );
     assert.match(dashed, /stroke-dasharray="6 4"/);
   });
 
@@ -125,7 +140,9 @@ describe("mini sparkline", () => {
     });
     const svg = miniSparkline(gapped, "2020-01-01");
     const moves = [...svg.matchAll(/<path d="([^"]*)"/g)].reduce((count, path) => count + (path[1].match(/M/g)?.length ?? 0), 0);
-    assert.equal(moves, 2);
+    const dots = svg.match(/class="isolated-dot"/g)?.length ?? 0;
+    assert.equal(moves + dots, 2);
+    assert.equal(dots, 2);
   });
 });
 

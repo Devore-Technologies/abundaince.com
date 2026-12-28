@@ -8,7 +8,7 @@ import { longRunInflation } from "../benchmark.ts";
 import { EVENT_TOP, placeEventLabels } from "./events.ts";
 import type { FrontierFile, FrontierLeadersFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
-import { addMonths, formatMonth, monthIndex } from "../schema/index.ts";
+import { addMonths, formatPeriod, monthIndex } from "../schema/index.ts";
 
 export interface ChartOptions {
   transform?: "level" | "yoy" | "mom" | "index100";
@@ -265,6 +265,12 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
   const xMin = Math.min(...dates.map(dayNumber));
   const xMax = Math.max(...dates.map(dayNumber));
   const y = options.yDomain ?? domain(values, scale);
+  const tickValues = scale === "log" ? logTicks(y.min, y.max) : rangeTicks(y.min, y.max, 4);
+  const tickLabels = tickValues.map((tick) => {
+    const rawLabel = options.tickSuffix === "%" ? `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%` : formatTick(tick, scale);
+    return `${options.tickPrefix ?? ""}${rawLabel}`;
+  });
+  frame.left = yAxisGutter(tickLabels, labelSize, frame.left);
   const plotWidth = frame.width - frame.left - frame.right;
   const plotHeight = frame.height - frame.top - frame.bottom;
   const xOf = (date: string) => (xMax === xMin ? frame.left + plotWidth / 2 : frame.left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
@@ -277,11 +283,10 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
     return frame.top + ((y.max - value) / (y.max - y.min)) * plotHeight;
   };
 
-  const grid = (scale === "log" ? logTicks(y.min, y.max) : rangeTicks(y.min, y.max, 4))
-    .map((tick) => {
+  const grid = tickValues
+    .map((tick, index) => {
       const yPosition = yOf(tick);
-      const rawLabel = options.tickSuffix === "%" ? `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%` : formatTick(tick, scale);
-      const label = `${options.tickPrefix ?? ""}${rawLabel}`;
+      const label = tickLabels[index] ?? "";
       return `<line x1="${frame.left}" y1="${yPosition.toFixed(1)}" x2="${frame.width - frame.right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${frame.left - 8}" y="${(yPosition + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">${escapeXml(label)}</text>`;
     })
     .join("");
@@ -317,12 +322,18 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
       const dotsOnly = (options.unconnectedIds ?? []).includes(series.id);
       return contiguous(plotted, maxGap)
         .map((segment) => {
+          const radius = compact ? 2.4 : 3.2;
+          if (segment.length === 1) {
+            const point = segment[0];
+            if (!point || compact) return "";
+            return `<circle class="isolated-dot" cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${radius}" fill="${color}"/>`;
+          }
           const commands = segment
             .map((point, pointIndex) => `${pointIndex === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
             .join(" ");
           const dots = showDots || dotsOnly
             ? segment
-                .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
+                .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${radius}" fill="${color}"/>`)
                 .join("")
             : "";
           const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
@@ -340,7 +351,7 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
       ? `<text class="axis-note" x="${frame.left}" y="${noteY}" fill="${MUTED}" font-size="${labelSize}" font-family="${FONT}">Log scale.</text>`
       : "";
   const axisDates = [...dates].sort();
-  const axis = xAxisMarkup(axisDates[0] ?? "", axisDates.at(-1) ?? "", xOf, frame, labelSize);
+  const axis = xAxisMarkup(axisDates[0] ?? "", axisDates.at(-1) ?? "", xOf, frame, labelSize, projected[0]?.frequency);
   const legendItems = projected.map((series, index) => ({
     label: series.label,
     color: seriesColor(series, index, itemEnd, options, transform, scale, faintFrom, multi),
@@ -447,7 +458,7 @@ function endLabelMarkup(
     if ((options.lineLabels || options.percentEndLabels || (!ctx.compact && ctx.multi)) && !(options.labelEnds && item.index > 0) && !referenceLine) {
       const text = options.percentEndLabels
         ? `${endLabelName(series.label)} ${signedPercentLabel(item.last.value)}`
-        : shortLabel(series.label, 22);
+        : endLabelName(series.label);
       parts.push(`<text class="line-label" x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="${item.anchor}" fill="${item.color}" font-size="12" font-family="${FONT}">${escapeXml(text)}</text>`);
     }
     if (options.labelEnds && item.index === 0) {
@@ -460,6 +471,8 @@ function endLabelMarkup(
 
 function endLabelName(label: string): string {
   if (/official cpi/i.test(label)) return "CPI";
+  if (/headline cpi/i.test(label)) return "CPI";
+  if (/household income/i.test(label)) return "Income";
   if (/ground beef/i.test(label)) return "Beef";
   if (/new-home/i.test(label)) return "Homes";
   if (/mortgage/i.test(label)) return "Mortgage";
@@ -805,6 +818,11 @@ export function percentSinceChart(
   };
 }
 
+export interface OfficialAnnual {
+  date: string;
+  value: number;
+}
+
 /** Item vs official CPI, percent change since a published base. No Fed or long-run overlay. */
 export function boardCompareChart(
   item: Series,
@@ -812,15 +830,21 @@ export function boardCompareChart(
   from: string,
   size: 360 | 720 = 360,
   events: readonly { date: string; label: string }[] = [],
+  officialAnnuals: readonly OfficialAnnual[] = [],
 ): ChartResult {
   const itemBase = firstPublished(item, from);
   const itemLast = [...item.observations].reverse().find((observation) => observation.value !== null);
-  const cpiWindow = itemLast
-    ? { ...cpi, observations: cpi.observations.filter((observation) => observation.date.slice(0, 7) <= itemLast.date.slice(0, 7)) }
-    : cpi;
+  const cpiMatched = matchingCpi(cpi, item.frequency, officialAnnuals);
+  const lastPeriod = itemLast ? periodStart(itemLast.date, item.frequency) : "";
+  const cpiWindow = lastPeriod
+    ? {
+      ...cpiMatched,
+      observations: cpiMatched.observations.filter((observation) => periodStart(observation.date, item.frequency) <= lastPeriod),
+    }
+    : cpiMatched;
   const cpiBase = itemBase
-    ? publishedBase(cpiWindow, `${itemBase.date.slice(0, 7)}-01`) ?? firstPublished(cpiWindow, itemBase.date)
-    : publishedBase(cpiWindow, `${from.slice(0, 7)}-01`) ?? firstPublished(cpiWindow, from);
+    ? publishedBase(cpiWindow, periodStart(itemBase.date, item.frequency)) ?? firstPublished(cpiWindow, itemBase.date)
+    : publishedBase(cpiWindow, periodStart(from, item.frequency)) ?? firstPublished(cpiWindow, from);
   if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
   const itemPct = percentSeries(item, itemBase);
   const cpiPct = percentSeries({ ...cpiWindow, title: "Official CPI" }, cpiBase);
@@ -894,6 +918,11 @@ export function miniSparkline(
   const paths = runs
     .filter((run) => run.length > 0)
     .map((run) => {
+      if (run.length === 1) {
+        const point = run[0];
+        if (!point) return "";
+        return `<circle class="isolated-dot" cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${endRadius}" fill="${color}"/>`;
+      }
       const commands = run
         .map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
         .join(" ");
@@ -939,7 +968,6 @@ export function boardYearlyChart(
 ): ChartResult {
   const width = size;
   const height = size === 720 ? 340 : 248;
-  const left = size === 720 ? 56 : 48;
   const right = 16;
   const top = 28;
   const bottom = 46;
@@ -959,6 +987,9 @@ export function boardYearlyChart(
   }
   const values = bars.flatMap((bar) => [bar.item, ...(bar.cpi === null ? [] : [bar.cpi])]);
   const y = domain([...values, 0], "linear");
+  const tickValues = rangeTicks(y.min, y.max, 4);
+  const tickLabels = tickValues.map((tick) => `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`);
+  const left = yAxisGutter(tickLabels, 12, size === 720 ? 56 : 52);
   const plotWidth = width - left - right;
   const plotHeight = height - top - bottom;
   const yOf = (value: number) => top + ((y.max - value) / (y.max - y.min)) * plotHeight;
@@ -974,9 +1005,9 @@ export function boardYearlyChart(
   const valueLayout = valueLabelLayout(valueTexts, itemCenters, width);
   const valueAt = new Set(valueLayout.indexes);
   const defs = `<defs><pattern id="${hatchId}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="5" fill="var(--chart-surface)"/><line x1="0" y1="0" x2="0" y2="5" stroke="${YOY_CPI}" stroke-width="1.6"/></pattern></defs>`;
-  const grid = rangeTicks(y.min, y.max, 4).map((tick) => {
+  const grid = tickValues.map((tick, index) => {
     const yPosition = yOf(tick);
-    const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
+    const label = tickLabels[index] ?? "";
     return `<line x1="${left}" y1="${yPosition.toFixed(1)}" x2="${width - right}" y2="${yPosition.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${left - 8}" y="${(yPosition + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(label)}</text>`;
   }).join("");
   const points: ChartPoint[] = [];
@@ -1162,12 +1193,72 @@ export function publishedBase(series: Series, from: string): { date: string; val
   return { date: exact.date, value: exact.value };
 }
 
+const Y_LABEL_EM = 0.72;
+const Y_LABEL_PAD = 12;
+
+function yAxisGutter(labels: readonly string[], fontSize: number, minLeft: number): number {
+  let widest = 24;
+  for (const label of labels) {
+    const width = label.length * fontSize * Y_LABEL_EM;
+    if (width > widest) widest = width;
+  }
+  return Math.max(minLeft, Math.ceil(widest + Y_LABEL_PAD));
+}
+
+function periodStart(date: string, frequency: string): string {
+  if (frequency === "annual") return `${date.slice(0, 4)}-01-01`;
+  if (frequency === "quarterly") {
+    const month = Number(date.slice(5, 7));
+    const start = Number.isFinite(month) ? Math.floor((month - 1) / 3) * 3 + 1 : 1;
+    return `${date.slice(0, 4)}-${String(start).padStart(2, "0")}-01`;
+  }
+  return `${date.slice(0, 7)}-01`;
+}
+
+/** Average of published months in the same year or quarter. Incomplete periods stay null unless BLS published an official annual (M13). */
+export function matchingCpi(
+  cpi: Series,
+  frequency: string,
+  officialAnnuals: readonly OfficialAnnual[] = [],
+): Series {
+  if (frequency !== "annual" && frequency !== "quarterly") return cpi;
+  const needed = frequency === "annual" ? 12 : 3;
+  const officialByYear = new Map(officialAnnuals.map((row) => [row.date.slice(0, 4), row.value]));
+  const groups = new Map<string, { date: string; values: (number | null)[] }>();
+  for (const row of cpi.observations) {
+    const key = periodStart(row.date, frequency);
+    const group = groups.get(key) ?? { date: key, values: [] };
+    group.values.push(row.value);
+    groups.set(key, group);
+  }
+  const observations = [...groups.values()]
+    .sort((left, right) => left.date.localeCompare(right.date))
+    .map((group) => {
+      const incomplete = group.values.length !== needed || group.values.some((value) => value === null);
+      if (incomplete) {
+        const official = frequency === "annual" ? officialByYear.get(group.date.slice(0, 4)) : undefined;
+        if (official !== undefined && Number.isFinite(official)) {
+          return {
+            date: group.date,
+            value: official,
+            provenance: "source" as const,
+            note: "BLS annual average (M13).",
+          };
+        }
+        return { date: group.date, value: null, provenance: "derived" as const };
+      }
+      const sum = group.values.reduce<number>((total, value) => total + (value ?? 0), 0);
+      return { date: group.date, value: sum / needed, provenance: "derived" as const };
+    });
+  return { ...cpi, frequency, observations };
+}
+
 function layout(compact: boolean, legendRows = 1, size?: 360 | 720): { width: number; height: number; left: number; right: number; top: number; bottom: number } {
   if (size === 360 || size === 720) {
     return {
       width: size,
       height: size === 720 ? 340 : 248,
-      left: size === 720 ? 56 : 48,
+      left: size === 720 ? 56 : 52,
       right: 12,
       top: 12,
       bottom: 46,
@@ -1467,8 +1558,7 @@ function gapSentence(blanks: { date: string; note?: string }[], frequency: strin
 }
 
 function formatPointDate(date: string, frequency: string): string {
-  if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") return date;
-  return formatMonth(date);
+  return formatPeriod(date, frequency);
 }
 
 function maxGapMonths(frequency: string): number {
@@ -1659,9 +1749,10 @@ function xAxisMarkup(
   xOf: (date: string) => number,
   frame: { width: number; height: number; left: number; right: number; bottom: number },
   fontSize: number,
+  frequency?: string,
 ): { markup: string; summary: string } {
   if (!minDate || !maxDate) return { markup: "", summary: "" };
-  const placed = chooseXLabels(minDate, maxDate, xOf, frame.width, fontSize);
+  const placed = chooseXLabels(minDate, maxDate, xOf, frame.width, fontSize, frequency);
   const axisY = frame.height - frame.bottom;
   const labelY = axisY + fontSize + 4;
   const markup = placed
@@ -1670,15 +1761,23 @@ function xAxisMarkup(
   return { markup, summary: placed.map((tick) => tick.label).join(", ") };
 }
 
+function quarterLabel(date: string): string {
+  const quarter = Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1;
+  return `${date.slice(0, 4)} Q${quarter}`;
+}
+
 function chooseXLabels(
   minDate: string,
   maxDate: string,
   xOf: (date: string) => number,
   svgWidth: number,
   fontSize: number,
+  frequency?: string,
 ): PlacedTick[] {
   const spanMonths = monthIndex(maxDate) - monthIndex(minDate);
-  const candidates = spanMonths < 18 ? monthTicks(minDate, maxDate) : yearTicks(minDate, maxDate);
+  const candidates = frequency === "quarterly"
+    ? (spanMonths < 48 ? quarterTicks(minDate, maxDate) : yearTicks(minDate, maxDate))
+    : spanMonths < 18 ? monthTicks(minDate, maxDate) : yearTicks(minDate, maxDate);
   const first = candidates[0];
   if (!first) return [];
   const yearly = /^\d{4}$/.test(first.label);
@@ -1726,6 +1825,17 @@ function packTicks(pool: AxisTick[], xOf: (date: string) => number, svgWidth: nu
     if (layoutTicks([...chosen, tick], xOf, svgWidth, fontSize)) chosen.push(tick);
   }
   return chosen;
+}
+
+function quarterTicks(minDate: string, maxDate: string): AxisTick[] {
+  const ticks: AxisTick[] = [];
+  let cursor = periodStart(minDate, "quarterly");
+  while (cursor.slice(0, 7) <= maxDate.slice(0, 7) && ticks.length < 48) {
+    const date = cursor < minDate ? minDate : cursor > maxDate ? maxDate : cursor;
+    ticks.push({ date, label: quarterLabel(date), slot: monthIndex(date) });
+    cursor = addMonths(periodStart(cursor, "quarterly"), 3);
+  }
+  return ticks;
 }
 
 function yearTicks(minDate: string, maxDate: string): AxisTick[] {

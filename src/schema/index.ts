@@ -6,6 +6,14 @@ export type SectionId = (typeof SECTION_IDS)[number];
 
 export { FAN_SPECS, FAN_WINDOWS, HEADLINE_ID, SMARTPHONES_ID, WINDOW_START } from "./fan.ts";
 export type { FanSpec, FanWindow } from "./fan.ts";
+export {
+  HISTORY_ATTACHMENTS,
+  dedicatedHistoryIds,
+  historyForHost,
+  hostsForHistory,
+  isDedicatedHistory,
+} from "./history.ts";
+export type { HistoryAttachment } from "./history.ts";
 
 export const FREQUENCIES = ["daily", "weekly", "monthly", "quarterly", "annual", "irregular"] as const;
 
@@ -94,4 +102,16 @@ export function addMonths(date: string, count: number): string {
 export function formatMonth(date: string): string {
   const month = Number(date.slice(5, 7));
   return `${MONTH_NAMES[month - 1] ?? date} ${date.slice(0, 4)}`;
+}
+
+/** Year, year-quarter, or calendar month. Does not invent a missing period. */
+export function formatPeriod(date: string, frequency: string): string {
+  if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") return date;
+  if (frequency === "annual") return date.slice(0, 4);
+  if (frequency === "quarterly") {
+    const month = Number(date.slice(5, 7));
+    const quarter = Number.isFinite(month) ? Math.floor((month - 1) / 3) + 1 : 1;
+    return `${date.slice(0, 4)} Q${quarter}`;
+  }
+  return formatMonth(date);
 }
