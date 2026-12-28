@@ -226,7 +226,9 @@ describe("annual and quarterly CPI matching", () => {
       keepFrequency: true,
     });
     const fhfaTicks = [...fhfaChart.svg.matchAll(/class="x-label"[^>]*>([^<]*)<\/text>/g)].map((match) => match[1] ?? "");
-    assert.ok(fhfaTicks.some((label) => /Q[1-4]/.test(label)), `fhfa ticks ${fhfaTicks.join(", ")}`);
+    assert.ok(fhfaTicks.length > 0, "fhfa has year ticks");
+    assert.ok(fhfaTicks.every((label) => /^\d{4}$/.test(label)), `long quarterly ticks should be years: ${fhfaTicks.join(", ")}`);
+    assert.equal(/Q[1-4]\d{4}/.test(fhfaTicks.join("")), false, `glued ticks: ${fhfaTicks.join("")}`);
   });
 });
 

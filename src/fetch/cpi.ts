@@ -5,6 +5,7 @@
 
 import type { Series } from "../schema/index.ts";
 import { validateSeries } from "../validate/index.ts";
+import { mergePreservingHistory } from "./fan.ts";
 import {
   agreeOnOverlap,
   parseBlsAnnualAverages,
@@ -59,6 +60,24 @@ export interface HeadlineAnnualFile {
   observations: { date: string; value: number | null }[];
 }
 
+/** Fresh published years win. Stored years the live pull omitted are kept. An empty live file is not used. */
+export function mergeHeadlineAnnuals(fresh: HeadlineAnnualFile, stored?: HeadlineAnnualFile): HeadlineAnnualFile {
+  const published = fresh.observations.filter((row) => row.value !== null);
+  if (published.length === 0) {
+    if (stored && stored.observations.some((row) => row.value !== null)) return stored;
+    throw new Error("BLS annual averages response had no M13 rows");
+  }
+  const merged = mergePreservingHistory(
+    fresh.observations.map((row) => ({ date: row.date, value: row.value })),
+    (stored?.observations ?? []).map((row) => ({ date: row.date, value: row.value })),
+  );
+  return {
+    ...fresh,
+    last_updated: stored && stored.last_updated > fresh.last_updated ? stored.last_updated : fresh.last_updated,
+    observations: merged.map((row) => ({ date: row.date, value: row.value })),
+  };
+}
+
 /** Official BLS annual averages (M13) for headline CPI-U. Not mixed into the monthly series. */
 export function buildHeadlineAnnualFile(text: string, lastUpdated: string): HeadlineAnnualFile {
   const rows = parseBlsAnnualAverages(text, HEADLINE_BLS_ID);
@@ -80,9 +99,10 @@ export function buildHeadlineAnnualFile(text: string, lastUpdated: string): Head
   };
 }
 
-export async function fetchHeadlineAnnuals(now = new Date()): Promise<HeadlineAnnualFile> {
+export async function fetchHeadlineAnnuals(now = new Date(), stored?: HeadlineAnnualFile): Promise<HeadlineAnnualFile> {
   const text = await requestText(ALL_ITEMS_URL);
-  return buildHeadlineAnnualFile(text, now.toISOString().slice(0, 10));
+  const fresh = buildHeadlineAnnualFile(text, now.toISOString().slice(0, 10));
+  return mergeHeadlineAnnuals(fresh, stored);
 }
 
 export async function fetchCpi(now = new Date()): Promise<Series[]> {

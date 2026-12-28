@@ -1776,7 +1776,7 @@ function chooseXLabels(
 ): PlacedTick[] {
   const spanMonths = monthIndex(maxDate) - monthIndex(minDate);
   const candidates = frequency === "quarterly"
-    ? (spanMonths < 48 ? quarterTicks(minDate, maxDate) : yearTicks(minDate, maxDate).map((tick) => ({ ...tick, label: quarterLabel(tick.date) })))
+    ? (spanMonths < 48 ? quarterTicks(minDate, maxDate) : yearTicks(minDate, maxDate))
     : spanMonths < 18 ? monthTicks(minDate, maxDate) : yearTicks(minDate, maxDate);
   const first = candidates[0];
   if (!first) return [];

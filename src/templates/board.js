@@ -501,17 +501,12 @@
     return Number(date.slice(0, 4)) * 12 + (Number(date.slice(5, 7)) - 1);
   }
 
-  function quarterLabel(date) {
-    const quarter = Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1;
-    return `${date.slice(0, 4)} Q${quarter}`;
-  }
-
-  function yearLabels(minDate, maxDate, xOf, frequency) {
+  function yearLabels(minDate, maxDate, xOf) {
     if (!minDate || !maxDate) return [];
     const start = Number(minDate.slice(0, 4));
     const end = Number(maxDate.slice(0, 4));
     const labels = [];
-    const name = (date, year) => (frequency === "quarterly" ? quarterLabel(date) : String(year));
+    const name = (_date, year) => String(year);
     for (let year = start; year <= end; year += 1) {
       const january = `${year}-01-01`;
       if (january >= minDate && january <= maxDate) labels.push({ date: january, label: name(january, year) });
@@ -696,7 +691,7 @@
       if (ends[index + 1].y - ends[index].y < labelGap) ends[index].y = Math.max(top + 10, ends[index + 1].y - labelGap);
     }
     const labels = ends.map((item) => `<text class="line-label" x="${labelX.toFixed(1)}" y="${item.y.toFixed(1)}" fill="${item.color}" font-size="12" font-family="${FONT}">${escapeXml(item.text)}</text>`).join("");
-    const xTicks = yearLabels([...dates].sort()[0], [...dates].sort().at(-1), xOf, frequency).map((tick) => (
+    const xTicks = yearLabels([...dates].sort()[0], [...dates].sort().at(-1), xOf).map((tick) => (
       `<line class="x-tick" x1="${xOf(tick.date).toFixed(1)}" y1="${axisY.toFixed(1)}" x2="${xOf(tick.date).toFixed(1)}" y2="${(axisY + 5).toFixed(1)}" stroke="${GRID}"/><text class="x-label" x="${xOf(tick.date).toFixed(1)}" y="${(axisY + 16).toFixed(1)}" text-anchor="middle" fill="${MUTED}" font-size="12" font-family="${FONT}">${escapeXml(tick.label)}</text>`
     )).join("");
     const minDate = [...dates].sort()[0];
@@ -1156,7 +1151,8 @@
     if (readoutNode && lastScrub) readoutNode.innerHTML = readout(charted, lastScrub, cpiPercent, itemBase.date);
     syncViewPills(host);
     syncHistoryPills(host, row);
-    if (historyOn && row.history && !historyReady(row)) {
+    const selectedHost = host.classList.contains("board-studio") || host.getAttribute("data-id") === selectedId;
+    if (historyOn && selectedHost && row.history && !historyReady(row)) {
       loadHistory(row).then((result) => {
         const node = host.classList.contains("ticker") ? host : selectedTicker();
         const next = node ? rowMeta(node) : row;
@@ -1164,7 +1160,7 @@
         else showHistoryError(host, true);
       });
     }
-    showHistoryError(host, historyOn && Boolean(row.history) && !historyReady(row) && !historyCache.has(row.history.id));
+    showHistoryError(host, selectedHost && historyOn && Boolean(row.history) && !historyReady(row) && !historyCache.has(row.history.id));
   }
 
   function applyRow(node) {

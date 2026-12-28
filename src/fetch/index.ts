@@ -13,7 +13,8 @@ export {
   readFredSeriesFacts,
   readFredUpdatedDate,
 } from "./parse.ts";
-export { buildHeadlineAnnualFile, fetchCpi, fetchHeadlineAnnuals } from "./cpi.ts";
+export { buildHeadlineAnnualFile, fetchCpi, fetchHeadlineAnnuals, mergeHeadlineAnnuals } from "./cpi.ts";
+export type { HeadlineAnnualFile } from "./cpi.ts";
 export { buildPublicFredSeries, fetchPublicFredSeries, insertSkippedPeriods, unavailableFredSeries } from "./fred.ts";
 export { CPI_ITEM_SPECS, fetchCpiItems } from "./cpi-items.ts";
 export { blsCategoryFile, blsRegistrationKey, blsYearWindows, buildBlsItemSeries, fetchBlsItems } from "./bls.ts";

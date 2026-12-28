@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { boardCompareChart, matchingCpi } from "../src/chart/index.ts";
-import type { Series } from "../src/schema/index.ts";
+import { formatPeriod, type Series } from "../src/schema/index.ts";
 import { alignedItemCpi, changeFromRange } from "../src/templates/board-range.ts";
 import { compactBoardData } from "../src/templates/board.ts";
 import { boardScript, fanScript, renderSite, stylesheet } from "../src/templates/index.ts";
@@ -300,5 +300,104 @@ describe("BLS annual averages", () => {
         ["2025-01-01", 321.943],
       ],
     );
+  });
+});
+
+function xLabelTexts(svg: string): string[] {
+  return [...svg.matchAll(/<text class="x-label"[^>]*>([^<]*)<\/text>/g)].map((match) => match[1] ?? "");
+}
+
+function xLabelBoxes(svg: string): { left: number; right: number; text: string }[] {
+  const labels = [...svg.matchAll(/<text class="x-label" x="([\d.]+)" y="([\d.]+)" text-anchor="(start|middle|end)"[^>]*font-size="(\d+)"[^>]*>([^<]*)<\/text>/g)];
+  return labels.map((match) => {
+    const x = Number(match[1]);
+    const size = Number(match[4]);
+    const text = match[5] ?? "";
+    const width = text.length * size * 0.64;
+    const anchor = match[3];
+    const left = anchor === "start" ? x : anchor === "end" ? x - width : x - width / 2;
+    return { left, right: left + width, text };
+  });
+}
+
+describe("long quarterly charts use year ticks on the axis", () => {
+  it("does not glue FHFA Max labels into 1975 Q11988 Q1 on a 360 chart", async () => {
+    const series = await loadSeries();
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const fhfa = byId.get("fhfa-all-transactions");
+    const cpi = byId.get("cpi-u-headline");
+    assert.ok(fhfa && cpi);
+    const start = fhfa.observations.find((observation) => observation.value !== null)?.date;
+    assert.ok(start);
+    const chart = boardCompareChart(fhfa, { ...cpi, title: "Official CPI" }, start, 360, [], BLS_2025_ANNUALS);
+    const labels = xLabelTexts(chart.svg);
+    assert.ok(labels.length > 1, `expected year ticks, got ${labels.join(", ")}`);
+    const joined = labels.join("");
+    assert.equal(/Q[1-4]\d{4}/.test(joined), false, `glued ticks: ${joined}`);
+    assert.ok(labels.every((label) => /^\d{4}$/.test(label)), `long quarterly ticks should be years: ${labels.join(", ")}`);
+    const boxes = xLabelBoxes(chart.svg);
+    for (let index = 1; index < boxes.length; index += 1) {
+      assert.ok(boxes[index].left >= boxes[index - 1].right + 6, `${boxes[index - 1].text} overlaps ${boxes[index].text}`);
+    }
+    assert.equal(formatPeriod("2026-07-01", "quarterly"), "2026 Q3");
+  });
+
+  it("spaces Price Board quarterly Max ticks as years, not YYYY Qn", () => {
+    const yearLabels = boardScript.slice(boardScript.indexOf("function yearLabels"), boardScript.indexOf("function maxGapMonths"));
+    assert.ok(yearLabels.includes("function yearLabels"));
+    assert.equal(yearLabels.includes("quarterLabel"), false, "long quarterly axis still uses quarterLabel");
+    assert.match(yearLabels, /String\(year\)/);
+  });
+});
+
+describe("headline annual refresh preserves stored years", () => {
+  it("keeps stored years the live pull omitted and rejects an empty annual response", async () => {
+    const { mergeHeadlineAnnuals } = await import("../src/fetch/cpi.ts");
+    assert.equal(typeof mergeHeadlineAnnuals, "function");
+    const stored = {
+      schema_version: 1 as const,
+      id: "cpi-u-headline-annual",
+      source_org: "U.S. Bureau of Labor Statistics",
+      source_url: "https://download.bls.gov/pub/time.series/cu/cu.data.1.AllItems",
+      series_id: "CUUR0000SA0",
+      period: "M13",
+      units: "Index, 1982–84 = 100",
+      last_updated: "2026-01-01",
+      method_notes: "stored",
+      observations: [
+        { date: "1913-01-01", value: 9.9 },
+        { date: "2024-01-01", value: 313.689 },
+      ],
+    };
+    const fresh = {
+      ...stored,
+      last_updated: "2026-12-28",
+      method_notes: "fresh",
+      observations: [
+        { date: "2024-01-01", value: 313.689 },
+        { date: "2025-01-01", value: 321.943 },
+      ],
+    };
+    const merged = mergeHeadlineAnnuals(fresh, stored);
+    assert.equal(merged.observations.find((row) => row.date === "1913-01-01")?.value, 9.9);
+    assert.equal(merged.observations.find((row) => row.date === "2025-01-01")?.value, 321.943);
+    const empty = { ...fresh, observations: [] };
+    assert.throws(() => mergeHeadlineAnnuals(empty), /empty|no annual|no M13/i);
+    const kept = mergeHeadlineAnnuals(empty, stored);
+    assert.equal(kept.observations.find((row) => row.date === "1913-01-01")?.value, 9.9);
+    assert.equal(kept.observations.length, stored.observations.length);
+  });
+});
+
+describe("longer history loads only the selected chart", () => {
+  it("does not fetch every attached history file when history is on", () => {
+    const paint = boardScript.slice(boardScript.indexOf("function paintHost"), boardScript.indexOf("function applyRow"));
+    assert.equal(
+      /if \(historyOn && row\.history && !historyReady\(row\)\) \{\s*loadHistory\(row\)/.test(paint),
+      false,
+      "paintHost still loads history for every ticker",
+    );
+    assert.match(paint, /loadHistory\(/);
+    assert.match(paint, /selectedId|board-studio/);
   });
 });

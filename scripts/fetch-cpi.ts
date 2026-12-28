@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fetchCpi, fetchHeadlineAnnuals } from "../src/fetch/index.ts";
+import { fetchCpi, fetchHeadlineAnnuals, readStoredJson, type HeadlineAnnualFile } from "../src/fetch/index.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
 const seriesList = await fetchCpi();
@@ -20,8 +20,10 @@ for (const series of seriesList) {
   console.log(`wrote ${series.id} (${series.observations.length} observations, blank: ${blanks.join(", ") || "none"}, last_updated ${series.last_updated})`);
 }
 
-const annuals = await fetchHeadlineAnnuals();
 const annualDir = path.join(process.cwd(), "data", "cpi");
+const annualPath = path.join(annualDir, "headline-annual.json");
+const storedAnnuals = await readStoredJson<HeadlineAnnualFile>(annualPath);
+const annuals = await fetchHeadlineAnnuals(new Date(), storedAnnuals);
 await mkdir(annualDir, { recursive: true });
-await writeFile(path.join(annualDir, "headline-annual.json"), `${JSON.stringify(annuals, null, 2)}\n`);
+await writeFile(annualPath, `${JSON.stringify(annuals, null, 2)}\n`);
 console.log(`wrote cpi-u-headline-annual (${annuals.observations.length} annual averages, last_updated ${annuals.last_updated})`);
