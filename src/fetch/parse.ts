@@ -201,6 +201,27 @@ export function parseBlsFootnotes(text: string): Map<string, string> {
 }
 
 /**
+ * Read official BLS annual averages (period M13) from a cu.data.* category file.
+ * Monthly rows are skipped. A blank or "-" value stays null.
+ */
+export function parseBlsAnnualAverages(text: string, seriesId: string): DatedValue[] {
+  const rows: DatedValue[] = [];
+  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
+    if (line.trim() === "" || line.startsWith("series_id")) continue;
+    const parts = line.split("\t");
+    if (parts.length < 4) continue;
+    if (parts[0].trim() !== seriesId) continue;
+    if (parts[2].trim() !== "M13") continue;
+    const year = parts[1].trim();
+    const date = `${year}-01-01`;
+    if (!isIsoDate(date)) throw new Error(`BLS annual date is invalid: ${date}`);
+    rows.push({ date, value: parseSourceNumber(parts[3].trim() === "-" ? "" : parts[3].trim()) });
+  }
+  rows.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return rows;
+}
+
+/**
  * Read monthly rows from a BLS cu.data.* category file.
  * Annual averages (M13) are skipped. A blank or "-" value stays null.
  */

@@ -1705,6 +1705,12 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   margin: 0 0 0.4rem;
 }
 
+.history-pills[hidden],
+.history-measure[hidden],
+.history-load-error[hidden] {
+  display: none;
+}
+
 .history-pills .view-pill {
   flex: 1 1 7.5rem;
   min-height: 44px;

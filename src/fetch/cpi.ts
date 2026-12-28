@@ -7,6 +7,7 @@ import type { Series } from "../schema/index.ts";
 import { validateSeries } from "../validate/index.ts";
 import {
   agreeOnOverlap,
+  parseBlsAnnualAverages,
   parseBlsSeries,
   parseFredApiObservations,
   parseFredApiUpdated,
@@ -41,6 +42,48 @@ const SPECS: readonly CpiSpec[] = [
     bls: "CUUR0000SA0L1E",
   },
 ];
+
+const ALL_ITEMS_URL = "https://download.bls.gov/pub/time.series/cu/cu.data.1.AllItems";
+const HEADLINE_BLS_ID = "CUUR0000SA0";
+
+export interface HeadlineAnnualFile {
+  schema_version: number;
+  id: string;
+  source_org: string;
+  source_url: string;
+  series_id: string;
+  period: string;
+  units: string;
+  last_updated: string;
+  method_notes: string;
+  observations: { date: string; value: number | null }[];
+}
+
+/** Official BLS annual averages (M13) for headline CPI-U. Not mixed into the monthly series. */
+export function buildHeadlineAnnualFile(text: string, lastUpdated: string): HeadlineAnnualFile {
+  const rows = parseBlsAnnualAverages(text, HEADLINE_BLS_ID);
+  const y2025 = rows.find((row) => row.date === "2025-01-01");
+  const y2025Note = y2025 && y2025.value !== null
+    ? ` October 2025 has no monthly value; BLS still published the 2025 annual average as ${y2025.value}.`
+    : "";
+  return {
+    schema_version: 1,
+    id: "cpi-u-headline-annual",
+    source_org: "U.S. Bureau of Labor Statistics",
+    source_url: ALL_ITEMS_URL,
+    series_id: HEADLINE_BLS_ID,
+    period: "M13",
+    units: "Index, 1982–84 = 100",
+    last_updated: lastUpdated,
+    method_notes: `Official BLS annual averages (period M13) for headline CPI-U, all items, not seasonally adjusted, copied from cu.data.1.AllItems. These are published annual averages, not monthly interpolations and not an 11-month mean.${y2025Note} Monthly headline CPI stays in data/series/cpi-u-headline.json; annual averages are not mixed into that monthly file.`,
+    observations: rows.map((row) => ({ date: row.date, value: row.value })),
+  };
+}
+
+export async function fetchHeadlineAnnuals(now = new Date()): Promise<HeadlineAnnualFile> {
+  const text = await requestText(ALL_ITEMS_URL);
+  return buildHeadlineAnnualFile(text, now.toISOString().slice(0, 10));
+}
 
 export async function fetchCpi(now = new Date()): Promise<Series[]> {
   const fredKey = optionalEnv("FRED_API_KEY");

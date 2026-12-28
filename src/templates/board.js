@@ -201,7 +201,13 @@
     return "";
   }
 
-  function shortWhen(date) {
+  function shortWhen(date, frequency) {
+    if (frequency === "annual") return date.slice(0, 4);
+    if (frequency === "quarterly") {
+      const month = Number(date.slice(5, 7));
+      const quarter = Number.isFinite(month) ? Math.floor((month - 1) / 3) + 1 : 1;
+      return `${date.slice(0, 4)} Q${quarter}`;
+    }
     return `${MONTHS[Number(date.slice(5, 7)) - 1] || date} ${date.slice(0, 4)}`;
   }
 
@@ -286,9 +292,10 @@
     return date;
   }
 
-  function matchingCpiPoints(cpiPoints, frequency) {
+  function matchingCpiPoints(cpiPoints, frequency, officialAnnuals) {
     if (frequency !== "annual" && frequency !== "quarterly") return cpiPoints;
     const needed = frequency === "annual" ? 12 : 3;
+    const officialByYear = new Map((officialAnnuals || []).map((row) => [String(row.date).slice(0, 4), row.value]));
     const groups = new Map();
     for (const point of cpiPoints) {
       const key = periodStart(point.date, frequency);
@@ -297,7 +304,10 @@
       groups.set(key, group);
     }
     return [...groups.values()].sort((left, right) => left.date.localeCompare(right.date)).map((group) => {
-      if (group.values.length !== needed || group.values.some((value) => value === null || !Number.isFinite(value))) {
+      const incomplete = group.values.length !== needed || group.values.some((value) => value === null || !Number.isFinite(value));
+      if (incomplete) {
+        const official = frequency === "annual" ? officialByYear.get(group.date.slice(0, 4)) : undefined;
+        if (official !== undefined && Number.isFinite(official)) return { date: group.date, value: official };
         return { date: group.date, value: null };
       }
       return { date: group.date, value: group.values.reduce((total, value) => total + value, 0) / needed };
@@ -305,7 +315,7 @@
   }
 
   function alignedCpiPercent(cpiPoints, startDate, endDate, itemPoints, frequency) {
-    const matched = matchingCpiPoints(cpiPoints, frequency);
+    const matched = matchingCpiPoints(cpiPoints, frequency, data && data.cpiAnnual);
     const candidates = (itemPoints && itemPoints.length ? itemPoints : [{ date: endDate, value: 1 }])
       .filter((point) => point.value !== null && point.date >= startDate && point.date <= endDate);
     for (let index = candidates.length - 1; index >= 0; index -= 1) {
@@ -598,12 +608,12 @@
   function lineChart(itemPoints, cpiPoints, from, size, events, name, frequency) {
     const itemBase = basePoint(itemPoints, from, frequency);
     const itemEndObs = lastPoint(itemPoints);
-    const itemLastMonth = itemEndObs ? itemEndObs.date.slice(0, 7) : "";
-    const cpiRaw = itemLastMonth
-      ? cpiPoints.filter((point) => point.date.slice(0, 7) <= itemLastMonth)
-      : cpiPoints;
     const cpiFreq = frequency === "annual" || frequency === "quarterly" ? frequency : "monthly";
-    const cpiWindow = matchingCpiPoints(cpiRaw, cpiFreq);
+    const cpiMatched = matchingCpiPoints(cpiPoints, cpiFreq, data && data.cpiAnnual);
+    const lastPeriod = itemEndObs ? periodStart(itemEndObs.date, cpiFreq) : "";
+    const cpiWindow = lastPeriod
+      ? cpiMatched.filter((point) => periodStart(point.date, cpiFreq) <= lastPeriod)
+      : cpiMatched;
     const cpiBaseDate = itemBase ? periodStart(itemBase.date, cpiFreq) : (from ? periodStart(from, cpiFreq) : "");
     const cpiBase = (cpiBaseDate ? pointInMonth(cpiWindow, cpiBaseDate) : null)
       || (itemBase ? basePoint(cpiWindow, itemBase.date, cpiFreq) : null)
@@ -717,7 +727,7 @@
 
   function yearGroups(itemPoints, cpiPoints, from, latest, frequency) {
     const itemBars = yearlyBars(itemPoints, from, latest, frequency);
-    const cpiMatched = matchingCpiPoints(cpiPoints, frequency === "annual" || frequency === "quarterly" ? frequency : "monthly");
+    const cpiMatched = matchingCpiPoints(cpiPoints, frequency === "annual" || frequency === "quarterly" ? frequency : "monthly", data && data.cpiAnnual);
     const cpiByYear = new Map(yearlyBars(cpiMatched, from, latest, frequency === "annual" || frequency === "quarterly" ? frequency : undefined).map((bar) => [bar.year, bar.percent]));
     return itemBars.map((bar) => ({
       ...bar,
@@ -977,14 +987,14 @@
 
   function readout(row, point, cpiPercent, startDate) {
     if (view === "yearly") {
-      const label = point.label || shortWhen(point.date);
+      const label = point.label || shortWhen(point.date, row.frequency);
       const who = point.seriesIndex === 1 ? "Official CPI " : "";
       return `${escapeXml(label)} · ${escapeXml(who)}${escapeXml(signed(point.value))} from a year earlier`;
     }
-    const when = shortWhen(point.date);
+    const when = shortWhen(point.date, row.frequency);
     const price = priceText(point.raw, row);
     const arrow = point.value < 0 ? "▼" : "▲";
-    const change = `${arrow} ${signed(point.value)} since ${shortWhen(startDate)}`;
+    const change = `${arrow} ${signed(point.value)} since ${shortWhen(startDate, row.frequency)}`;
     const cpi = cpiPercent === null || cpiPercent === undefined || !Number.isFinite(cpiPercent)
       ? "CPI no published value"
       : `CPI ${signed(cpiPercent)}`;
@@ -1118,11 +1128,11 @@
     const priceBit = charted.index ? "" : (priceText(end.value, charted) ? `${priceText(end.value, charted)}, ` : "");
     if (headline) headline.textContent = `${charted.name}: ${priceBit}${arrow} ${signed(percent)}`;
     const compare = host.querySelector(".drawer-compare");
-    const startBit = charted.index ? `since ${shortWhen(itemBase.date)}` : `from ${phrasePrice(itemBase.value, charted) || money(itemBase.value)} in ${shortWhen(itemBase.date)}`;
+    const startBit = charted.index ? `since ${shortWhen(itemBase.date, charted.frequency)}` : `from ${phrasePrice(itemBase.value, charted) || money(itemBase.value)} in ${shortWhen(itemBase.date, charted.frequency)}`;
     const cpiBit = cpiPercent === null ? "compared with official CPI." : `compared with ${cpiPercent < 0 ? "▼" : "▲"} ${signed(cpiPercent)} for official CPI.`;
     if (compare) compare.textContent = `${cheaper ? "Down" : "Up"} ${startBit}, ${cpiBit}`;
     const note = host.querySelector(".drawer-note");
-    const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date)}` : "";
+    const starts = from && itemBase.date.slice(0, 7) > from.slice(0, 7) ? `Data starts ${shortWhen(itemBase.date, charted.frequency)}` : "";
     if (note) {
       note.textContent = starts;
       note.hidden = !starts;
@@ -1146,7 +1156,15 @@
     if (readoutNode && lastScrub) readoutNode.innerHTML = readout(charted, lastScrub, cpiPercent, itemBase.date);
     syncViewPills(host);
     syncHistoryPills(host, row);
-    showHistoryError(host, historyOn && Boolean(row.history) && !historyReady(row));
+    if (historyOn && row.history && !historyReady(row)) {
+      loadHistory(row).then((result) => {
+        const node = host.classList.contains("ticker") ? host : selectedTicker();
+        const next = node ? rowMeta(node) : row;
+        if (result && next && historyReady(next)) paintHost(host, next);
+        else showHistoryError(host, true);
+      });
+    }
+    showHistoryError(host, historyOn && Boolean(row.history) && !historyReady(row) && !historyCache.has(row.history.id));
   }
 
   function applyRow(node) {

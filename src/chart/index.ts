@@ -8,7 +8,7 @@ import { longRunInflation } from "../benchmark.ts";
 import { EVENT_TOP, placeEventLabels } from "./events.ts";
 import type { FrontierFile, FrontierLeadersFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
-import { addMonths, formatMonth, monthIndex } from "../schema/index.ts";
+import { addMonths, formatPeriod, monthIndex } from "../schema/index.ts";
 
 export interface ChartOptions {
   transform?: "level" | "yoy" | "mom" | "index100";
@@ -818,6 +818,11 @@ export function percentSinceChart(
   };
 }
 
+export interface OfficialAnnual {
+  date: string;
+  value: number;
+}
+
 /** Item vs official CPI, percent change since a published base. No Fed or long-run overlay. */
 export function boardCompareChart(
   item: Series,
@@ -825,19 +830,24 @@ export function boardCompareChart(
   from: string,
   size: 360 | 720 = 360,
   events: readonly { date: string; label: string }[] = [],
+  officialAnnuals: readonly OfficialAnnual[] = [],
 ): ChartResult {
   const itemBase = firstPublished(item, from);
   const itemLast = [...item.observations].reverse().find((observation) => observation.value !== null);
-  const cpiWindow = itemLast
-    ? { ...cpi, observations: cpi.observations.filter((observation) => observation.date.slice(0, 7) <= itemLast.date.slice(0, 7)) }
-    : cpi;
-  const cpiMatched = matchingCpi(cpiWindow, item.frequency);
+  const cpiMatched = matchingCpi(cpi, item.frequency, officialAnnuals);
+  const lastPeriod = itemLast ? periodStart(itemLast.date, item.frequency) : "";
+  const cpiWindow = lastPeriod
+    ? {
+      ...cpiMatched,
+      observations: cpiMatched.observations.filter((observation) => periodStart(observation.date, item.frequency) <= lastPeriod),
+    }
+    : cpiMatched;
   const cpiBase = itemBase
-    ? publishedBase(cpiMatched, periodStart(itemBase.date, item.frequency)) ?? firstPublished(cpiMatched, itemBase.date)
-    : publishedBase(cpiMatched, periodStart(from, item.frequency)) ?? firstPublished(cpiMatched, from);
+    ? publishedBase(cpiWindow, periodStart(itemBase.date, item.frequency)) ?? firstPublished(cpiWindow, itemBase.date)
+    : publishedBase(cpiWindow, periodStart(from, item.frequency)) ?? firstPublished(cpiWindow, from);
   if (!itemBase || !cpiBase) return { svg: "", points: [], title: item.title, legend: [] };
   const itemPct = percentSeries(item, itemBase);
-  const cpiPct = percentSeries({ ...cpiMatched, title: "Official CPI" }, cpiBase);
+  const cpiPct = percentSeries({ ...cpiWindow, title: "Official CPI" }, cpiBase);
   const latest = itemLast?.date
     ?? [...item.observations, ...cpiWindow.observations]
       .filter((observation) => observation.value !== null)
@@ -1205,10 +1215,15 @@ function periodStart(date: string, frequency: string): string {
   return `${date.slice(0, 7)}-01`;
 }
 
-/** Average of published months in the same year or quarter. Incomplete periods stay null. */
-export function matchingCpi(cpi: Series, frequency: string): Series {
+/** Average of published months in the same year or quarter. Incomplete periods stay null unless BLS published an official annual (M13). */
+export function matchingCpi(
+  cpi: Series,
+  frequency: string,
+  officialAnnuals: readonly OfficialAnnual[] = [],
+): Series {
   if (frequency !== "annual" && frequency !== "quarterly") return cpi;
   const needed = frequency === "annual" ? 12 : 3;
+  const officialByYear = new Map(officialAnnuals.map((row) => [row.date.slice(0, 4), row.value]));
   const groups = new Map<string, { date: string; values: (number | null)[] }>();
   for (const row of cpi.observations) {
     const key = periodStart(row.date, frequency);
@@ -1219,7 +1234,17 @@ export function matchingCpi(cpi: Series, frequency: string): Series {
   const observations = [...groups.values()]
     .sort((left, right) => left.date.localeCompare(right.date))
     .map((group) => {
-      if (group.values.length !== needed || group.values.some((value) => value === null)) {
+      const incomplete = group.values.length !== needed || group.values.some((value) => value === null);
+      if (incomplete) {
+        const official = frequency === "annual" ? officialByYear.get(group.date.slice(0, 4)) : undefined;
+        if (official !== undefined && Number.isFinite(official)) {
+          return {
+            date: group.date,
+            value: official,
+            provenance: "source" as const,
+            note: "BLS annual average (M13).",
+          };
+        }
         return { date: group.date, value: null, provenance: "derived" as const };
       }
       const sum = group.values.reduce<number>((total, value) => total + (value ?? 0), 0);
@@ -1533,8 +1558,7 @@ function gapSentence(blanks: { date: string; note?: string }[], frequency: strin
 }
 
 function formatPointDate(date: string, frequency: string): string {
-  if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") return date;
-  return formatMonth(date);
+  return formatPeriod(date, frequency);
 }
 
 function maxGapMonths(frequency: string): number {

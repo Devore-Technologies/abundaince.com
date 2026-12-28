@@ -29,31 +29,28 @@
     if (charts["max-360"] && charts["max-720"] && charts["max-1100"]) return Promise.resolve();
     if (maxLoading) return maxLoading;
     maxLoading = new Promise((resolve, reject) => {
-      const existing = document.querySelector('script[src="/fan-charts-max.js"]');
       const onReady = () => {
         const extra = window.FAN_CHARTS_MAX || {};
         for (const key of Object.keys(extra)) charts[key] = extra[key];
         hydrate();
         resolve();
       };
-      const onError = () => {
+      const onError = (script) => {
+        script.remove();
         maxLoading = null;
         reject(new Error("Max fan charts failed to load"));
       };
-      if (existing) {
-        if (window.FAN_CHARTS_MAX) {
-          onReady();
-          return;
-        }
-        existing.addEventListener("load", onReady, { once: true });
-        existing.addEventListener("error", onError, { once: true });
+      const existing = document.querySelector('script[src="/fan-charts-max.js"]');
+      if (existing && window.FAN_CHARTS_MAX) {
+        onReady();
         return;
       }
+      if (existing) existing.remove();
       const script = document.createElement("script");
       script.src = "/fan-charts-max.js";
       script.async = true;
       script.addEventListener("load", onReady, { once: true });
-      script.addEventListener("error", onError, { once: true });
+      script.addEventListener("error", () => onError(script), { once: true });
       document.head.appendChild(script);
     });
     return maxLoading;

@@ -1,6 +1,7 @@
 /** Timeframe presets and yearly bars for the Price Board. */
 
-import { firstPublished, lastPublished, matchingCpi, nearestPublished, publishedBase } from "../chart/index.ts";
+import { firstPublished, lastPublished, matchingCpi, nearestPublished, publishedBase, type OfficialAnnual } from "../chart/index.ts";
+import { headlineCpiAnnuals } from "./cpi-annual.ts";
 import type { Series } from "../schema/index.ts";
 import { addMonths, monthIndex } from "../schema/index.ts";
 import { formatMagnitude, percentChange, type SinceBase } from "./stats.ts";
@@ -177,6 +178,16 @@ export function kpiSinceLabel(date: string): string {
 export function shortMonthYear(date: string): string {
   const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
   return `${month} ${date.slice(0, 4)}`;
+}
+
+export function shortPeriod(date: string, frequency: string): string {
+  if (frequency === "annual") return date.slice(0, 4);
+  if (frequency === "quarterly") {
+    const month = Number(date.slice(5, 7));
+    const quarter = Number.isFinite(month) ? Math.floor((month - 1) / 3) + 1 : 1;
+    return `${date.slice(0, 4)} Q${quarter}`;
+  }
+  return shortMonthYear(date);
 }
 
 export function dataStartsNote(rangeStart: string | undefined, firstDate: string): string {
@@ -410,15 +421,16 @@ export function cpiChangeAt(cpi: Series, fromDate: string, atDate: string): numb
   return percentChange(base.value, point.value);
 }
 
-/** Item percent and CPI percent over the same published start and end months. */
+/** Item percent and CPI percent over the same published start and end period. */
 export function alignedItemCpi(
   item: Series,
   cpi: Series,
   from: string | undefined,
+  officialAnnuals: readonly OfficialAnnual[] = headlineCpiAnnuals(),
 ): { startDate: string; endDate: string; itemPercent: number; cpiPercent: number } | null {
   const change = changeFromRange(item, from);
   if (!change) return null;
-  const cpiMatched = matchingCpi(cpi, item.frequency);
+  const cpiMatched = matchingCpi(cpi, item.frequency, officialAnnuals);
   const points = item.observations.filter((observation) => (
     observation.value !== null
     && observation.date >= change.startDate
@@ -426,13 +438,14 @@ export function alignedItemCpi(
   ));
   for (let index = points.length - 1; index >= 0; index -= 1) {
     const at = points[index];
-    if (!at) continue;
+    if (!at || at.value === null) continue;
     const cpiPercent = cpiChangeAt(cpiMatched, change.startDate, at.date);
     if (cpiPercent === null) continue;
+    const itemPercent = at.date === change.endDate ? change.percent : percentChange(change.start, at.value);
     return {
       startDate: change.startDate,
       endDate: at.date,
-      itemPercent: change.percent,
+      itemPercent,
       cpiPercent,
     };
   }

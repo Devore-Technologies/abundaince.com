@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { boardCompareChart, firstPublished } from "../src/chart/index.ts";
 import { EVENT_TOP, eventFitsFrame, eventMarksClip, eventMarksOverlap, placeEventLabels, type PlacedEvent } from "../src/chart/events.ts";
 import type { Series } from "../src/schema/index.ts";
+import { headlineCpiAnnuals } from "../src/templates/cpi-annual.ts";
 import { BOARD_IDS, boardItemName } from "../src/templates/board.ts";
 import {
   BOARD_RANGES,
@@ -201,10 +202,11 @@ describe("subtitle CPI matches default readout CPI", () => {
       const item = byId.get(id);
       if (!item || item.status !== "available") continue;
       for (const range of BOARD_RANGES) {
-        const aligned = alignedItemCpi(item, cpi, rangeFromSeries(range, item, latest));
+        const annuals = headlineCpiAnnuals();
+        const aligned = alignedItemCpi(item, cpi, rangeFromSeries(range, item, latest), annuals);
         if (!aligned) continue;
         const from = aligned.startDate;
-        const chart = boardCompareChart(item, { ...cpi, title: "Official CPI" }, from, 360);
+        const chart = boardCompareChart(item, { ...cpi, title: "Official CPI" }, from, 360, [], annuals);
         const last = [...chart.points].reverse().find((point) => point.seriesIndex === 0 && point.cpiPercent != null);
         assert.ok(last, `${id} ${range} missing last overlapping CPI point`);
         assert.equal(last.cpiPercent, aligned.cpiPercent, `${id} ${range}: last-point CPI ${last.cpiPercent} vs aligned ${aligned.cpiPercent}`);
