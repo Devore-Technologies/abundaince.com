@@ -3,7 +3,7 @@
   "id": "price-to-income",
   "title": "Price to income",
   "section": "housing",
-  "description": "Derived. Price to income is the quarterly Census median new-home price (MSPUS) divided by the Census median household income (MEHOINUSA646N) for the same calendar year. If either published value is missing, the ratio is null. Income from another year is not used.",
+  "description": "Derived. Price to income is the quarterly Census median new-home price (MSPUS) divided by Census median household income for the same calendar year. Income is Census table H-5 current-dollar median household income (All Races) for 1967–1983 and FRED MEHOINUSA646N, which matches H-5, for 1984 onward. If either published value is missing, the ratio is null. Income from another year is not used.",
   "status": "available",
   "source_org": "U.S. Census Bureau",
   "source_url": "https://fred.stlouisfed.org/series/MSPUS",
@@ -11,7 +11,7 @@
   "units": "Ratio of median new-home price to median household income",
   "frequency": "quarterly",
   "last_updated": "2026-10-27",
-  "method_notes": "Price to income is the quarterly Census median new-home price (MSPUS) divided by the Census median household income (MEHOINUSA646N) for the same calendar year. If either published value is missing, the ratio is null. Income from another year is not used.",
+  "method_notes": "Price to income is the quarterly Census median new-home price (MSPUS) divided by Census median household income for the same calendar year. Income is Census table H-5 current-dollar median household income (All Races) for 1967–1983 and FRED MEHOINUSA646N, which matches H-5, for 1984 onward. If either published value is missing, the ratio is null. Income from another year is not used.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
@@ -99,342 +99,342 @@
     },
     {
       "date": "1967-01-01",
-      "value": null,
+      "value": 3.121937561248775,
       "provenance": "derived"
     },
     {
       "date": "1967-04-01",
-      "value": null,
+      "value": 3.261934761304774,
       "provenance": "derived"
     },
     {
       "date": "1967-07-01",
-      "value": null,
+      "value": 3.149937001259975,
       "provenance": "derived"
     },
     {
       "date": "1967-10-01",
-      "value": null,
+      "value": 3.2059358812823744,
       "provenance": "derived"
     },
     {
       "date": "1968-01-01",
-      "value": null,
+      "value": 3.0866589177321453,
       "provenance": "derived"
     },
     {
       "date": "1968-04-01",
-      "value": null,
+      "value": 3.2158078264238665,
       "provenance": "derived"
     },
     {
       "date": "1968-07-01",
-      "value": null,
+      "value": 3.2028929355546945,
       "provenance": "derived"
     },
     {
       "date": "1968-10-01",
-      "value": null,
+      "value": 3.306212062508072,
       "provenance": "derived"
     },
     {
       "date": "1969-01-01",
-      "value": null,
+      "value": 3.063535582310168,
       "provenance": "derived"
     },
     {
       "date": "1969-04-01",
-      "value": null,
+      "value": 3.0873763261413756,
       "provenance": "derived"
     },
     {
       "date": "1969-07-01",
-      "value": null,
+      "value": 3.0873763261413756,
       "provenance": "derived"
     },
     {
       "date": "1969-10-01",
-      "value": null,
+      "value": 2.968172606985338,
       "provenance": "derived"
     },
     {
       "date": "1970-01-01",
-      "value": null,
+      "value": 2.736432333409663,
       "provenance": "derived"
     },
     {
       "date": "1970-04-01",
-      "value": null,
+      "value": 2.793679871765514,
       "provenance": "derived"
     },
     {
       "date": "1970-07-01",
-      "value": null,
+      "value": 2.633386764369132,
       "provenance": "derived"
     },
     {
       "date": "1970-10-01",
-      "value": null,
+      "value": 2.5875887336844516,
       "provenance": "derived"
     },
     {
       "date": "1971-01-01",
-      "value": null,
+      "value": 2.69162605228179,
       "provenance": "derived"
     },
     {
       "date": "1971-04-01",
-      "value": null,
+      "value": 2.8577758085954805,
       "provenance": "derived"
     },
     {
       "date": "1971-07-01",
-      "value": null,
+      "value": 2.802392556490917,
       "provenance": "derived"
     },
     {
       "date": "1971-10-01",
-      "value": null,
+      "value": 2.8245458573327427,
       "provenance": "derived"
     },
     {
       "date": "1972-01-01",
-      "value": null,
+      "value": 2.7018665566670106,
       "provenance": "derived"
     },
     {
       "date": "1972-04-01",
-      "value": null,
+      "value": 2.7637413633082395,
       "provenance": "derived"
     },
     {
       "date": "1972-07-01",
-      "value": null,
+      "value": 2.8771785088171598,
       "provenance": "derived"
     },
     {
       "date": "1972-10-01",
-      "value": null,
+      "value": 3.0112405898731565,
       "provenance": "derived"
     },
     {
       "date": "1973-01-01",
-      "value": null,
+      "value": 2.873453853472883,
       "provenance": "derived"
     },
     {
       "date": "1973-04-01",
-      "value": null,
+      "value": 3.111322549952426,
       "provenance": "derived"
     },
     {
       "date": "1973-07-01",
-      "value": null,
+      "value": 3.18744053282588,
       "provenance": "derived"
     },
     {
       "date": "1973-10-01",
-      "value": null,
+      "value": 3.2350142721217887,
       "provenance": "derived"
     },
     {
       "date": "1974-01-01",
-      "value": null,
+      "value": 3.142857142857143,
       "provenance": "derived"
     },
     {
       "date": "1974-04-01",
-      "value": null,
+      "value": 3.1785714285714284,
       "provenance": "derived"
     },
     {
       "date": "1974-07-01",
-      "value": null,
+      "value": 3.232142857142857,
       "provenance": "derived"
     },
     {
       "date": "1974-10-01",
-      "value": null,
+      "value": 3.3214285714285716,
       "provenance": "derived"
     },
     {
       "date": "1975-01-01",
-      "value": null,
+      "value": 3.2288135593220337,
       "provenance": "derived"
     },
     {
       "date": "1975-04-01",
-      "value": null,
+      "value": 3.305084745762712,
       "provenance": "derived"
     },
     {
       "date": "1975-07-01",
-      "value": null,
+      "value": 3.288135593220339,
       "provenance": "derived"
     },
     {
       "date": "1975-10-01",
-      "value": null,
+      "value": 3.4915254237288136,
       "provenance": "derived"
     },
     {
       "date": "1976-01-01",
-      "value": null,
+      "value": 3.372734436564224,
       "provenance": "derived"
     },
     {
       "date": "1976-04-01",
-      "value": null,
+      "value": 3.4830575256107172,
       "provenance": "derived"
     },
     {
       "date": "1976-07-01",
-      "value": null,
+      "value": 3.4988179669030735,
       "provenance": "derived"
     },
     {
       "date": "1976-10-01",
-      "value": null,
+      "value": 3.5855003940110324,
       "provenance": "derived"
     },
     {
       "date": "1977-01-01",
-      "value": null,
+      "value": 3.4119380987472367,
       "provenance": "derived"
     },
     {
       "date": "1977-04-01",
-      "value": null,
+      "value": 3.6035372144436257,
       "provenance": "derived"
     },
     {
       "date": "1977-07-01",
-      "value": null,
+      "value": 3.596168017686072,
       "provenance": "derived"
     },
     {
       "date": "1977-10-01",
-      "value": null,
+      "value": 3.8025055268975683,
       "provenance": "derived"
     },
     {
       "date": "1978-01-01",
-      "value": null,
+      "value": 3.5192563081009296,
       "provenance": "derived"
     },
     {
       "date": "1978-04-01",
-      "value": null,
+      "value": 3.6719787516600264,
       "provenance": "derived"
     },
     {
       "date": "1978-07-01",
-      "value": null,
+      "value": 3.7250996015936253,
       "provenance": "derived"
     },
     {
       "date": "1978-10-01",
-      "value": null,
+      "value": 3.9176626826029217,
       "provenance": "derived"
     },
     {
       "date": "1979-01-01",
-      "value": null,
+      "value": 3.6816524908869988,
       "provenance": "derived"
     },
     {
       "date": "1979-04-01",
-      "value": null,
+      "value": 3.833535844471446,
       "provenance": "derived"
     },
     {
       "date": "1979-07-01",
-      "value": null,
+      "value": 3.930741190765492,
       "provenance": "derived"
     },
     {
       "date": "1979-10-01",
-      "value": null,
+      "value": 3.8031591737545565,
       "provenance": "derived"
     },
     {
       "date": "1980-01-01",
-      "value": null,
+      "value": 3.5968379446640317,
       "provenance": "derived"
     },
     {
       "date": "1980-04-01",
-      "value": null,
+      "value": 3.6137775268210053,
       "provenance": "derived"
     },
     {
       "date": "1980-07-01",
-      "value": null,
+      "value": 3.6645962732919255,
       "provenance": "derived"
     },
     {
       "date": "1980-10-01",
-      "value": null,
+      "value": 3.749294184076793,
       "provenance": "derived"
     },
     {
       "date": "1981-01-01",
-      "value": null,
+      "value": 3.502884111169376,
       "provenance": "derived"
     },
     {
       "date": "1981-04-01",
-      "value": null,
+      "value": 3.6392239119035135,
       "provenance": "derived"
     },
     {
       "date": "1981-07-01",
-      "value": null,
+      "value": 3.6287362349239642,
       "provenance": "derived"
     },
     {
       "date": "1981-10-01",
-      "value": null,
+      "value": 3.6916622968012587,
       "provenance": "derived"
     },
     {
       "date": "1982-01-01",
-      "value": null,
+      "value": 3.292017848289539,
       "provenance": "derived"
     },
     {
       "date": "1982-04-01",
-      "value": null,
+      "value": 3.4506693108577093,
       "provenance": "derived"
     },
     {
       "date": "1982-07-01",
-      "value": null,
+      "value": 3.4357957362419436,
       "provenance": "derived"
     },
     {
       "date": "1982-10-01",
-      "value": null,
+      "value": 3.549826474962816,
       "provenance": "derived"
     },
     {
       "date": "1983-01-01",
-      "value": null,
+      "value": 3.5088559119195786,
       "provenance": "derived"
     },
     {
       "date": "1983-04-01",
-      "value": null,
+      "value": 3.585447582575395,
       "provenance": "derived"
     },
     {
       "date": "1983-07-01",
-      "value": null,
+      "value": 3.7051220679751076,
       "provenance": "derived"
     },
     {
       "date": "1983-10-01",
-      "value": null,
+      "value": 3.63331737673528,
       "provenance": "derived"
     },
     {

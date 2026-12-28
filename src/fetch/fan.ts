@@ -1,24 +1,64 @@
 /**
- * Fan-chart CPI-U series from the BLS public API v2.
- * Uses 20-year windows when BLS_API_KEY is set. Writes nothing.
- * Unpublished months stay null. Unregistered runs must skip this fetch.
+ * Fan-chart CPI-U series from BLS category files, or the public API v2
+ * when BLS_API_KEY is set. Writes nothing. Unpublished months stay null.
+ * A later refresh keeps stored months the live pull omitted.
  */
 
 import { FAN_SPECS, type FanCatalog, type Series } from "../schema/index.ts";
 import { blsRegistrationKey, blsYearWindows } from "./bls.ts";
 import { insertSkippedPeriods } from "./fred.ts";
-import { parseBlsSeries, parseCuSeriesCatalog, type DatedValue } from "./parse.ts";
+import { parseBlsFlatFile, parseBlsFootnotes, parseBlsSeries, parseCuSeriesCatalog, type DatedValue } from "./parse.ts";
 
 const USER_AGENT = "abundAInce-fetch/0.1 (public price tracker)";
 const CATALOG_URL = "https://download.bls.gov/pub/time.series/cu/cu.series";
+const FOOTNOTE_URL = "https://download.bls.gov/pub/time.series/cu/cu.footnote";
+const DATA_BASE = "https://download.bls.gov/pub/time.series/cu/";
 const API_URL = "https://api.bls.gov/publicAPI/v2/timeseries/data/";
+
+/** Earliest monthly CPI-U catalog year among the fan series (headline CPI). */
+export const FAN_HISTORY_START_YEAR = 1913;
+
+export const FAN_CATEGORY_FILES: Record<string, string> = {
+  CUUR0000SA0: "cu.data.1.AllItems",
+  CUUR0000SAF11: "cu.data.11.USFoodBeverage",
+  CUUR0000SAH1: "cu.data.12.USHousing",
+  CUUR0000SEHF01: "cu.data.12.USHousing",
+  CUUR0000SETE: "cu.data.14.USTransportation",
+  CUUR0000SEMD01: "cu.data.15.USMedical",
+  CUUR0000SERA01: "cu.data.16.USRecreation",
+  CUUR0000SERE01: "cu.data.16.USRecreation",
+  CUUR0000SS62031: "cu.data.16.USRecreation",
+  CUUR0000SS62032: "cu.data.16.USRecreation",
+  CUUR0000SEEB01: "cu.data.17.USEducationAndCommunication",
+  CUUR0000SEEB03: "cu.data.17.USEducationAndCommunication",
+  CUUR0000SEED03: "cu.data.17.USEducationAndCommunication",
+  CUUR0000SEEE01: "cu.data.17.USEducationAndCommunication",
+  CUUR0000SEEE02: "cu.data.17.USEducationAndCommunication",
+  CUUR0000SSEE041: "cu.data.17.USEducationAndCommunication",
+};
+
+export type FanHistorySource =
+  | { kind: "flat"; file: string }
+  | { kind: "api"; startYear: number; endYear: number };
 
 export { blsRegistrationKey, blsYearWindows } from "./bls.ts";
 
-export function fanApiWindows(now = new Date()): { startyear: number; endyear: number }[] {
+export function fanCategoryFile(seriesId: string): string {
+  const file = FAN_CATEGORY_FILES[seriesId];
+  if (!file) throw new Error(`BLS category file is not mapped for fan series ${seriesId}`);
+  if (/\.Current$/i.test(file) || file.includes("cu.data.0.")) {
+    throw new Error(`BLS category file for ${seriesId} must not be ${file}`);
+  }
+  return file;
+}
+
+export function fanApiWindows(
+  now = new Date(),
+  startYear = FAN_HISTORY_START_YEAR,
+): { startyear: number; endyear: number }[] {
   const year = now.getUTCFullYear();
   if (!Number.isInteger(year)) throw new Error(`retrieval year is invalid: ${year}`);
-  return blsYearWindows(2000, year, 20);
+  return blsYearWindows(startYear, year, 20);
 }
 
 export function mergeFanRows(windows: readonly DatedValue[][]): DatedValue[] {
@@ -29,17 +69,36 @@ export function mergeFanRows(windows: readonly DatedValue[][]): DatedValue[] {
   return [...map.values()].sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0));
 }
 
+/** Fresh rows win on overlap. Stored rows fill dates the live pull omitted. */
+export function mergePreservingHistory(fresh: readonly DatedValue[], stored: readonly DatedValue[] = []): DatedValue[] {
+  const map = new Map<string, DatedValue>();
+  for (const row of stored) map.set(row.date, copyDated(row));
+  for (const row of fresh) map.set(row.date, copyDated(row));
+  return [...map.values()].sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0));
+}
+
+export function storedDatedValues(series: Series | undefined): DatedValue[] {
+  if (!series) return [];
+  return series.observations.map((observation) => ({
+    date: observation.date,
+    value: observation.value,
+    ...(observation.note ? { note: observation.note } : {}),
+  }));
+}
+
 export function buildFanSeries(
   spec: (typeof FAN_SPECS)[number],
   catalog: ReturnType<typeof parseCuSeriesCatalog>,
   windowRows: readonly DatedValue[][],
   lastUpdated: string,
   retrieved: string,
+  source: FanHistorySource,
+  stored: readonly DatedValue[] = [],
 ): Series {
   const record = catalog.get(spec.seriesId);
   const title = record?.title || spec.title;
   const basePeriod = record?.basePeriod?.trim();
-  const merged = insertSkippedPeriods(mergeFanRows(windowRows), "monthly");
+  const merged = insertSkippedPeriods(mergePreservingHistory(mergeFanRows(windowRows), stored), "monthly");
   if (!merged.some((row) => row.value !== null)) {
     throw new Error(`BLS API returned no published monthly value for ${spec.seriesId}`);
   }
@@ -57,11 +116,14 @@ export function buildFanSeries(
     frequency: "monthly",
     last_updated: lastUpdated,
     method_notes: [
-      `Not seasonally adjusted monthly CPI-U series ${spec.seriesId}, copied on ${retrieved} from the BLS public API v2 using BLS_API_KEY.`,
-      "Two 20-year windows were requested (2000-2019 and 2020 through the current year).",
+      `Not seasonally adjusted monthly CPI-U series ${spec.seriesId}, ${sourceNote(source, retrieved)}`,
+      "Monthly periods only; annual averages (M13) are not mixed into this series.",
       record ? `The cu.series catalog names this item “${title}”${basePeriod ? ` and the base period ${basePeriod}` : ""}.` : "",
-      spec.id === "smartphones" ? "The smartphones index starts December 2019. It is omitted from the Since 2000 window." : "",
-      "A blank or skipped month inside the returned window is stored as null.",
+      spec.id === "smartphones"
+        ? "The smartphones index starts December 2019. It is omitted from the Since 2000 window and included in Since 2020 and Max."
+        : "",
+      "A blank or skipped month inside the published history is stored as null.",
+      "Earlier stored months are kept when a later refresh omits them.",
       "No value is interpolated, carried forward, or estimated.",
     ]
       .filter(Boolean)
@@ -92,21 +154,69 @@ export function buildFanCatalog(series: Series[], retrieved: string): FanCatalog
     last_updated: retrieved,
     latest_month: latest,
     method_notes:
-      "Monthly CPI-U index levels, U.S. city average, not seasonally adjusted, copied from the BLS Public Data API v2. Percent change is (latest / window start - 1) x 100 from published values only. Unpublished months stay null.",
+      "Monthly CPI-U index levels, U.S. city average, not seasonally adjusted, copied from the BLS Public Data API v2 or the official CPI-U category files. Percent change is (latest / window start - 1) x 100 from published values only. The Max window uses each series' own first published month. Unpublished months stay null.",
     series,
   };
 }
 
-export async function fetchFan(now = new Date()): Promise<FanCatalog | null> {
-  const key = blsRegistrationKey();
-  if (!key) return null;
+export async function fetchFan(now = new Date(), stored: FanCatalog | null = null): Promise<FanCatalog> {
   const retrieved = now.toISOString().slice(0, 10);
-  const windows = fanApiWindows(now);
-  const seriesIds = FAN_SPECS.map((spec) => spec.seriesId);
   const catalogResponse = await request(CATALOG_URL, { accept: "*/*" });
   const lastUpdated = httpDate(catalogResponse.headers.get("last-modified"));
   const catalog = parseCuSeriesCatalog(await catalogResponse.text());
-  const windowPayloads: unknown[] = [];
+  const key = blsRegistrationKey();
+  const storedById = new Map((stored?.series ?? []).map((series) => [series.id, series]));
+  const year = now.getUTCFullYear();
+  const starts = FAN_SPECS.map((spec) => Number(catalog.get(spec.seriesId)?.beginYear)).filter((value) => Number.isInteger(value));
+  const startYear = starts.length > 0 ? Math.min(...starts) : FAN_HISTORY_START_YEAR;
+  const bySeries = key
+    ? await readApiHistory(year, startYear, key)
+    : await readFlatHistory();
+  const built: Series[] = [];
+  for (const spec of FAN_SPECS) {
+    const source: FanHistorySource = key
+      ? { kind: "api", startYear, endYear: year }
+      : { kind: "flat", file: fanCategoryFile(spec.seriesId) };
+    built.push(
+      buildFanSeries(
+        spec,
+        catalog,
+        [bySeries.get(spec.seriesId) ?? []],
+        lastUpdated,
+        retrieved,
+        source,
+        storedDatedValues(storedById.get(spec.id)),
+      ),
+    );
+  }
+  return buildFanCatalog(built, retrieved);
+}
+
+async function readFlatHistory(): Promise<Map<string, DatedValue[]>> {
+  const footnoteResponse = await request(FOOTNOTE_URL, { accept: "*/*" });
+  const footnotes = parseBlsFootnotes(await footnoteResponse.text());
+  const files = new Map<string, string>();
+  for (const spec of FAN_SPECS) {
+    const file = fanCategoryFile(spec.seriesId);
+    if (!files.has(file)) {
+      const response = await request(`${DATA_BASE}${file}`, { accept: "*/*" });
+      files.set(file, await response.text());
+    }
+  }
+  const bySeries = new Map<string, DatedValue[]>();
+  for (const spec of FAN_SPECS) {
+    const file = fanCategoryFile(spec.seriesId);
+    const text = files.get(file);
+    if (text === undefined) throw new Error(`BLS category file ${file} was not downloaded`);
+    bySeries.set(spec.seriesId, parseBlsFlatFile(text, spec.seriesId, footnotes));
+  }
+  return bySeries;
+}
+
+async function readApiHistory(endYear: number, startYear: number, key: string): Promise<Map<string, DatedValue[]>> {
+  const windows = fanApiWindows(new Date(Date.UTC(endYear, 0, 1)), startYear);
+  const seriesIds = FAN_SPECS.map((spec) => spec.seriesId);
+  const windowRows: DatedValue[][][] = [];
   for (const window of windows) {
     const apiResponse = await request(
       API_URL,
@@ -116,17 +226,28 @@ export async function fetchFan(now = new Date()): Promise<FanCatalog | null> {
         startyear: String(window.startyear),
         endyear: String(window.endyear),
         registrationkey: key,
-        catalog: true,
       }),
     );
-    windowPayloads.push(JSON.parse(await apiResponse.text()) as unknown);
+    const payload = JSON.parse(await apiResponse.text()) as unknown;
+    windowRows.push(seriesIds.map((seriesId) => readApiSeries(payload, seriesId)));
   }
-  const built: Series[] = [];
-  for (const spec of FAN_SPECS) {
-    const rows = windowPayloads.map((payload) => readApiSeries(payload, spec.seriesId));
-    built.push(buildFanSeries(spec, catalog, rows, lastUpdated, retrieved));
+  const bySeries = new Map<string, DatedValue[]>();
+  for (let index = 0; index < FAN_SPECS.length; index += 1) {
+    const spec = FAN_SPECS[index];
+    bySeries.set(spec.seriesId, mergeFanRows(windowRows.map((window) => window[index] ?? [])));
   }
-  return buildFanCatalog(built, retrieved);
+  return bySeries;
+}
+
+function sourceNote(source: FanHistorySource, retrieved: string): string {
+  if (source.kind === "flat") {
+    return `copied on ${retrieved} from the BLS CPI-U category flat file ${source.file}.`;
+  }
+  return `copied on ${retrieved} from the BLS public API v2 using BLS_API_KEY. Requests used 20-year windows covering ${source.startYear} through ${source.endYear}.`;
+}
+
+function copyDated(row: DatedValue): DatedValue {
+  return { date: row.date, value: row.value, ...(row.note ? { note: row.note } : {}) };
 }
 
 function readApiSeries(payload: unknown, seriesId: string): DatedValue[] {

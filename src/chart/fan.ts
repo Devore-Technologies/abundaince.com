@@ -55,15 +55,21 @@ export interface FanChartResult {
 export interface FanPayload {
   window: FanWindow;
   start: string;
+  scale: "linear" | "log-index";
+  yMin: number;
+  yMax: number;
   months: string[];
   xs: number[];
   series: {
     id: string;
     title: string;
     group: FanLine["group"];
+    startDate: string;
     endPercent: number;
     percents: (number | null)[];
   }[];
+  units: string;
+  since: string;
   plot: { left: number; right: number; top: number; bottom: number; width: number; height: number };
 }
 
@@ -88,11 +94,33 @@ export function formatSignedPercent(value: number): string {
 }
 
 export function windowStart(window: FanWindow): string {
+  if (window === "max") return "";
   return WINDOW_START[window];
 }
 
 export function seriesVisibleInWindow(id: string, window: FanWindow): boolean {
-  return id !== SMARTPHONES_ID || window === "2020";
+  return id !== SMARTPHONES_ID || window !== "2000";
+}
+
+export function firstPublished(observations: readonly Observation[]): { date: string; value: number } | null {
+  for (const row of observations) {
+    if (row.value !== null) return { date: row.date, value: row.value };
+  }
+  return null;
+}
+
+export function shortYearLabel(date: string): string {
+  return `’${date.slice(2, 4)}`;
+}
+
+export function shortMonthYear(date: string): string {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const month = months[Number(date.slice(5, 7)) - 1] ?? date;
+  return `${month} ${date.slice(0, 4)}`;
+}
+
+export function percentToIndex(percent: number): number {
+  return 100 * (1 + percent / 100);
 }
 
 export function publishedOn(observations: readonly Observation[], date: string): number | null {
@@ -260,22 +288,25 @@ export function mobileLabeledIds(lines: readonly FanLine[]): string[] {
 }
 
 export function fanLines(catalog: FanCatalog, window: FanWindow): FanLine[] {
-  const start = windowStart(window);
   const byId = new Map(catalog.series.map((series) => [series.id, series]));
   const headline = byId.get(HEADLINE_ID);
   if (!headline) return [];
-  const cpiEnd = endPercent(headline.observations, start);
-  if (!cpiEnd) return [];
+  const commonStart = window === "max" ? null : windowStart(window);
   const lines: FanLine[] = [];
   for (const spec of FAN_SPECS) {
     if (!seriesVisibleInWindow(spec.id, window)) continue;
     const series = byId.get(spec.id);
     if (!series || series.status !== "available") continue;
-    const end = endPercent(series.observations, start);
-    const points = percentPoints(series.observations, start);
-    const startValue = publishedOn(series.observations, start);
-    const endValue = latestPublished(series.observations.filter((observation) => observation.date >= start));
+    const ownStart = firstPublished(series.observations);
+    const startDate = commonStart ?? ownStart?.date;
+    if (!startDate) continue;
+    const startValue = publishedOn(series.observations, startDate);
+    const end = endPercent(series.observations, startDate);
+    const points = percentPoints(series.observations, startDate);
+    const endValue = latestPublished(series.observations.filter((observation) => observation.date >= startDate));
     if (!end || points.length === 0 || startValue === null || !endValue) continue;
+    const cpiEnd = endPercent(headline.observations, startDate);
+    if (!cpiEnd) continue;
     const group = spec.role === "baseline" ? "cpi" : compareToCpi(end.percent, cpiEnd.percent);
     lines.push({
       id: spec.id,
@@ -285,7 +316,7 @@ export function fanLines(catalog: FanCatalog, window: FanWindow): FanLine[] {
       role: spec.role,
       group,
       endPercent: end.percent,
-      startDate: start,
+      startDate,
       endDate: end.date,
       start: startValue,
       end: endValue.value,
@@ -308,16 +339,23 @@ export function fanStroke(group: FanLine["group"]): { color: string; dash: strin
   return { color: CPI, dash: CPI_DASH };
 }
 
-export function endLabelText(line: FanLine, compact: boolean): string {
+export function endLabelText(line: FanLine, compact: boolean, window: FanWindow = "2000"): string {
   const name = compact ? (MOBILE_NAMES[line.id] ?? line.shortLabel) : line.shortLabel;
   const percent = formatSignedPercent(line.endPercent);
-  if (line.group === "cpi") return `${name} ${percent}`;
+  const startTag = window === "max" ? ` ${shortYearLabel(line.startDate)}` : "";
+  if (line.group === "cpi") return `${name} ${percent}${startTag}`;
   const mark = line.group === "faster" ? "▲" : "▼";
-  return `${name} ${mark} ${percent}`;
+  return `${name} ${mark} ${percent}${startTag}`;
 }
 
 export function unitsCopy(window: FanWindow): string {
+  if (window === "max") return "% change from each series' first published month";
   return window === "2000" ? "% change since Jan 2000" : "% change since Jan 2020";
+}
+
+export function sinceCopy(window: FanWindow): string {
+  if (window === "max") return "from each series' first published month";
+  return window === "2000" ? "since Jan 2000" : "since Jan 2020";
 }
 
 export function asOfCopy(latestMonth: string): string {
@@ -333,29 +371,37 @@ export function loadFanCatalog(): FanCatalog {
 export function fanChart(catalog: FanCatalog, window: FanWindow, size: 360 | 1100): FanChartResult {
   const lines = fanLines(catalog, window);
   const compact = size === 360;
+  const logScale = window === "max";
   const labeled = new Set(compact ? mobileLabeledIds(lines) : lines.map((line) => line.id));
   const frame = compact
-    ? { width: 360, height: 280, left: 40, right: 174, top: 10, bottom: 36 }
-    : { width: 1100, height: 520, left: 54, right: 270, top: 14, bottom: 40 };
+    ? { width: 360, height: 280, left: logScale ? 48 : 40, right: logScale ? 196 : 174, top: 10, bottom: 36 }
+    : { width: 1100, height: 520, left: logScale ? 64 : 54, right: logScale ? 320 : 270, top: 14, bottom: 40 };
   const plotWidth = frame.width - frame.left - frame.right;
   const plotHeight = frame.height - frame.top - frame.bottom;
   const plotRight = frame.width - frame.right;
   const plotBottom = frame.height - frame.bottom;
   const values = lines.flatMap((line) => line.points.flatMap((point) => (point.value === null ? [] : [point.value])));
-  const y = domain(values);
+  const indexes = values.map(percentToIndex).filter((index) => index > 0);
+  const y = logScale ? logIndexDomain(indexes) : domain(values);
   const dates = lines.flatMap((line) => line.points.map((point) => point.date)).sort();
-  const minDate = dates[0] ?? windowStart(window);
+  const minDate = dates[0] ?? (window === "max" ? "1913-01-01" : windowStart(window));
   const maxDate = dates.at(-1) ?? minDate;
   const xMin = dayNumber(minDate);
   const xMax = dayNumber(maxDate);
   const xOf = (date: string) => (xMax === xMin ? frame.left + plotWidth / 2 : frame.left + ((dayNumber(date) - xMin) / (xMax - xMin)) * plotWidth);
-  const yOf = (value: number) => frame.top + ((y.max - value) / (y.max - y.min)) * plotHeight;
+  const yOf = (percent: number) => {
+    if (!logScale) return frame.top + ((y.max - percent) / (y.max - y.min)) * plotHeight;
+    const index = percentToIndex(percent);
+    if (!(index > 0)) return plotBottom;
+    return frame.top + ((Math.log10(y.max) - Math.log10(index)) / (Math.log10(y.max) - Math.log10(y.min))) * plotHeight;
+  };
   const fontSize = compact ? 11 : 13;
-  const ticks = percentTicks(y.min, y.max);
+  const ticks = logScale ? logIndexTicks(y.min, y.max) : percentTicks(y.min, y.max);
   const grid = ticks
     .map((tick) => {
-      const yPos = yOf(tick);
-      const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
+      const percent = logScale ? (tick / 100 - 1) * 100 : tick;
+      const yPos = yOf(percent);
+      const label = logScale ? formatLogTick(tick) : `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
       return `<line x1="${frame.left}" y1="${yPos.toFixed(1)}" x2="${plotRight}" y2="${yPos.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text class="y-label" x="${frame.left - 6}" y="${(yPos + 4).toFixed(1)}" text-anchor="end" fill="${MUTED}" font-size="${fontSize}" font-family="${FONT}" font-variant="tabular-nums">${escapeXml(label)}</text>`;
     })
     .join("");
@@ -384,7 +430,7 @@ export function fanChart(catalog: FanCatalog, window: FanWindow, size: 360 | 110
       const last = [...line.points].reverse().find((point) => point.value !== null);
       return {
         id: line.id,
-        text: endLabelText(line, compact),
+        text: endLabelText(line, compact, window),
         y: last && last.value !== null ? yOf(last.value) : plotBottom,
       };
     });
@@ -407,23 +453,38 @@ export function fanChart(catalog: FanCatalog, window: FanWindow, size: 360 | 110
   const months = uniqueDates(lines);
   const payload: FanPayload = {
     window,
-    start: windowStart(window),
+    start: window === "max" ? minDate : windowStart(window),
+    scale: logScale ? "log-index" : "linear",
+    yMin: y.min,
+    yMax: y.max,
     months,
     xs: months.map((date) => round1(xOf(date))),
     series: lines.map((line) => ({
       id: line.id,
       title: line.title,
       group: line.group,
+      startDate: line.startDate,
       endPercent: round1(line.endPercent * 10) / 10,
-      percents: months.map((date) => {
-        const point = line.points.find((row) => row.date === date);
-        return point?.value === null || point?.value === undefined ? null : round1(point.value * 10) / 10;
-      }),
+      percents: (() => {
+        const byDate = new Map(line.points.map((point) => [point.date, point.value]));
+        return months.map((date) => {
+          const value = byDate.get(date);
+          return value === null || value === undefined ? null : round1(value * 10) / 10;
+        });
+      })(),
     })),
     plot: { left: frame.left, right: plotRight, top: frame.top, bottom: plotBottom, width: frame.width, height: frame.height },
+    units: unitsCopy(window),
+    since: sinceCopy(window),
   };
-  const title = window === "2000" ? "Price change since January 2000" : "Price change since January 2020";
-  const description = `${unitsCopy(window)}. A month with no published value is a gap. Oct 2025 not published by BLS.`;
+  const title = window === "max"
+    ? "Price change from each series' first published month"
+    : window === "2000"
+      ? "Price change since January 2000"
+      : "Price change since January 2020";
+  const description = window === "max"
+    ? `${unitsCopy(window)}. Log scale. Each line is 0% in its first published month. A month with no published value is a gap. Oct 2025 not published by BLS.`
+    : `${unitsCopy(window)}. A month with no published value is a gap. Oct 2025 not published by BLS.`;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" class="fan-svg" width="${frame.width}" height="${frame.height}" viewBox="0 0 ${frame.width} ${frame.height}" role="img" aria-label="${escapeXml(`${title}. ${description}`)}" data-plot-top="${frame.top}" data-plot-bottom="${plotBottom}" overflow="hidden"><title>${escapeXml(title)}</title><desc>${escapeXml(description)}</desc><defs><clipPath id="${clipId}"><rect x="${frame.left}" y="${frame.top}" width="${plotWidth}" height="${plotHeight}"/></clipPath></defs><line class="y-axis" x1="${frame.left}" y1="${frame.top}" x2="${frame.left}" y2="${plotBottom}" stroke="${GRID}"/><line class="x-axis" x1="${frame.left}" y1="${plotBottom}" x2="${plotRight}" y2="${plotBottom}" stroke="${GRID}"/>${grid}<g clip-path="url(#${clipId})">${drawings}</g>${labelMarkup}${axis}<rect class="fan-plot" x="${frame.left}" y="${frame.top}" width="${plotWidth}" height="${plotHeight}" fill="none" pointer-events="all"/></svg>`;
   return { svg, lines, labels, payload };
 }
@@ -452,6 +513,30 @@ function domain(values: number[]): { min: number; max: number } {
   if (max < 0) max = 0;
   const pad = (max - min) * 0.08;
   return { min: min - pad, max: max + pad };
+}
+
+function logIndexDomain(indexes: number[]): { min: number; max: number } {
+  if (indexes.length === 0) return { min: 1, max: 100 };
+  const min = Math.min(...indexes);
+  const max = Math.max(...indexes);
+  const pad = 10 ** ((Math.log10(max) - Math.log10(Math.max(min, 0.1))) * 0.08);
+  return { min: Math.max(min / pad, 0.1), max: max * pad };
+}
+
+function logIndexTicks(minIndex: number, maxIndex: number): number[] {
+  const candidates = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10_000];
+  const ticks = candidates.filter((tick) => tick >= minIndex * 0.98 && tick <= maxIndex * 1.02);
+  return ticks.length >= 2 ? ticks : [minIndex, 100, maxIndex].filter((tick, index, all) => all.indexOf(tick) === index);
+}
+
+function formatLogTick(index: number): string {
+  if (index >= 100) {
+    const times = index / 100;
+    if (Number.isInteger(times)) return `×${times}`;
+    return `×${times.toFixed(1)}`;
+  }
+  const percent = (index / 100 - 1) * 100;
+  return `${percent < 0 ? "−" : ""}${Math.abs(Math.round(percent))}%`;
 }
 
 function percentTicks(min: number, max: number): number[] {
@@ -484,11 +569,13 @@ function yearAxis(
   const endYear = Number(maxDate.slice(0, 4));
   const axisY = frame.height - frame.bottom;
   const plotRight = frame.width - frame.right;
+  const span = endYear - startYear;
+  const step = span > 80 ? 10 : span > 20 ? 5 : 2;
   const candidates: { date: string; label: string }[] = [];
   for (let year = startYear; year <= endYear; year += 1) {
     const january = `${year}-01-01`;
     const date = january < minDate ? minDate : january > maxDate ? maxDate : january;
-    if (year === startYear || year === endYear || year % (endYear - startYear > 20 ? 5 : 2) === 0) {
+    if (year === startYear || year === endYear || year % step === 0) {
       candidates.push({ date, label: String(year) });
     }
   }

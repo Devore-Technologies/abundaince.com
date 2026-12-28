@@ -3569,12 +3569,12 @@ body.board footer {
   flex: 1 1 0;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 0.55rem;
+  padding: 0 0.35rem;
   border: 0;
   background: transparent;
   color: var(--muted);
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.1;
   cursor: pointer;
@@ -3587,6 +3587,7 @@ body.board footer {
 
 .century-window {
   position: relative;
+  overflow: hidden;
 }
 
 .century-readout {
@@ -3692,9 +3693,22 @@ body.board footer {
 
 .century-rank-name {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
   font-size: 0.82rem;
   font-weight: 500;
   line-height: 1.25;
+}
+
+.century-rank-start {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .century-rank-pct {
@@ -3790,11 +3804,13 @@ body.board footer {
   .century-toggle {
     flex: 0 0 auto;
     width: auto;
-    max-width: 22rem;
+    max-width: 28rem;
   }
 
   .century-pill {
-    min-width: 8.5rem;
+    min-width: 6.5rem;
+    font-size: 0.82rem;
+    padding: 0 0.55rem;
   }
 
   .century h2 {

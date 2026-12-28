@@ -9,6 +9,7 @@ import {
   formatSignedPercent,
   groupedFan,
   loadFanCatalog,
+  shortMonthYear,
   type FanLine,
   type FanWindow,
   unitsCopy,
@@ -17,33 +18,38 @@ import {
 export function renderFanChart(): string {
   const catalog = loadFanCatalog();
   const windows = FAN_WINDOWS.map((window) => windowBlock(catalog, window)).join("");
-  return `<section class="century" id="chart-of-the-century" data-window="2000"><div class="century-inner"><article class="century-card"><div class="century-head"><div class="century-copy"><p class="century-kicker">CHART OF THE CENTURY</p><h2>What got more expensive, what got cheaper</h2><p class="century-lede">Price change <span class="century-since">since Jan 2000</span>, compared with official CPI. Color follows the selected window, not a fixed list.</p></div><div class="century-toggle" role="group" aria-label="Timeframe"><button type="button" class="century-pill" data-window="2000" aria-pressed="true">Since 2000</button><button type="button" class="century-pill" data-window="2020" aria-pressed="false">Since 2020</button></div></div>${windows}<ul class="century-legend" aria-label="Chart legend"><li><span class="century-swatch faster" aria-hidden="true"></span><span>▲ Rose faster than CPI</span></li><li><span class="century-swatch slower" aria-hidden="true"></span><span>▼ Fell or rose slower than CPI</span></li><li><span class="century-swatch cpi" aria-hidden="true"></span><span>dashed Official CPI</span></li></ul><p class="century-source">Source: U.S. Bureau of Labor Statistics, CPI-U, not seasonally adjusted. <span class="century-units">${escapeHtml(unitsCopy("2000"))}</span>. Updated ${escapeHtml(asOfCopy(catalog.latest_month))}. Oct 2025 not published by BLS.</p></article></div></section>`;
+  return `<section class="century" id="chart-of-the-century" data-window="2000"><div class="century-inner"><article class="century-card"><div class="century-head"><div class="century-copy"><p class="century-kicker">CHART OF THE CENTURY</p><h2>What got more expensive, what got cheaper</h2><p class="century-lede">Price change <span class="century-since">since Jan 2000</span>, compared with official CPI. Color follows the selected window, not a fixed list.</p></div><div class="century-toggle" role="group" aria-label="Timeframe"><button type="button" class="century-pill" data-window="2000" aria-pressed="true">Since 2000</button><button type="button" class="century-pill" data-window="2020" aria-pressed="false">Since 2020</button><button type="button" class="century-pill" data-window="max" aria-pressed="false">Max</button></div></div>${windows}<ul class="century-legend" aria-label="Chart legend"><li><span class="century-swatch faster" aria-hidden="true"></span><span>▲ Rose faster than CPI</span></li><li><span class="century-swatch slower" aria-hidden="true"></span><span>▼ Fell or rose slower than CPI</span></li><li><span class="century-swatch cpi" aria-hidden="true"></span><span>dashed Official CPI</span></li></ul><p class="century-source">Source: U.S. Bureau of Labor Statistics, CPI-U, not seasonally adjusted. <span class="century-units">${escapeHtml(unitsCopy("2000"))}</span>. Updated ${escapeHtml(asOfCopy(catalog.latest_month))}. Oct 2025 not published by BLS.</p></article></div></section>`;
 }
 
 function windowBlock(catalog: ReturnType<typeof loadFanCatalog>, window: FanWindow): string {
-  const hidden = window === "2020" ? " hidden" : "";
+  const hidden = window === "2000" ? "" : " hidden";
   const lines = fanChart(catalog, window, 360).lines;
   const groups = groupedFan(lines);
-  const phonesNote = window === "2020"
-    ? `<p class="century-note">BLS smartphones index starts Dec 2019.</p>`
-    : "";
+  const extraNote = window === "max"
+    ? `<p class="century-note">Each line is 0% in the first month BLS published it. Start years sit on the labels and in the list. Tick marks above 0% are times the starting price, so a 30-times rise and a 99% drop both fit. Smartphones start Dec 2019.</p>`
+    : window === "2020"
+      ? `<p class="century-note">BLS smartphones index starts Dec 2019.</p>`
+      : "";
   const latest = groups.cpi?.endDate ?? catalog.latest_month;
   const readout = `${shortMonth(latest)} · Official CPI ${groups.cpi ? formatSignedPercent(groups.cpi.endPercent) : ""}`;
   const label = escapeHtml(ariaLabel(window, lines));
-  return `<div class="century-window" data-window="${window}"${hidden}><p class="century-readout">${escapeHtml(readout.trim())}</p><div class="century-crosshair" hidden aria-hidden="true"></div><div class="chart-sizes century-sizes"><figure class="chart century-chart size-360" data-fan-size="360" data-snap="x" tabindex="0" aria-label="${label}"></figure><figure class="chart century-chart size-wide" data-fan-size="1100" data-snap="x" tabindex="0" aria-label="${label}"></figure></div>${rankedList(groups)}${phonesNote}</div>`;
+  return `<div class="century-window" data-window="${window}"${hidden}><p class="century-readout">${escapeHtml(readout.trim())}</p><div class="century-crosshair" hidden aria-hidden="true"></div><div class="chart-sizes century-sizes"><figure class="chart century-chart size-360" data-fan-size="360" data-snap="x" tabindex="0" aria-label="${label}"></figure><figure class="chart century-chart size-wide" data-fan-size="1100" data-snap="x" tabindex="0" aria-label="${label}"></figure></div>${rankedList(groups, window)}${extraNote}</div>`;
 }
 
-function rankedList(groups: ReturnType<typeof groupedFan>): string {
-  const faster = groups.faster.map((line) => rankRow(line, "faster")).join("");
-  const slower = groups.slower.map((line) => rankRow(line, "slower")).join("");
+function rankedList(groups: ReturnType<typeof groupedFan>, window: FanWindow): string {
+  const faster = groups.faster.map((line) => rankRow(line, "faster", window)).join("");
+  const slower = groups.slower.map((line) => rankRow(line, "slower", window)).join("");
   return `<div class="century-ranks"><section class="century-rank" aria-label="Rose faster than CPI"><h3>Rose faster than CPI ▲</h3><ol>${faster}</ol></section><section class="century-rank" aria-label="Fell or rose slower than CPI"><h3>Fell or rose slower than CPI ▼</h3><ol>${slower}</ol></section></div>`;
 }
 
-function rankRow(line: FanLine, group: "faster" | "slower"): string {
+function rankRow(line: FanLine, group: "faster" | "slower", window: FanWindow): string {
   const mark = group === "faster" ? "▲" : "▼";
   const annual = formatFanAnnual(fanAnnualPercent(line.start, line.end, line.startDate, line.endDate));
   const annualHtml = annual ? `<span class="century-rank-annual">${escapeHtml(annual)}</span>` : "";
-  return `<li><button type="button" class="century-rank-row ${group}" data-series="${escapeHtml(line.id)}" aria-pressed="false"><span class="century-rank-name">${escapeHtml(line.title)}</span><span class="century-rank-pct"><span class="century-rank-total">${mark} ${escapeHtml(formatSignedPercent(line.endPercent))}</span>${annualHtml}</span></button></li>`;
+  const startHtml = window === "max"
+    ? `<span class="century-rank-start">from ${escapeHtml(shortMonthYear(line.startDate))}</span>`
+    : "";
+  return `<li><button type="button" class="century-rank-row ${group}" data-series="${escapeHtml(line.id)}" aria-pressed="false"><span class="century-rank-name">${escapeHtml(line.title)}${startHtml}</span><span class="century-rank-pct"><span class="century-rank-total">${mark} ${escapeHtml(formatSignedPercent(line.endPercent))}</span>${annualHtml}</span></button></li>`;
 }
 
 function ariaLabel(window: FanWindow, lines: readonly FanLine[]): string {

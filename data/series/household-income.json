@@ -6,16 +6,108 @@
   "description": "Median Household Income in the United States. Not Seasonally Adjusted.",
   "status": "available",
   "source_org": "U.S. Census Bureau",
-  "source_url": "https://fred.stlouisfed.org/series/MEHOINUSA646N",
+  "source_url": "https://www.census.gov/data/tables/time-series/demo/income-poverty/historical-income-households.html",
   "series_id": "MEHOINUSA646N",
   "units": "Current Dollars",
   "frequency": "annual",
   "last_updated": "2026-09-16",
-  "method_notes": "Not Seasonally Adjusted annual series MEHOINUSA646N, copied on 2026-12-03 from the FRED public CSV. No API key was used. The FRED series page names the source as U.S. Census Bureau and the units as Current Dollars. A blank cell is stored as null. A annual period the CSV skips is stored as null. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2025-01-01, matched the CSV.",
+  "method_notes": "Years 1967–1983 are the All Races current-dollar median from Census table H-5 (https://www2.census.gov/programs-surveys/cps/tables/time-series/historical-income-households/h05.xlsx), retrieved 2026-12-28. Overlapping 1984-forward values come from FRED MEHOINUSA646N and match the published Census H-5 current-dollar median; a year with two Census rows uses the FRED value, which is one of those published figures, not an average. Not Seasonally Adjusted annual series MEHOINUSA646N, copied on 2026-12-03 from the FRED public CSV. No API key was used. The FRED series page names the source as U.S. Census Bureau and the units as Current Dollars. A blank cell is stored as null. A annual period the CSV skips is stored as null. No value is interpolated, carried forward, or estimated. The latest observation printed on the series page, 2025-01-01, matched the CSV. The inflation-adjusted H-5 column is not used. Census methodology footnotes on the backfilled years: (12) Implementation of a new CPS ASEC processing system. (13) Introduction of 1970 Census-based sample design and population controls. (14) Full implementation of 1970 Census-based sample design. (16) Some of these estimates were derived using Pareto interpolation and may differ from published data, which were derived using linear interpolation. (15) Implementation of a new CPS ASEC processing system. Questionnaire expanded to ask 11 income questions. (17) First year medians were derived using both Pareto and linear interpolation. Before this year, all medians were derived using linear interpolation. (18) Implementation of 1980 Census-based population controls. Questionnaire expanded to show 27 possible values from 51 possible sources of income. Full note list: https://www.census.gov/topics/income-poverty/income/guidance/cps-historic-footnotes.html. A later FRED refresh keeps the pre-1984 Census years. No value is interpolated, carried forward, or estimated.",
   "estimate": false,
   "ai_attribution": false,
   "gap_treatment": "none",
   "observations": [
+    {
+      "date": "1967-01-01",
+      "value": 7143,
+      "provenance": "source",
+      "note": "Census H-5 footnote (12)"
+    },
+    {
+      "date": "1968-01-01",
+      "value": 7743,
+      "provenance": "source"
+    },
+    {
+      "date": "1969-01-01",
+      "value": 8389,
+      "provenance": "source"
+    },
+    {
+      "date": "1970-01-01",
+      "value": 8734,
+      "provenance": "source"
+    },
+    {
+      "date": "1971-01-01",
+      "value": 9028,
+      "provenance": "source",
+      "note": "Census H-5 footnote (13)"
+    },
+    {
+      "date": "1972-01-01",
+      "value": 9697,
+      "provenance": "source",
+      "note": "Census H-5 footnote (14)"
+    },
+    {
+      "date": "1973-01-01",
+      "value": 10510,
+      "provenance": "source"
+    },
+    {
+      "date": "1974-01-01",
+      "value": 11200,
+      "provenance": "source",
+      "note": "Census H-5 footnote (16)(15)"
+    },
+    {
+      "date": "1975-01-01",
+      "value": 11800,
+      "provenance": "source",
+      "note": "Census H-5 footnote (16)"
+    },
+    {
+      "date": "1976-01-01",
+      "value": 12690,
+      "provenance": "source",
+      "note": "Census H-5 footnote (17)"
+    },
+    {
+      "date": "1977-01-01",
+      "value": 13570,
+      "provenance": "source"
+    },
+    {
+      "date": "1978-01-01",
+      "value": 15060,
+      "provenance": "source"
+    },
+    {
+      "date": "1979-01-01",
+      "value": 16460,
+      "provenance": "source",
+      "note": "Census H-5 footnote (18)"
+    },
+    {
+      "date": "1980-01-01",
+      "value": 17710,
+      "provenance": "source"
+    },
+    {
+      "date": "1981-01-01",
+      "value": 19070,
+      "provenance": "source"
+    },
+    {
+      "date": "1982-01-01",
+      "value": 20170,
+      "provenance": "source"
+    },
+    {
+      "date": "1983-01-01",
+      "value": 20890,
+      "provenance": "source"
+    },
     {
       "date": "1984-01-01",
       "value": 22420,
