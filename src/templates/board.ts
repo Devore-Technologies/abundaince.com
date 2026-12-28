@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { boardCompareChart, firstPublished, miniSparkline } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
-import { formatMonth } from "../schema/index.ts";
+import { formatMonth, historyForHost } from "../schema/index.ts";
 import {
   BOARD_EVENTS,
   BOARD_RANGE_MENU,
@@ -165,6 +165,22 @@ const SECTION_HREF: Record<string, string> = {
   cpi: "/cpi/",
 };
 
+export interface BoardHistoryMeta {
+  id: string;
+  name: string;
+  hostLabel: string;
+  historyLabel: string;
+  measure: string;
+  units: string;
+  source: string;
+  updated: string;
+  frequency: string;
+  seriesId: string;
+  sourceUrl: string;
+  startYear: string;
+  indexLabel: string;
+}
+
 export interface BoardRow {
   id: string;
   name: string;
@@ -178,6 +194,7 @@ export interface BoardRow {
   indexLabel: string;
   priceLine: string;
   headlinePrice: string;
+  history?: BoardHistoryMeta;
 }
 
 export function boardItemName(id: string, fallback = id): string {
@@ -205,8 +222,34 @@ export function categoryLabel(id: string, group: BoardRow["group"]): string {
 
 export function indexSourceLabel(series: Series): string {
   if (!isIndexUnits(series.units)) return "";
-  if (series.id === "fhfa-purchase-only" || /fhfa|federal housing/i.test(series.source_org)) return "FHFA index";
+  if (series.id === "fhfa-purchase-only" || series.id === "fhfa-all-transactions" || /fhfa|federal housing/i.test(series.source_org)) return "FHFA index";
+  if (/bureau of economic analysis/i.test(series.source_org) || series.id === "childcare-pce") return "BEA PCE";
   return "BLS CPI";
+}
+
+export function boardHistoryMeta(hostId: string, byId: Map<string, Series>): BoardHistoryMeta | undefined {
+  const attachment = historyForHost(hostId);
+  if (!attachment) return undefined;
+  const series = byId.get(attachment.id);
+  if (!series || series.status !== "available") return undefined;
+  const first = firstPublished(series);
+  const startYear = first?.date.slice(0, 4) ?? "";
+  if (!startYear) return undefined;
+  return {
+    id: series.id,
+    name: series.title,
+    hostLabel: attachment.hostLabel,
+    historyLabel: `${attachment.historyLabel} from ${startYear}`,
+    measure: attachment.measure,
+    units: series.units,
+    source: series.source_org,
+    updated: series.last_updated,
+    frequency: series.frequency,
+    seriesId: series.series_id,
+    sourceUrl: series.source_url,
+    startYear,
+    indexLabel: indexSourceLabel(series),
+  };
 }
 
 export function endLabelName(name: string): string {
@@ -242,6 +285,7 @@ export function boardRows(byId: Map<string, Series>): BoardRow[] {
       indexLabel: indexSourceLabel(series),
       priceLine: priceSubtitle(series, change.end),
       headlinePrice: headlinePrice(series, change.end),
+      history: boardHistoryMeta(id, byId),
     });
   }
   return rows;
@@ -332,6 +376,7 @@ export interface CompactBoardRow {
   updated: string;
   rate: boolean;
   points: BoardPoint[];
+  history?: BoardHistoryMeta;
 }
 
 export interface CompactBoardData {
@@ -371,6 +416,7 @@ export function compactBoardData(byId: Map<string, Series>): CompactBoardData | 
       updated: series.last_updated,
       rate: isRateSeries(series),
       points: series.observations.map((observation) => ({ date: observation.date, value: observation.value })),
+      history: boardHistoryMeta(id, byId),
     });
   }
   if (rows.length === 0) return null;
@@ -534,13 +580,19 @@ function chartCard(row: BoardRow, cpi: Series | undefined, studio: boolean): str
     ? boardCompareChart(namedSeries(row), { ...cpi, title: "Official CPI", series_id: "" }, row.from, 360, events)
     : null;
   const charts = cpi && cpi.status === "available" && chart
-    ? `<div class="board-chart-card"><div class="studio-head"><p class="studio-title">${escapeHtml(row.name)}</p><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div></div><p class="board-readout">${readoutLine(row, cpiPercent)}</p><div class="board-plot"><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes"><div class="board-crosshair" hidden aria-hidden="true"></div>${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
+    ? `<div class="board-chart-card"><div class="studio-head"><p class="studio-title">${escapeHtml(row.name)}</p><div class="view-pills" role="group" aria-label="Chart view"><button type="button" class="view-pill" data-view="total" aria-pressed="true">Total</button><button type="button" class="view-pill" data-view="yearly" aria-pressed="false">By year</button></div></div>${historySwitch(row)}<p class="board-readout">${readoutLine(row, cpiPercent)}</p><div class="board-plot"><div class="board-legend">${legendHtml(chart.legend)}</div><div class="chart-sizes"><div class="board-crosshair" hidden aria-hidden="true"></div>${boardFigure(row, cpi, 360, events)}${boardFigure(row, cpi, 720, events)}</div></div></div>`
     : "";
   const href = SECTION_HREF[row.series.section] ?? "/";
   const sectionLabel = row.group === "ai" ? "All AI prices" : row.group === "housing" ? "Housing charts" : "Household prices";
   const share = `<button type="button" class="board-share">↗ Share</button>`;
   const titleClass = studio ? "studio-headline" : "drawer-headline";
   return `<p class="${titleClass}">${escapeHtml(headline)}</p><p class="drawer-compare">${escapeHtml(compare)}</p>${noteHtml}${charts}<p class="drawer-foot">${escapeHtml(footerLine(row, cpi))}</p><p class="drawer-more"><a href="${escapeHtml(href)}">${escapeHtml(sectionLabel)}</a>${share}</p>`;
+}
+
+function historySwitch(row: BoardRow): string {
+  const history = row.history;
+  if (!history) return "";
+  return `<div class="history-pills" role="group" aria-label="History length"><button type="button" class="view-pill" data-history="host" aria-pressed="true">${escapeHtml(history.hostLabel)}</button><button type="button" class="view-pill" data-history="long" aria-pressed="false">${escapeHtml(history.historyLabel)}</button></div><p class="history-measure" hidden>${escapeHtml(history.measure)}</p>`;
 }
 
 function namedSeries(row: BoardRow): Series {

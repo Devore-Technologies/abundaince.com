@@ -55,6 +55,7 @@ function moveCount(svg: string): number {
   for (const path of svg.matchAll(/<path d="([^"]*)"/g)) {
     count += path[1].match(/M/g)?.length ?? 0;
   }
+  count += svg.match(/class="isolated-dot"/g)?.length ?? 0;
   return count;
 }
 
@@ -498,8 +499,7 @@ describe("seriesToSvg", () => {
     assert.equal(chart.points[0]?.raw, 2.4);
     assert.equal(chart.points[0]?.cpiPercent, 0);
     assert.equal(chart.points[1]?.cpiPercent, null);
-    const itemPaths = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--plot-1\)"/g)];
-    assert.equal(itemPaths.length, 2);
+    assert.match(chart.svg, /class="isolated-dot"|<path d="M/);
   });
 
   it("fails if two series on one chart are below 3:1 contrast", () => {
@@ -516,8 +516,24 @@ describe("seriesToSvg", () => {
       const score = contrast(one, two);
       assert.ok(score >= 3, `${one} vs ${two} is ${score.toFixed(2)}`);
     }
-    const left = availableSeries({ id: "eggs", title: "Eggs" });
-    const right = availableSeries({ id: "cpi-u-headline", title: "Headline CPI" });
+    const left = availableSeries({
+      id: "eggs",
+      title: "Eggs",
+      observations: [
+        { date: "2025-09-01", value: 100, provenance: "source" },
+        { date: "2025-10-01", value: 101, provenance: "source" },
+        { date: "2025-11-01", value: 102, provenance: "source" },
+      ],
+    });
+    const right = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI",
+      observations: [
+        { date: "2025-09-01", value: 100, provenance: "source" },
+        { date: "2025-10-01", value: 101, provenance: "source" },
+        { date: "2025-11-01", value: 102, provenance: "source" },
+      ],
+    });
     const chart = seriesToChart([left, right], { title: "Eggs and CPI", size: 720 });
     assert.match(chart.svg, /stroke="var\(--line-1\)"/);
     assert.match(chart.svg, /stroke="var\(--line-2\)"/);

@@ -1,5 +1,6 @@
 export {
   agreeOnOverlap,
+  parseBeaNipaAnnual,
   parseBlsFlatFile,
   parseBlsFootnotes,
   parseBlsSeries,
@@ -29,6 +30,17 @@ export {
   storedDatedValues,
 } from "./fan.ts";
 export { fetchBasket } from "./basket.ts";
+export {
+  BLS_HISTORY_SPECS,
+  CHILDCARE_PCE_CODE,
+  CHILDCARE_PCE_ID,
+  FHFA_ALL_TRANSACTIONS_SPEC,
+  buildChildcarePce,
+  electricityCpiFromFan,
+  fetchChildcarePce,
+  fetchHistorySeries,
+  preserveHistory,
+} from "./history.ts";
 export {
   CENSUS_H5_FOOTNOTES_URL,
   CENSUS_H5_LANDING_URL,

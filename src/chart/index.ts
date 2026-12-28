@@ -317,12 +317,18 @@ export function seriesToChart(input: Series | readonly Series[], options: ChartO
       const dotsOnly = (options.unconnectedIds ?? []).includes(series.id);
       return contiguous(plotted, maxGap)
         .map((segment) => {
+          const radius = compact ? 2.4 : 3.2;
+          if (segment.length === 1) {
+            const point = segment[0];
+            if (!point || compact) return "";
+            return `<circle class="isolated-dot" cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${radius}" fill="${color}"/>`;
+          }
           const commands = segment
             .map((point, pointIndex) => `${pointIndex === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
             .join(" ");
           const dots = showDots || dotsOnly
             ? segment
-                .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${compact ? 2.4 : 3.2}" fill="${color}"/>`)
+                .map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${radius}" fill="${color}"/>`)
                 .join("")
             : "";
           const dashAttr = dash ? ` stroke-dasharray="${dash}"` : "";
@@ -894,6 +900,11 @@ export function miniSparkline(
   const paths = runs
     .filter((run) => run.length > 0)
     .map((run) => {
+      if (run.length === 1) {
+        const point = run[0];
+        if (!point) return "";
+        return `<circle class="isolated-dot" cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${endRadius}" fill="${color}"/>`;
+      }
       const commands = run
         .map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
         .join(" ");

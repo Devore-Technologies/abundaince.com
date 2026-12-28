@@ -27,6 +27,12 @@ const CATEGORY_FILES: Record<string, string> = {
   CUUR0000SEEB03: "cu.data.17.USEducationAndCommunication",
   CUUR0000SEEB01: "cu.data.17.USEducationAndCommunication",
   CUUR0000SS68023: "cu.data.18.USOtherGoodsAndServices",
+  CUUR0000SEHA: "cu.data.12.USHousing",
+  CUUR0000SEHF01: "cu.data.12.USHousing",
+  CUUR0000SETA01: "cu.data.14.USTransportation",
+  CUUR0000SETB01: "cu.data.14.USTransportation",
+  CUUR0000SEFH: "cu.data.11.USFoodBeverage",
+  CUUR0000SEFC: "cu.data.11.USFoodBeverage",
 };
 
 export interface BlsItemSpec {

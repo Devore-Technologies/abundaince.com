@@ -1,0 +1,355 @@
+{
+  "schema_version": 1,
+  "id": "childcare-pce",
+  "title": "Child care (PCE)",
+  "section": "realflation",
+  "description": "BEA chain-type price index for child care (DCHCRG). Annual. Not seasonally adjusted. Not the monthly BLS day-care CPI.",
+  "status": "available",
+  "source_org": "U.S. Bureau of Economic Analysis",
+  "source_url": "https://apps.bea.gov/national/Release/TXT/NipaDataA.txt",
+  "series_id": "DCHCRG",
+  "units": "Index 2017=100",
+  "frequency": "annual",
+  "last_updated": "2026-12-23",
+  "method_notes": "Annual BEA series DCHCRG, copied on 2026-12-28 from the public NIPA annual file https://apps.bea.gov/national/Release/TXT/NipaDataA.txt. Calendar years only. Monthly and quarterly DCHCRG values in other NIPA files are not mixed in. The published 2017 value is 100, so the units are Index 2017=100. Shown as a longer-history view next to the monthly BLS day-care CPI. The two series are not spliced. A year the file skips is stored as null. Earlier stored years are kept when a later refresh omits them. No value is interpolated, carried forward, or estimated. Earlier stored periods are kept when a later refresh omits them.",
+  "estimate": false,
+  "ai_attribution": false,
+  "gap_treatment": "none",
+  "observations": [
+    {
+      "date": "1959-01-01",
+      "value": 7.538,
+      "provenance": "source"
+    },
+    {
+      "date": "1960-01-01",
+      "value": 7.637,
+      "provenance": "source"
+    },
+    {
+      "date": "1961-01-01",
+      "value": 7.694,
+      "provenance": "source"
+    },
+    {
+      "date": "1962-01-01",
+      "value": 7.748,
+      "provenance": "source"
+    },
+    {
+      "date": "1963-01-01",
+      "value": 7.887,
+      "provenance": "source"
+    },
+    {
+      "date": "1964-01-01",
+      "value": 7.945,
+      "provenance": "source"
+    },
+    {
+      "date": "1965-01-01",
+      "value": 8.111,
+      "provenance": "source"
+    },
+    {
+      "date": "1966-01-01",
+      "value": 8.302,
+      "provenance": "source"
+    },
+    {
+      "date": "1967-01-01",
+      "value": 8.498,
+      "provenance": "source"
+    },
+    {
+      "date": "1968-01-01",
+      "value": 8.859,
+      "provenance": "source"
+    },
+    {
+      "date": "1969-01-01",
+      "value": 9.411,
+      "provenance": "source"
+    },
+    {
+      "date": "1970-01-01",
+      "value": 9.742,
+      "provenance": "source"
+    },
+    {
+      "date": "1971-01-01",
+      "value": 10.237,
+      "provenance": "source"
+    },
+    {
+      "date": "1972-01-01",
+      "value": 10.735,
+      "provenance": "source"
+    },
+    {
+      "date": "1973-01-01",
+      "value": 11.321,
+      "provenance": "source"
+    },
+    {
+      "date": "1974-01-01",
+      "value": 12.899,
+      "provenance": "source"
+    },
+    {
+      "date": "1975-01-01",
+      "value": 14.06,
+      "provenance": "source"
+    },
+    {
+      "date": "1976-01-01",
+      "value": 14.894,
+      "provenance": "source"
+    },
+    {
+      "date": "1977-01-01",
+      "value": 15.839,
+      "provenance": "source"
+    },
+    {
+      "date": "1978-01-01",
+      "value": 16.884,
+      "provenance": "source"
+    },
+    {
+      "date": "1979-01-01",
+      "value": 18.537,
+      "provenance": "source"
+    },
+    {
+      "date": "1980-01-01",
+      "value": 20.937,
+      "provenance": "source"
+    },
+    {
+      "date": "1981-01-01",
+      "value": 22.958,
+      "provenance": "source"
+    },
+    {
+      "date": "1982-01-01",
+      "value": 23.962,
+      "provenance": "source"
+    },
+    {
+      "date": "1983-01-01",
+      "value": 24.538,
+      "provenance": "source"
+    },
+    {
+      "date": "1984-01-01",
+      "value": 25.328,
+      "provenance": "source"
+    },
+    {
+      "date": "1985-01-01",
+      "value": 25.932,
+      "provenance": "source"
+    },
+    {
+      "date": "1986-01-01",
+      "value": 26.643,
+      "provenance": "source"
+    },
+    {
+      "date": "1987-01-01",
+      "value": 27.708,
+      "provenance": "source"
+    },
+    {
+      "date": "1988-01-01",
+      "value": 29.636,
+      "provenance": "source"
+    },
+    {
+      "date": "1989-01-01",
+      "value": 31.358,
+      "provenance": "source"
+    },
+    {
+      "date": "1990-01-01",
+      "value": 33.461,
+      "provenance": "source"
+    },
+    {
+      "date": "1991-01-01",
+      "value": 35.689,
+      "provenance": "source"
+    },
+    {
+      "date": "1992-01-01",
+      "value": 37.461,
+      "provenance": "source"
+    },
+    {
+      "date": "1993-01-01",
+      "value": 39.245,
+      "provenance": "source"
+    },
+    {
+      "date": "1994-01-01",
+      "value": 41.262,
+      "provenance": "source"
+    },
+    {
+      "date": "1995-01-01",
+      "value": 42.948,
+      "provenance": "source"
+    },
+    {
+      "date": "1996-01-01",
+      "value": 44.594,
+      "provenance": "source"
+    },
+    {
+      "date": "1997-01-01",
+      "value": 46.28,
+      "provenance": "source"
+    },
+    {
+      "date": "1998-01-01",
+      "value": 48.523,
+      "provenance": "source"
+    },
+    {
+      "date": "1999-01-01",
+      "value": 51.017,
+      "provenance": "source"
+    },
+    {
+      "date": "2000-01-01",
+      "value": 53.81,
+      "provenance": "source"
+    },
+    {
+      "date": "2001-01-01",
+      "value": 56.519,
+      "provenance": "source"
+    },
+    {
+      "date": "2002-01-01",
+      "value": 59.404,
+      "provenance": "source"
+    },
+    {
+      "date": "2003-01-01",
+      "value": 62.102,
+      "provenance": "source"
+    },
+    {
+      "date": "2004-01-01",
+      "value": 64.439,
+      "provenance": "source"
+    },
+    {
+      "date": "2005-01-01",
+      "value": 67.269,
+      "provenance": "source"
+    },
+    {
+      "date": "2006-01-01",
+      "value": 70.949,
+      "provenance": "source"
+    },
+    {
+      "date": "2007-01-01",
+      "value": 74.005,
+      "provenance": "source"
+    },
+    {
+      "date": "2008-01-01",
+      "value": 77.347,
+      "provenance": "source"
+    },
+    {
+      "date": "2009-01-01",
+      "value": 80.185,
+      "provenance": "source"
+    },
+    {
+      "date": "2010-01-01",
+      "value": 82.783,
+      "provenance": "source"
+    },
+    {
+      "date": "2011-01-01",
+      "value": 85.071,
+      "provenance": "source"
+    },
+    {
+      "date": "2012-01-01",
+      "value": 87.168,
+      "provenance": "source"
+    },
+    {
+      "date": "2013-01-01",
+      "value": 89.335,
+      "provenance": "source"
+    },
+    {
+      "date": "2014-01-01",
+      "value": 91.215,
+      "provenance": "source"
+    },
+    {
+      "date": "2015-01-01",
+      "value": 94.829,
+      "provenance": "source"
+    },
+    {
+      "date": "2016-01-01",
+      "value": 97.505,
+      "provenance": "source"
+    },
+    {
+      "date": "2017-01-01",
+      "value": 100,
+      "provenance": "source"
+    },
+    {
+      "date": "2018-01-01",
+      "value": 101.606,
+      "provenance": "source"
+    },
+    {
+      "date": "2019-01-01",
+      "value": 104.44,
+      "provenance": "source"
+    },
+    {
+      "date": "2020-01-01",
+      "value": 107.381,
+      "provenance": "source"
+    },
+    {
+      "date": "2021-01-01",
+      "value": 109.457,
+      "provenance": "source"
+    },
+    {
+      "date": "2022-01-01",
+      "value": 113.737,
+      "provenance": "source"
+    },
+    {
+      "date": "2023-01-01",
+      "value": 120.156,
+      "provenance": "source"
+    },
+    {
+      "date": "2024-01-01",
+      "value": 126.551,
+      "provenance": "source"
+    },
+    {
+      "date": "2025-01-01",
+      "value": 133.322,
+      "provenance": "source"
+    }
+  ]
+}

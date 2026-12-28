@@ -28,7 +28,13 @@ describe("BLS category flat files", () => {
     assert.equal(blsCategoryFile("CUUR0000SEEB03"), "cu.data.17.USEducationAndCommunication");
     assert.equal(blsCategoryFile("CUUR0000SEEB01"), "cu.data.17.USEducationAndCommunication");
     assert.equal(blsCategoryFile("CUUR0000SS68023"), "cu.data.18.USOtherGoodsAndServices");
-    for (const seriesId of ["CUUR0000SEME", "CUUR0000SETE", "CUUR0000SEEB03", "CUUR0000SEEB01", "CUUR0000SS68023"]) {
+    assert.equal(blsCategoryFile("CUUR0000SEHA"), "cu.data.12.USHousing");
+    assert.equal(blsCategoryFile("CUUR0000SEHF01"), "cu.data.12.USHousing");
+    assert.equal(blsCategoryFile("CUUR0000SETA01"), "cu.data.14.USTransportation");
+    assert.equal(blsCategoryFile("CUUR0000SETB01"), "cu.data.14.USTransportation");
+    assert.equal(blsCategoryFile("CUUR0000SEFH"), "cu.data.11.USFoodBeverage");
+    assert.equal(blsCategoryFile("CUUR0000SEFC"), "cu.data.11.USFoodBeverage");
+    for (const seriesId of ["CUUR0000SEME", "CUUR0000SETE", "CUUR0000SEEB03", "CUUR0000SEEB01", "CUUR0000SS68023", "CUUR0000SEHA", "CUUR0000SETA01", "CUUR0000SEFH"]) {
       assert.equal(blsCategoryFile(seriesId).includes("Current"), false, seriesId);
     }
     assert.throws(() => blsCategoryFile("CUUR0000SA0"), /category file/);

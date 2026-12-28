@@ -87,7 +87,9 @@ To refresh headline and core CPI, copy `scripts/fetch-cpi.ts`. It reads the publ
 
 `npm run fetch:meps-ic` reloads the two annual family premium series from the AHRQ / U.S. Census Bureau MEPS-IC private-sector national workbook. Table I.D.1 is the average total family premium. Table I.D.2 is the employee contribution. 2007 is stored as null because MEPS-IC was not fielded that year.
 
-`npm run fetch:fan` reloads the Chart of the Century CPI-U series into `data/fan/chart-of-the-century.json` from the official BLS CPI-U category flat files, from each series’ first published month. When `BLS_API_KEY` is set, the same full history is requested in 20-year API windows starting in 1913. A later refresh keeps stored months the live pull omitted. Unpublished months stay null. Annual averages (M13) are not mixed in.
+`npm run fetch:fan` reloads the Chart of the Century CPI-U series into `data/fan/chart-of-the-century.json` from the official BLS CPI-U category flat files, from each series’ first published month. When `BLS_API_KEY` is set, the same full history is requested in 20-year API windows starting in 1913. A later refresh keeps stored months the live pull omitted. Unpublished months stay null. Annual averages (M13) are not mixed in. The electricity line is also copied into `data/series/electricity-cpi.json` for the longer-history switch on the household electricity chart.
+
+`npm run fetch:history` reloads the longer official counterparts attached to household charts: BLS unadjusted rent, new vehicles, eggs, beef and veal, and gasoline; the FHFA all-transactions house price index (USSTHPI); and BEA’s annual child-care price index (DCHCRG). Electricity reuses the Chart of the Century series. These files are not extra Price Board rows. A later refresh keeps stored periods the live pull omitted. Annual DCHCRG stays annual. Series are never spliced.
 
 ## Fetch CPI
 

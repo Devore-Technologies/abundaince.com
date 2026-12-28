@@ -319,6 +319,34 @@ function footnoteText(footnotes: unknown): string {
     .join("; ");
 }
 
+/**
+ * Annual NIPA underlying-detail rows only. Period must be a calendar year.
+ * Monthly (1959M01) and quarterly (1959Q1) rows are skipped, never converted.
+ */
+export function parseBeaNipaAnnual(text: string, seriesCode: string): DatedValue[] {
+  if (!/^[A-Z0-9]+$/.test(seriesCode)) throw new Error(`BEA series code is invalid: ${seriesCode}`);
+  const lines = text.replaceAll("\r\n", "\n").replaceAll("\r", "\n").split("\n");
+  const rows: DatedValue[] = [];
+  const seen = new Set<string>();
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line.startsWith(`${seriesCode},`)) continue;
+    if (/^[A-Z0-9]+,\d{4}[MQ]\d{1,2},/.test(line)) continue;
+    const match = /^([A-Z0-9]+),(\d{4}),(.*)$/.exec(line);
+    if (!match) throw new Error(`BEA NIPA annual row is invalid: ${line}`);
+    if (match[1] !== seriesCode) continue;
+    const date = `${match[2]}-01-01`;
+    if (!isIsoDate(date)) throw new Error(`BEA NIPA year is invalid: ${match[2]}`);
+    if (seen.has(date)) throw new Error(`BEA NIPA duplicate year ${match[2]} for ${seriesCode}`);
+    seen.add(date);
+    let cell = match[3].trim();
+    if (cell.startsWith('"') && cell.endsWith('"')) cell = cell.slice(1, -1);
+    rows.push({ date, value: parseSourceNumber(cell.replaceAll(",", "").trim()) });
+  }
+  if (rows.length === 0) throw new Error(`BEA NIPA annual file has no rows for ${seriesCode}`);
+  return rows.sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0));
+}
+
 function parseSourceNumber(raw: string): number | null {
   if (raw === "" || raw === ".") return null;
   const value = Number(raw);

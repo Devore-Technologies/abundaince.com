@@ -100,7 +100,8 @@ describe("MEPS-IC family premiums", () => {
       (count, match) => count + (match[1].match(/M/g)?.length ?? 0),
       0,
     );
-    assert.ok(moves >= 2, `2007 gap should break the line, got ${moves} path moves`);
+    const dots = chart.svg.match(/class="isolated-dot"/g)?.length ?? 0;
+    assert.ok(moves + dots >= 2, `2007 gap should break the line, got ${moves} path moves and ${dots} dots`);
   });
 });
 

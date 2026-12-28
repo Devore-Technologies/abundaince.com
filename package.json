@@ -15,6 +15,7 @@
     "fetch:meps-ic": "node --experimental-strip-types scripts/fetch-meps-ic.ts",
     "fetch:fan": "node --experimental-strip-types scripts/fetch-fan.ts",
     "fetch:housing": "node --experimental-strip-types scripts/fetch-housing.ts",
+    "fetch:history": "node --experimental-strip-types scripts/fetch-history.ts",
     "fetch:ai": "node --experimental-strip-types scripts/fetch-ai.ts",
     "derive:llm": "node --experimental-strip-types scripts/derive-llm.ts",
     "fetch:llm": "node --experimental-strip-types scripts/refresh-llm.ts",

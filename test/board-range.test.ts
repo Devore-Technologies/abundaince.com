@@ -285,7 +285,7 @@ describe("board range helpers", () => {
     assert.match(svg, /ChatGPT '22|GPT '22/);
     assert.equal(svg.includes("Tariffs"), false);
     assert.match(svg, /class="event-mark"/);
-    assert.match(svg, /<path d="M/);
+    assert.match(svg, /<path d="M|class="isolated-dot"/);
   });
 });
 

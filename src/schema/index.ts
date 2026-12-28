@@ -6,6 +6,14 @@ export type SectionId = (typeof SECTION_IDS)[number];
 
 export { FAN_SPECS, FAN_WINDOWS, HEADLINE_ID, SMARTPHONES_ID, WINDOW_START } from "./fan.ts";
 export type { FanSpec, FanWindow } from "./fan.ts";
+export {
+  HISTORY_ATTACHMENTS,
+  dedicatedHistoryIds,
+  historyForHost,
+  hostsForHistory,
+  isDedicatedHistory,
+} from "./history.ts";
+export type { HistoryAttachment } from "./history.ts";
 
 export const FREQUENCIES = ["daily", "weekly", "monthly", "quarterly", "annual", "irregular"] as const;
 
