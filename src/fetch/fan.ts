@@ -69,11 +69,15 @@ export function mergeFanRows(windows: readonly DatedValue[][]): DatedValue[] {
   return [...map.values()].sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0));
 }
 
-/** Fresh rows win on overlap. Stored rows fill dates the live pull omitted. */
+/** Fresh published values win on overlap. A fresh null does not erase a stored published value. */
 export function mergePreservingHistory(fresh: readonly DatedValue[], stored: readonly DatedValue[] = []): DatedValue[] {
   const map = new Map<string, DatedValue>();
   for (const row of stored) map.set(row.date, copyDated(row));
-  for (const row of fresh) map.set(row.date, copyDated(row));
+  for (const row of fresh) {
+    const previous = map.get(row.date);
+    if (row.value === null && previous && previous.value !== null) continue;
+    map.set(row.date, copyDated(row));
+  }
   return [...map.values()].sort((left, right) => (left.date < right.date ? -1 : left.date > right.date ? 1 : 0));
 }
 

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { longRunInflation, type LongRunInflation } from "../benchmark.ts";
-import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, firstPublished, frontierLeadersToChart, frontierToChart, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
+import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, firstPublished, frontierLeadersToChart, frontierToChart, LONG_RUN_ID, longRunCitation, matchingCpi, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
 import { ADA_BADGE } from "../llm/frontier-leaders.ts";
 import type { FrontierFile, FrontierLeadersFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
@@ -663,10 +663,14 @@ function historyReachLink(series: Series, byId: Map<string, Series>): string {
   const history = byId.get(attachment.id);
   if (!history || history.status !== "available") return "";
   const first = firstPublished(history);
+  const hostFirst = firstPublished(series);
   const year = first?.date.slice(0, 4) ?? "";
-  const label = year
-    ? `Longer ${attachment.historyLabel.toLowerCase()} history from ${year}`
-    : `Longer ${attachment.historyLabel.toLowerCase()} history`;
+  const sameStart = Boolean(hostFirst && first && hostFirst.date.slice(0, 7) === first.date.slice(0, 7));
+  const label = sameStart
+    ? (year ? `Unadjusted series from ${year}` : "Unadjusted series")
+    : year
+      ? `Longer ${attachment.historyLabel.toLowerCase()} history from ${year}`
+      : `Longer ${attachment.historyLabel.toLowerCase()} history`;
   return `<p class="history-reach"><a href="/series/${escapeHtml(history.id)}/">${escapeHtml(label)}</a></p>`;
 }
 
@@ -691,12 +695,8 @@ function historyView(host: Series, byId: Map<string, Series>, reference: Series 
     return `<section class="history-view" aria-label="${escapeHtml(heading)}"><h2>${escapeHtml(heading)}</h2><p class="caption">${escapeHtml(attachment.measure)} The unadjusted series is already compared on this page. The two series are not spliced.</p><p class="history-reach"><a href="/series/${escapeHtml(history.id)}/">${year ? `Open unadjusted headline CPI from ${year}` : "Open unadjusted headline CPI"}</a></p></section>`;
   }
   const from = laterStart(history, cpi);
-  const freq = history.frequency === "annual"
-    ? " Years stay years."
-    : history.frequency === "quarterly"
-      ? " Quarters stay quarters."
-      : "";
-  return `<section class="history-view" aria-label="${escapeHtml(heading)}"><h2>${escapeHtml(heading)}</h2><p class="caption">${escapeHtml(attachment.measure)} Compared with headline CPI over the same span.${freq} The two series are not spliced.</p>${responsiveFigure([history, cpi], { transform: "index100", from, overlay: true, title: `${history.title} vs headline CPI` }, [history, cpi], "index100", reference, indexCaption(from))}<p class="caption">Source: ${escapeHtml(history.source_org)}. ${escapeHtml(history.units)}. Updated ${escapeHtml(history.last_updated)}. <a href="/series/${escapeHtml(history.id)}/">Open this series</a></p></section>`;
+  const partner = matchingCpi(cpi, history.frequency);
+  return `<section class="history-view" aria-label="${escapeHtml(heading)}"><h2>${escapeHtml(heading)}</h2><p class="caption">${escapeHtml(attachment.measure)} Compared with headline CPI over the same span. The two series are not spliced.</p>${responsiveFigure([history, partner], { transform: "index100", from, overlay: true, title: `${history.title} vs headline CPI` }, [history, partner], "index100", reference, indexCaption(from))}<p class="caption">Source: ${escapeHtml(history.source_org)}. ${escapeHtml(history.units)}. Updated ${escapeHtml(history.last_updated)}. <a href="/series/${escapeHtml(history.id)}/">Open this series</a></p></section>`;
 }
 
 function logMultiple(series: Series, reference: Series | undefined, domain: { min: number; max: number } | undefined): string {

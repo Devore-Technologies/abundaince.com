@@ -27,6 +27,7 @@ export const EVENT_MIN_GAP = 8;
 export const EVENT_TIER_GAP = 16;
 export const EVENT_TOP = 54;
 const EVENT_TIERS = [0, 1, 2] as const;
+const EVENT_MARKER_PAD = 3;
 
 function labelWidth(label: string): number {
   return Math.max(label.length * EVENT_FONT * EVENT_EM, 24);
@@ -93,6 +94,19 @@ function yOfTier(frame: EventFrame, tier: PlacedEvent["tier"]): number {
   return frame.top - 6 - EVENT_TIER_GAP * tier;
 }
 
+function markerHitsBox(markerX: number, box: { left: number; right: number }, selfX: number): boolean {
+  if (Math.abs(markerX - selfX) < 0.51) return false;
+  return markerX > box.left - EVENT_MARKER_PAD && markerX < box.right + EVENT_MARKER_PAD;
+}
+
+function otherMarkerHits(
+  box: { left: number; right: number },
+  selfX: number,
+  visible: readonly { x: number }[],
+): boolean {
+  return visible.some((event) => markerHitsBox(event.x, box, selfX));
+}
+
 function greedyPlace(
   visible: readonly (ChartEvent & { x: number })[],
   frame: EventFrame,
@@ -111,6 +125,7 @@ function greedyPlace(
           const box = boxFor(event.x, label, anchor);
           if (box.left < 1 || box.right > frame.width - 1) continue;
           if (occupied.some((other) => other.tier === tier && box.left < other.right + EVENT_MIN_GAP && other.left < box.right + EVENT_MIN_GAP)) continue;
+          if (otherMarkerHits(box, event.x, visible)) continue;
           const candidate: PlacedEvent = { x: event.x, y: yOfTier(frame, tier), label, anchor, tier, hidden: false };
           if (eventBox(candidate).top < 1) continue;
           chosen = candidate;
@@ -134,7 +149,8 @@ function searchPlace(
   const placed: PlacedEvent[] = [];
   const fit = (candidate: PlacedEvent): boolean => {
     if (!eventFitsFrame(candidate, frame.width)) return false;
-    return !placed.some((other) => placementConflict(other, candidate));
+    if (placed.some((other) => placementConflict(other, candidate))) return false;
+    return !otherMarkerHits(eventBox(candidate), candidate.x, visible);
   };
   const walk = (index: number): boolean => {
     if (index >= visible.length) return true;

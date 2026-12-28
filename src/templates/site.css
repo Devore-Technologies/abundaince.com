@@ -3707,13 +3707,15 @@ body.board footer {
   line-height: 1.35;
 }
 
-.century-load-error {
+.century-load-error,
+.history-load-error {
   margin: 0 0 0.4rem;
   color: var(--ink);
   font-size: 0.82rem;
 }
 
-.century-retry {
+.century-retry,
+.history-retry {
   margin-left: 0.35rem;
   min-height: 44px;
   padding: 0 0.6rem;

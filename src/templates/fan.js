@@ -60,7 +60,7 @@
   }
 
   function loadErrorNode() {
-    return root.querySelector(".century-window[data-window='max'] .century-load-error");
+    return root.querySelector(".century-load-error");
   }
 
   function hideLoadError() {
@@ -269,6 +269,7 @@
         go();
       }).catch(() => {
         if (wantedWindow !== "max") return;
+        go();
         showLoadError();
       });
       return;

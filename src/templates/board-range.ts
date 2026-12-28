@@ -1,6 +1,6 @@
 /** Timeframe presets and yearly bars for the Price Board. */
 
-import { firstPublished, lastPublished, nearestPublished, publishedBase } from "../chart/index.ts";
+import { firstPublished, lastPublished, matchingCpi, nearestPublished, publishedBase } from "../chart/index.ts";
 import type { Series } from "../schema/index.ts";
 import { addMonths, monthIndex } from "../schema/index.ts";
 import { formatMagnitude, percentChange, type SinceBase } from "./stats.ts";
@@ -418,6 +418,7 @@ export function alignedItemCpi(
 ): { startDate: string; endDate: string; itemPercent: number; cpiPercent: number } | null {
   const change = changeFromRange(item, from);
   if (!change) return null;
+  const cpiMatched = matchingCpi(cpi, item.frequency);
   const points = item.observations.filter((observation) => (
     observation.value !== null
     && observation.date >= change.startDate
@@ -426,7 +427,7 @@ export function alignedItemCpi(
   for (let index = points.length - 1; index >= 0; index -= 1) {
     const at = points[index];
     if (!at) continue;
-    const cpiPercent = cpiChangeAt(cpi, change.startDate, at.date);
+    const cpiPercent = cpiChangeAt(cpiMatched, change.startDate, at.date);
     if (cpiPercent === null) continue;
     return {
       startDate: change.startDate,

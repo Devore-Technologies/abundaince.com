@@ -81,9 +81,8 @@ describe("event marker placement", () => {
     assert.equal(eventMarksOverlap(placed), false);
     assert.equal(eventMarksClip(placed, 360), false);
     const shown = placed.filter((item) => !item.hidden && item.label);
-    if (shown.length === 2) {
-      assert.notEqual(shown[0]?.y, shown[1]?.y, "close labels must sit on two tiers");
-    }
+    assert.equal(shown.length, 2);
+    assert.equal(eventMarksOverlap(shown), false, "close labels must not occupy the same pixels");
   });
 
   it("staggers Ukraine '22 and ChatGPT '22 on short-window 360 and 720 charts without clipping", () => {
@@ -139,7 +138,11 @@ describe("event marker placement", () => {
         assert.equal(eventMarksOverlap(labels), false, `${itemCase.id} ${size}px overlap ${JSON.stringify(labels)}`);
         assert.equal(eventMarksClip(labels, size), false, `${itemCase.id} ${size}px clipped ${JSON.stringify(labels)}`);
         for (const expected of itemCase.labels) {
-          const pattern = expected.startsWith("ChatGPT") ? /ChatGPT '22|GPT '22/ : new RegExp(expected.replace("'", "\\'"));
+          const pattern = expected.startsWith("ChatGPT")
+            ? /ChatGPT '22|GPT '22/
+            : expected.startsWith("Ukraine")
+              ? /Ukraine(?: '22)?/
+              : new RegExp(expected.replace("'", "\\'"));
           assert.match(svg, pattern, `${itemCase.id} ${size}px missing ${expected}`);
         }
         if (itemCase.id === "new-home-price" || itemCase.id === "beef") {

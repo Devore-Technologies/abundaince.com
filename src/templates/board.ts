@@ -254,6 +254,8 @@ export function boardHistoryMeta(hostId: string, byId: Map<string, Series>): Boa
 
 export function endLabelName(name: string): string {
   if (/official cpi/i.test(name)) return "CPI";
+  if (/headline cpi/i.test(name)) return "CPI";
+  if (/household income/i.test(name)) return "Income";
   if (/ground beef/i.test(name)) return "Beef";
   if (/new-home/i.test(name)) return "Homes";
   if (/mortgage/i.test(name)) return "Mortgage";
@@ -592,7 +594,7 @@ function chartCard(row: BoardRow, cpi: Series | undefined, studio: boolean): str
 function historySwitch(row: BoardRow): string {
   const history = row.history;
   if (!history) return "";
-  return `<div class="history-pills" role="group" aria-label="History length"><button type="button" class="view-pill" data-history="host" aria-pressed="true">${escapeHtml(history.hostLabel)}</button><button type="button" class="view-pill" data-history="long" aria-pressed="false">${escapeHtml(history.historyLabel)}</button></div><p class="history-measure" hidden>${escapeHtml(history.measure)}</p>`;
+  return `<div class="history-pills" role="group" aria-label="History length"><button type="button" class="view-pill" data-history="host" aria-pressed="true">${escapeHtml(history.hostLabel)}</button><button type="button" class="view-pill" data-history="long" aria-pressed="false">${escapeHtml(history.historyLabel)}</button></div><p class="history-measure" hidden>${escapeHtml(history.measure)}</p><p class="history-load-error" hidden>Longer history did not load. <button type="button" class="history-retry">Try again</button></p>`;
 }
 
 function namedSeries(row: BoardRow): Series {
