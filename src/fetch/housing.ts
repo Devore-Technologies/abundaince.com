@@ -149,19 +149,20 @@ export function extendHouseholdIncome(
   if (fredFirst === null) return fred;
   const censusExtra = census ? censusRowsBefore(census.rows, fredFirst) : [];
   const storedExtra = storedDatedBefore(stored, fredFirst);
-  const extra = censusExtra.length > 0 ? censusExtra : storedExtra;
+  const extra = mergeDated(storedExtra, censusExtra);
   if (extra.length === 0) return fred;
   const merged = insertSkippedPeriods(
     mergeDated(extra, fred.observations.map(observationToDated)),
     "annual",
   );
-  const usedNotes = census
-    ? footnoteTextFor(
-        [...new Set(census.rows.filter((row) => row.year < fredFirst).flatMap((row) => row.footnoteIds))],
-        census.footnotes,
-      )
-    : [];
-  const censusCite = census
+  const footnoteIds = [
+    ...new Set([
+      ...(census?.rows.filter((row) => row.year < fredFirst).flatMap((row) => row.footnoteIds) ?? []),
+      ...footnoteIdsFromNotes(extra),
+    ]),
+  ];
+  const usedNotes = footnoteTextFor(footnoteIds, census?.footnotes ?? new Map());
+  const censusCite = censusExtra.length > 0
     ? `Years ${extra[0]?.date.slice(0, 4)}–${fredFirst - 1} are the All Races current-dollar median from Census table H-5 (${CENSUS_H5_URL}), retrieved ${retrieved}.`
     : `Years before ${fredFirst} are stored Census table H-5 current-dollar medians kept because the live H-5 workbook was not read.`;
   const overlapNote =
@@ -171,6 +172,7 @@ export function extendHouseholdIncome(
     : `Census methodology footnotes: ${CENSUS_H5_FOOTNOTES_URL}.`;
   return {
     ...fred,
+    last_updated: latestDate(fred.last_updated, stored?.last_updated ?? "", census?.lastUpdated ?? ""),
     source_url: CENSUS_H5_LANDING_URL,
     method_notes: [
       censusCite,
@@ -214,7 +216,11 @@ function observationToDated(observation: Observation): DatedValue {
 function mergeDated(left: readonly DatedValue[], right: readonly DatedValue[]): DatedValue[] {
   const map = new Map<string, DatedValue>();
   for (const row of left) map.set(row.date, { date: row.date, value: row.value, ...(row.note ? { note: row.note } : {}) });
-  for (const row of right) map.set(row.date, { date: row.date, value: row.value, ...(row.note ? { note: row.note } : {}) });
+  for (const row of right) {
+    const previous = map.get(row.date);
+    const note = row.note || previous?.note;
+    map.set(row.date, { date: row.date, value: row.value, ...(note ? { note } : {}) });
+  }
   return [...map.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 
@@ -238,7 +244,20 @@ function lastPublishedInMonth(series: Series): Map<string, number> {
 }
 
 function laterDate(left: string, right: string): string {
-  return left > right ? left : right;
+  return latestDate(left, right);
+}
+
+function latestDate(...dates: string[]): string {
+  const valid = dates.filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+  return valid.at(-1) ?? dates.find(Boolean) ?? "";
+}
+
+function footnoteIdsFromNotes(rows: readonly DatedValue[]): number[] {
+  const ids: number[] = [];
+  for (const row of rows) {
+    for (const match of (row.note ?? "").matchAll(/\((\d+)\)/g)) ids.push(Number(match[1]));
+  }
+  return ids;
 }
 
 function derivedSeries(input: {

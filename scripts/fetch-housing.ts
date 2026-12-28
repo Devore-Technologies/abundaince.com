@@ -1,17 +1,12 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { fetchHousing } from "../src/fetch/index.ts";
+import { fetchHousing, readStoredJson } from "../src/fetch/index.ts";
 import type { Series } from "../src/schema/index.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
 const directory = path.join(process.cwd(), "data", "series");
 const incomePath = path.join(directory, "household-income.json");
-let storedIncome: Series | undefined;
-try {
-  storedIncome = JSON.parse(await readFile(incomePath, "utf8")) as Series;
-} catch {
-  storedIncome = undefined;
-}
+const storedIncome = await readStoredJson<Series>(incomePath);
 
 const seriesList = await fetchHousing(new Date().toISOString().slice(0, 10), storedIncome);
 let failed = false;

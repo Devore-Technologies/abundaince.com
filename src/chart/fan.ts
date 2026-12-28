@@ -265,6 +265,15 @@ const MOBILE_NAMES: Record<string, string> = {
   smartphones: "Phones",
 };
 
+const MAX_MOBILE_NAMES: Record<string, string> = {
+  ...MOBILE_NAMES,
+  "hospital-services": "Hosp.",
+  "motor-vehicle-insurance": "Cars",
+  "college-tuition": "College",
+  shelter: "Shelter",
+  "computer-software": "Soft.",
+};
+
 export function labelsOverlap(labels: readonly PlacedLabel[], minGap: number): boolean {
   const ordered = [...labels].sort((left, right) => left.y - right.y);
   for (let index = 1; index < ordered.length; index += 1) {
@@ -339,11 +348,16 @@ export function fanStroke(group: FanLine["group"]): { color: string; dash: strin
   return { color: CPI, dash: CPI_DASH };
 }
 
+export const FAN_SIZES = [360, 720, 1100] as const;
+export type FanSize = (typeof FAN_SIZES)[number];
+
 export function endLabelText(line: FanLine, compact: boolean, window: FanWindow = "2000"): string {
-  const name = compact ? (MOBILE_NAMES[line.id] ?? line.shortLabel) : line.shortLabel;
+  const names = compact && window === "max" ? MAX_MOBILE_NAMES : MOBILE_NAMES;
+  const name = compact ? (names[line.id] ?? line.shortLabel) : line.shortLabel;
   const percent = formatSignedPercent(line.endPercent);
-  const startTag = window === "max" ? ` ${shortYearLabel(line.startDate)}` : "";
+  const startTag = window === "max" && !compact ? ` ${shortYearLabel(line.startDate)}` : "";
   if (line.group === "cpi") return `${name} ${percent}${startTag}`;
+  if (compact && window === "max") return `${name} ${percent}`;
   const mark = line.group === "faster" ? "▲" : "▼";
   return `${name} ${mark} ${percent}${startTag}`;
 }
@@ -368,14 +382,35 @@ export function loadFanCatalog(): FanCatalog {
   return JSON.parse(readFileSync(catalogPath, "utf8")) as FanCatalog;
 }
 
-export function fanChart(catalog: FanCatalog, window: FanWindow, size: 360 | 1100): FanChartResult {
+function fanFrame(size: FanSize, logScale: boolean, neededRight: number): { width: number; height: number; left: number; right: number; top: number; bottom: number } {
+  if (size === 360) {
+    const left = 40;
+    const minPlot = logScale ? 180 : 120;
+    const right = Math.min(Math.max(neededRight, 96), 360 - left - minPlot);
+    return { width: 360, height: 280, left, right, top: 10, bottom: 36 };
+  }
+  if (size === 720) {
+    const left = logScale ? 52 : 48;
+    const minPlot = logScale ? 420 : 360;
+    const right = Math.min(Math.max(neededRight, 120), 720 - left - minPlot);
+    return { width: 720, height: 360, left, right, top: 12, bottom: 38 };
+  }
+  const left = logScale ? 56 : 54;
+  const minPlot = logScale ? 640 : 560;
+  const right = Math.min(Math.max(neededRight, 160), 1100 - left - minPlot);
+  return { width: 1100, height: 520, left, right, top: 14, bottom: 40 };
+}
+
+export function fanChart(catalog: FanCatalog, window: FanWindow, size: FanSize): FanChartResult {
   const lines = fanLines(catalog, window);
   const compact = size === 360;
+  const tight = size !== 1100;
   const logScale = window === "max";
   const labeled = new Set(compact ? mobileLabeledIds(lines) : lines.map((line) => line.id));
-  const frame = compact
-    ? { width: 360, height: 280, left: logScale ? 48 : 40, right: logScale ? 196 : 174, top: 10, bottom: 36 }
-    : { width: 1100, height: 520, left: logScale ? 64 : 54, right: logScale ? 320 : 270, top: 14, bottom: 40 };
+  const fontSize = compact ? 11 : size === 720 ? 12 : 13;
+  const labelTexts = lines.filter((line) => labeled.has(line.id)).map((line) => endLabelText(line, tight, window));
+  const neededRight = Math.ceil(Math.max(0, ...labelTexts.map((text) => estimateLabelWidth(text, fontSize))) + (compact ? 12 : 16));
+  const frame = fanFrame(size, logScale, neededRight);
   const plotWidth = frame.width - frame.left - frame.right;
   const plotHeight = frame.height - frame.top - frame.bottom;
   const plotRight = frame.width - frame.right;
@@ -395,7 +430,6 @@ export function fanChart(catalog: FanCatalog, window: FanWindow, size: 360 | 110
     if (!(index > 0)) return plotBottom;
     return frame.top + ((Math.log10(y.max) - Math.log10(index)) / (Math.log10(y.max) - Math.log10(y.min))) * plotHeight;
   };
-  const fontSize = compact ? 11 : 13;
   const ticks = logScale ? logIndexTicks(y.min, y.max) : percentTicks(y.min, y.max);
   const grid = ticks
     .map((tick) => {
@@ -415,6 +449,12 @@ export function fanChart(catalog: FanCatalog, window: FanWindow, size: 360 | 110
       const dashAttr = stroke.dash ? ` stroke-dasharray="${stroke.dash}"` : "";
       const segments = pathSegments(line.points)
         .map((segment) => {
+          if (segment.length === 1) {
+            const point = segment[0];
+            if (!point) return "";
+            const radius = compact ? 1.8 : 2.2;
+            return `<circle class="fan-dot" data-series="${escapeXml(line.id)}" cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="${radius}" fill="${stroke.color}"/>`;
+          }
           const commands = segment
             .map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`)
             .join(" ");
@@ -430,12 +470,12 @@ export function fanChart(catalog: FanCatalog, window: FanWindow, size: 360 | 110
       const last = [...line.points].reverse().find((point) => point.value !== null);
       return {
         id: line.id,
-        text: endLabelText(line, compact, window),
+        text: endLabelText(line, tight, window),
         y: last && last.value !== null ? yOf(last.value) : plotBottom,
       };
     });
   const labels = placeEndLabels(labelItems, {
-    minGap: compact ? FAN_MOBILE_GAP : FAN_LABEL_GAP,
+    minGap: compact ? FAN_MOBILE_GAP : size === 720 ? 15 : FAN_LABEL_GAP,
     top: frame.top + 8,
     bottom: plotBottom - 2,
   });

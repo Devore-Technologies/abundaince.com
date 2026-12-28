@@ -3,7 +3,7 @@ import path from "node:path";
 import { renderOgPng } from "../src/brand/og.ts";
 import type { FrontierFile, FrontierLeadersFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
-import { FAN_WINDOWS, fanChart, loadFanCatalog } from "../src/chart/fan.ts";
+import { FAN_SIZES, FAN_WINDOWS, fanChart, loadFanCatalog } from "../src/chart/fan.ts";
 import { basketScript, boardDataFile, boardScript, chartScript, fanScript, renderSite, renderSitemap, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
 import { validateFanCatalog, validateFrontierFile, validateFrontierLeadersFile, validateSeries } from "../src/validate/index.ts";
 
@@ -72,7 +72,7 @@ const fanCatalog = loadFanCatalog();
 const fanCharts: Record<string, { svg: string; payload: ReturnType<typeof fanChart>["payload"] }> = {};
 const fanChartsMax: Record<string, { svg: string; payload: ReturnType<typeof fanChart>["payload"] }> = {};
 for (const window of FAN_WINDOWS) {
-  for (const size of [360, 1100] as const) {
+  for (const size of FAN_SIZES) {
     const drawn = fanChart(fanCatalog, window, size);
     const pack = { svg: drawn.svg, payload: drawn.payload };
     if (window === "max") fanChartsMax[`${window}-${size}`] = pack;

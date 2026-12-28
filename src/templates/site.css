@@ -3627,7 +3627,8 @@ body.board footer {
 }
 
 .fan-line,
-.fan-label {
+.fan-label,
+.fan-dot {
   cursor: pointer;
 }
 
@@ -3642,8 +3643,40 @@ body.board footer {
 
 .fan-line[data-dim="true"],
 .fan-label[data-dim="true"],
-.fan-leader[data-dim="true"] {
+.fan-leader[data-dim="true"],
+.fan-dot[data-dim="true"] {
   opacity: 0.22;
+}
+
+.century-axis-note {
+  margin: 0.35rem 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.century-load-error {
+  margin: 0 0 0.4rem;
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+
+.century-retry {
+  margin-left: 0.35rem;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.century-sizes .size-720 {
+  display: none;
 }
 
 .century-ranks {
@@ -3793,7 +3826,21 @@ body.board footer {
   line-height: 1.4;
 }
 
+@media (min-width: 744px) and (max-width: 799px) {
+  .century-sizes .size-360 {
+    display: none;
+  }
+
+  .century-sizes .size-720 {
+    display: block;
+  }
+}
+
 @media (min-width: 800px) {
+  .century-sizes .size-720 {
+    display: none;
+  }
+
   .century-head {
     flex-direction: row;
     align-items: flex-start;

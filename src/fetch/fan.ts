@@ -94,6 +94,7 @@ export function buildFanSeries(
   retrieved: string,
   source: FanHistorySource,
   stored: readonly DatedValue[] = [],
+  storedLastUpdated = "",
 ): Series {
   const record = catalog.get(spec.seriesId);
   const title = record?.title || spec.title;
@@ -114,7 +115,7 @@ export function buildFanSeries(
     series_id: spec.seriesId,
     units: basePeriod ? `Index ${basePeriod}` : "Index",
     frequency: "monthly",
-    last_updated: lastUpdated,
+    last_updated: laterStamp(lastUpdated, storedLastUpdated),
     method_notes: [
       `Not seasonally adjusted monthly CPI-U series ${spec.seriesId}, ${sourceNote(source, retrieved)}`,
       "Monthly periods only; annual averages (M13) are not mixed into this series.",
@@ -186,6 +187,7 @@ export async function fetchFan(now = new Date(), stored: FanCatalog | null = nul
         retrieved,
         source,
         storedDatedValues(storedById.get(spec.id)),
+        storedById.get(spec.id)?.last_updated ?? "",
       ),
     );
   }
@@ -248,6 +250,11 @@ function sourceNote(source: FanHistorySource, retrieved: string): string {
 
 function copyDated(row: DatedValue): DatedValue {
   return { date: row.date, value: row.value, ...(row.note ? { note: row.note } : {}) };
+}
+
+function laterStamp(left: string, right: string): string {
+  const valid = [left, right].filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+  return valid.at(-1) ?? left;
 }
 
 function readApiSeries(payload: unknown, seriesId: string): DatedValue[] {

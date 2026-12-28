@@ -218,6 +218,103 @@ describe("seriesToSvg", () => {
     assert.ok(Math.abs(gap - (chart.points[1].y - chart.points[2].y)) < 0.2);
   });
 
+  it("indexes a series from its first published value when earlier rows are null", () => {
+    const ratio = availableSeries({
+      id: "price-to-income",
+      title: "Price to income",
+      frequency: "quarterly",
+      observations: [
+        { date: "1963-01-01", value: null, provenance: "derived" },
+        { date: "1966-10-01", value: null, provenance: "derived" },
+        { date: "1967-01-01", value: 3, provenance: "derived" },
+        { date: "1967-04-01", value: 6, provenance: "derived" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI-U",
+      observations: [
+        { date: "1963-01-01", value: 30, provenance: "source" },
+        { date: "1966-10-01", value: 33, provenance: "source" },
+        { date: "1967-01-01", value: 34, provenance: "source" },
+        { date: "1967-04-01", value: 35, provenance: "source" },
+      ],
+    });
+    const chart = seriesToChart([ratio, cpi], {
+      transform: "index100",
+      from: "1963-01-01",
+      overlay: true,
+      size: 360,
+      title: "Price to income vs Headline CPI-U",
+    });
+    const item = chart.points.filter((point) => point.seriesIndex === 0);
+    assert.ok(item.length >= 2, "price-to-income line should plot published ratios");
+    assert.equal(item[0]?.date, "1967-01-01");
+    assert.equal(Math.round(item[0]?.value ?? 0), 100);
+    assert.equal(Math.round(item[1]?.value ?? 0), 200);
+    assert.match(chart.svg, /<path d="M[^"]*L/);
+    assert.equal(ratio.observations[0]?.value, null);
+  });
+
+  it("starts the stored price-to-income overlay at 1967-Q1 and still keeps 1963 null", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const { default: path } = await import("node:path");
+    const ratio = JSON.parse(await readFile(path.join(process.cwd(), "data/series/price-to-income.json"), "utf8")) as ReturnType<typeof availableSeries>;
+    const cpi = JSON.parse(await readFile(path.join(process.cwd(), "data/series/cpi-u-headline.json"), "utf8")) as ReturnType<typeof availableSeries>;
+    assert.equal(ratio.observations.find((row) => row.date === "1963-01-01")?.value, null);
+    const firstPublished = ratio.observations.find((row) => row.value !== null);
+    assert.equal(firstPublished?.date, "1967-01-01");
+    for (const size of [360, 720] as const) {
+      const chart = seriesToChart([ratio, cpi], {
+        transform: "index100",
+        from: ratio.observations[0]?.date,
+        overlay: true,
+        size,
+        title: "Price to income vs Headline CPI-U",
+      });
+      const item = chart.points.filter((point) => point.seriesIndex === 0);
+      assert.ok(item.length > 10, `size ${size} drew ${item.length} price-to-income points`);
+      assert.equal(item[0]?.date, "1967-01-01");
+      assert.equal(Math.round(item[0]?.value ?? 0), 100);
+      assert.match(chart.svg, /<path d="M[^"]*L/);
+    }
+  });
+
+  it("keeps the household income line from crossing the Headline CPI-U label", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const { default: path } = await import("node:path");
+    const income = JSON.parse(await readFile(path.join(process.cwd(), "data/series/household-income.json"), "utf8")) as ReturnType<typeof availableSeries>;
+    const cpi = JSON.parse(await readFile(path.join(process.cwd(), "data/series/cpi-u-headline.json"), "utf8")) as ReturnType<typeof availableSeries>;
+    const from = income.observations.find((row) => row.value !== null)?.date;
+    const chart = seriesToChart([income, { ...cpi, title: "Headline CPI-U" }], {
+      transform: "index100",
+      from,
+      overlay: true,
+      fedTarget: "index",
+      size: 360,
+      title: "Median household income vs Headline CPI-U",
+    });
+    const labels = [...chart.svg.matchAll(/<text class="line-label" x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]*)<\/text>/g)].map((match) => ({
+      x: Number(match[1]),
+      y: Number(match[2]),
+      text: match[3] ?? "",
+    }));
+    const cpiLabel = labels.find((label) => /Headline CPI-U|CPI/.test(label.text));
+    assert.ok(cpiLabel, "CPI line label is missing");
+    const axis = chart.svg.match(/<line class="x-axis" x1="[\d.]+" y1="[\d.]+" x2="([\d.]+)"/);
+    assert.ok(axis);
+    const plotRight = Number(axis[1]);
+    assert.ok(cpiLabel.x > plotRight, `CPI label at x=${cpiLabel.x} sits on the plot (right ${plotRight})`);
+    const incomePath = [...chart.svg.matchAll(/<path d="([^"]*)" fill="none" stroke="var\(--plot-1\)"/g)].flatMap((match) =>
+      [...(match[1] ?? "").matchAll(/[ML]([\d.]+),([\d.]+)/g)].map((pair) => ({ x: Number(pair[1]), y: Number(pair[2]) })),
+    );
+    assert.ok(incomePath.length > 2);
+    const width = cpiLabel.text.length * 12 * 0.64;
+    const box = { left: cpiLabel.x, right: cpiLabel.x + width, top: cpiLabel.y - 12, bottom: cpiLabel.y + 4 };
+    const crossed = incomePath.some((point) => point.x >= box.left && point.x <= box.right && point.y >= box.top && point.y <= box.bottom);
+    assert.equal(crossed, false, "income line crosses the Headline CPI-U label");
+  });
+
   it("indexes each series to its own base when overlaying CPI", () => {
     const prices = availableSeries({
       id: "eggs",

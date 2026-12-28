@@ -120,6 +120,42 @@ describe("household income and price-to-income backfill", () => {
     assert.equal(refreshed.observations.find((row) => row.date === "1984-01-01")?.value, 22421);
   });
 
+  it("keeps stored early years and footnotes when Census returns only part of 1967–1983", () => {
+    const fred = availableSeries({
+      id: "household-income",
+      title: "Median household income",
+      section: "housing",
+      series_id: "MEHOINUSA646N",
+      source_org: "U.S. Census Bureau",
+      last_updated: "2026-12-10",
+      observations: [
+        { date: "1984-01-01", value: 22420, provenance: "source" },
+      ],
+    });
+    const stored = availableSeries({
+      ...fred,
+      last_updated: "2026-12-10",
+      observations: [
+        { date: "1967-01-01", value: 7143, provenance: "source", note: "Census H-5 footnote (12)" },
+        { date: "1968-01-01", value: 7743, provenance: "source" },
+        { date: "1984-01-01", value: 22420, provenance: "source" },
+      ],
+      method_notes: "stored Census table H-5 current-dollar medians. (12) Implementation of a new CPS ASEC processing system.",
+    });
+    const partial = {
+      rows: [{ year: 1968, date: "1968-01-01", value: 7743, footnoteIds: [] as number[], yearLabel: "1968" }],
+      footnotes: new Map<number, string>(),
+      lastUpdated: "2026-09-16",
+    };
+    const merged = extendHouseholdIncome(fred, partial, stored, "2026-12-28");
+    assert.equal(merged.observations.find((row) => row.date === "1967-01-01")?.value, 7143);
+    assert.equal(merged.observations.find((row) => row.date === "1967-01-01")?.note, "Census H-5 footnote (12)");
+    assert.equal(merged.observations.find((row) => row.date === "1968-01-01")?.value, 7743);
+    assert.match(merged.method_notes, /H-5/);
+    assert.match(merged.method_notes, /new CPS ASEC processing system/);
+    assert.equal(merged.last_updated, "2026-12-10");
+  });
+
   it("extends price-to-income to 1967 from published Census home prices and leaves earlier quarters null", () => {
     const income = availableSeries({
       id: "household-income",
@@ -168,5 +204,35 @@ describe("household income and price-to-income backfill", () => {
     assert.ok(q1 && q1.value !== null);
     assert.ok(Math.abs((q1.value ?? 0) - 22300 / 7143) < 1e-12);
     assert.equal(ratio.observations.find((item) => item.date === "1963-01-01")?.value, null);
+  });
+
+  it("names Census H-5 on the visible household-income citation", async () => {
+    const { renderSite } = await import("../src/templates/index.ts");
+    const { readdir } = await import("node:fs/promises");
+    const directory = path.join(process.cwd(), "data", "series");
+    const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+    const seriesList = [];
+    for (const file of files) {
+      seriesList.push(JSON.parse(await readFile(path.join(directory, file), "utf8")));
+    }
+    const page = renderSite(seriesList).find((item) => item.path === "series/household-income/index.html");
+    assert.ok(page);
+    const sources = [...page.html.matchAll(/<p class="source">([\s\S]*?)<\/p>/g)].map((match) => match[1] ?? "");
+    assert.ok(sources.some((line) => /H-5/.test(line)), "series page source line should name Census H-5");
+    const housing = renderSite(seriesList).find((item) => item.path === "housing/index.html");
+    assert.ok(housing);
+    const incomeCard = housing.html.match(/<article class="multiple"><a href="\/series\/household-income\/"[\s\S]*?<\/article>/)?.[0];
+    assert.ok(incomeCard);
+    const housingSources = [...incomeCard.matchAll(/<p class="source">([\s\S]*?)<\/p>/g)].map((match) => match[1] ?? "");
+    assert.ok(housingSources.some((line) => /H-5/.test(line)), `housing card source line should name Census H-5, got ${housingSources[0] ?? "none"}`);
+  });
+});
+
+describe("stored history reads", () => {
+  it("ignores a missing stored file and throws other read errors", async () => {
+    const { readStoredJson } = await import("../src/fetch/index.ts");
+    const missing = await readStoredJson("/tmp/abundaince-does-not-exist-94f0.json");
+    assert.equal(missing, undefined);
+    await assert.rejects(() => readStoredJson("/tmp"), /EISDIR|EACCES|not a file|Unexpected|JSON/);
   });
 });

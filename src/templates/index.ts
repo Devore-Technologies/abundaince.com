@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { longRunInflation, type LongRunInflation } from "../benchmark.ts";
-import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, frontierLeadersToChart, frontierToChart, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
+import { barsToChart, FED_TARGET_ID, FED_URL, fedCitation, firstPublished, frontierLeadersToChart, frontierToChart, LONG_RUN_ID, longRunCitation, percentRange, percentSinceChart, publishedBase, seriesToChart, type ChartLegendItem, type ChartOptions, type ChartResult } from "../chart/index.ts";
 import { ADA_BADGE } from "../llm/frontier-leaders.ts";
 import type { FrontierFile, FrontierLeadersFile } from "../llm/types.ts";
 import type { Series } from "../schema/index.ts";
@@ -615,7 +615,8 @@ function citeControl(series: Series, units = series.units, extra = ""): string {
   const org = series.source_url
     ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
     : escapeHtml(series.source_org);
-  return `<button type="button" class="cite" aria-describedby="${tipId}" aria-expanded="false" aria-label="Citation for ${escapeHtml(series.title)}">i</button><p class="cite-tip" id="${tipId}" role="tooltip">Source: ${org}. Series ID: ${escapeHtml(series.series_id)}. Units: ${escapeHtml(units)}. As of <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${more} <a href="/methodology/">How we measure</a>.</p>`;
+  const h5 = series.id === "household-income" ? " Census table H-5." : "";
+  return `<button type="button" class="cite" aria-describedby="${tipId}" aria-expanded="false" aria-label="Citation for ${escapeHtml(series.title)}">i</button><p class="cite-tip" id="${tipId}" role="tooltip">Source: ${org}. Series ID: ${escapeHtml(series.series_id)}.${h5} Units: ${escapeHtml(units)}. As of <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${more} <a href="/methodology/">How we measure</a>.</p>`;
 }
 
 function csvButton(): string {
@@ -953,10 +954,11 @@ function sourceLine(series: Series, units = series.units, reference?: Series, de
     ? `<a href="${escapeHtml(series.source_url)}">${escapeHtml(series.source_org)}</a>`
     : escapeHtml(series.source_org);
   const stale = reference && isStale(series, reference) ? " Stale." : "";
-  if (dense) return `<p class="source">${org}. ${escapeHtml(series.series_id)}. Updated <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${stale}</p>`;
+  const h5 = series.id === "household-income" ? " Census table H-5." : "";
+  if (dense) return `<p class="source">${org}. ${escapeHtml(series.series_id)}.${h5} Updated <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${stale}</p>`;
   const id = series.series_id ? ` Series ID: ${escapeHtml(series.series_id)}.` : "";
   const frequency = series.frequency ? ` Frequency: ${escapeHtml(series.frequency)}.` : "";
-  return `<p class="source">Source: ${org}.${id} Units: ${escapeHtml(units)}.${frequency} Last updated: <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${stale}</p>`;
+  return `<p class="source">Source: ${org}.${id}${h5} Units: ${escapeHtml(units)}.${frequency} Last updated: <span class="nowrap">${escapeHtml(series.last_updated)}</span>.${stale}</p>`;
 }
 
 function barName(series: Series | undefined, fallback: string): string {
@@ -995,8 +997,8 @@ function formatDay(date: string): string {
 }
 
 function laterStart(left: Series, right: Series): string | undefined {
-  const a = left.observations[0]?.date;
-  const b = right.observations[0]?.date;
+  const a = firstPublished(left)?.date ?? left.observations[0]?.date;
+  const b = firstPublished(right)?.date ?? right.observations[0]?.date;
   if (!a || !b) return undefined;
   const start = a > b ? a : b;
   if (left.frequency === "weekly" || right.frequency === "weekly" || left.frequency === "irregular" || right.frequency === "irregular") {

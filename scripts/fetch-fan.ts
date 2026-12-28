@@ -1,18 +1,14 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchFan } from "../src/fetch/fan.ts";
+import { readStoredJson } from "../src/fetch/stored.ts";
 import type { FanCatalog } from "../src/schema/index.ts";
 import { validateFanCatalog } from "../src/validate/index.ts";
 
 const directory = path.join(process.cwd(), "data", "fan");
 const target = path.join(directory, "chart-of-the-century.json");
 
-let stored: FanCatalog | null = null;
-try {
-  stored = JSON.parse(await readFile(target, "utf8")) as FanCatalog;
-} catch {
-  stored = null;
-}
+const stored = (await readStoredJson<FanCatalog>(target)) ?? null;
 
 const catalog = await fetchFan(new Date(), stored);
 

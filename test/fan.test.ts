@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import {
   FAN_LABEL_GAP,
   FAN_MOBILE_GAP,
+  FAN_SIZES,
   FAN_SPECS,
   FAN_WINDOWS,
   SMARTPHONES_ID,
@@ -250,16 +251,17 @@ describe("fan gaps and labels", () => {
     assert.ok(since2020.labels.some((label) => label.id === SMARTPHONES_ID && /−64\.7%/.test(label.text)));
     assert.equal(fanChart(catalog, "2000", 1100).labels.some((label) => label.id === SMARTPHONES_ID), false);
     for (const window of FAN_WINDOWS) {
-      for (const size of [360, 1100] as const) {
+      for (const size of FAN_SIZES) {
         const drawn = fanChart(catalog, window, size);
-        const fontSize = size === 360 ? 11 : 13;
+        const fontSize = size === 360 ? 11 : size === 720 ? 12 : 13;
+        const minGap = size === 360 ? FAN_MOBILE_GAP : size === 720 ? 15 : FAN_LABEL_GAP;
         assert.equal(
           labelsClip(drawn.labels, { x: drawn.payload.plot.right + 10, fontSize, width: drawn.payload.plot.width }),
           false,
           `${window} ${size}`,
         );
         assert.equal(drawn.svg.includes(`font-size="${fontSize}"`), true);
-        assert.equal(labelsOverlap(drawn.labels, size === 360 ? FAN_MOBILE_GAP : FAN_LABEL_GAP), false, `${window} ${size} overlap`);
+        assert.equal(labelsOverlap(drawn.labels, minGap), false, `${window} ${size} overlap`);
       }
     }
     assert.match(fanChart(catalog, "2000", 360).labels.find((label) => label.id === "hospital-services")?.text ?? "", /Hospital ▲ \+314\.2%/);
@@ -382,5 +384,83 @@ describe("fan homepage section", () => {
     assert.match(source, /fetchFan\(new Date\(\), stored\)/);
     assert.match(fanScript, /fan-charts-max\.js/);
     assert.match(html, /from each series/);
+  });
+
+  it("draws isolated published months as dots and does not connect across gaps", () => {
+    const svg = fanChart(catalog, "max", 1100).svg;
+    const tvs = series("televisions");
+    const beforeMonthly = tvs.observations.filter((row) => row.date < "1966-12-01" && row.value !== null);
+    assert.equal(beforeMonthly.length, 60);
+    assert.equal(tvs.observations.find((row) => row.date === "1950-12-01")?.value !== null, true);
+    const isolatedIds = ["electricity", "motor-vehicle-insurance", "televisions"] as const;
+    let isolated = 0;
+    let dots = 0;
+    for (const id of isolatedIds) {
+      const line = fanLines(catalog, "max").find((item) => item.id === id);
+      assert.ok(line, id);
+      isolated += pathSegments(line.points).filter((segment) => segment.length === 1).length;
+      dots += [...svg.matchAll(new RegExp(`class="fan-dot" data-series="${id}"`, "g"))].length;
+      for (const path of svg.matchAll(new RegExp(`class="fan-line" data-series="${id}" d="([^"]*)"`, "g"))) {
+        assert.match(path[1] ?? "", /L/, `${id} path should connect at least two months`);
+      }
+    }
+    assert.equal(isolated, 227);
+    assert.equal(dots, isolated);
+    assert.ok([...svg.matchAll(/class="fan-dot" data-series="televisions"/g)].length >= 60);
+  });
+
+  it("gives the Max plot most of the chart width on a phone and a tablet-width drawing", () => {
+    const phone = fanChart(catalog, "max", 360);
+    const plotWidth = phone.payload.plot.right - phone.payload.plot.left;
+    assert.ok(plotWidth >= 180, `phone Max plot is ${plotWidth}px of ${phone.payload.plot.width}`);
+    assert.ok(plotWidth / phone.payload.plot.width >= 0.5, `phone Max plot is ${plotWidth} of ${phone.payload.plot.width}`);
+    const tablet = fanChart(catalog, "max", 720);
+    const tabletPlot = tablet.payload.plot.right - tablet.payload.plot.left;
+    assert.equal(tablet.payload.plot.width, 720);
+    assert.ok(tabletPlot >= 420, `tablet Max plot is ${tabletPlot}px`);
+    assert.ok(tabletPlot / 720 >= 0.58, `tablet Max plot is ${tabletPlot} of 720`);
+    assert.match(renderFanChart(), /data-fan-size="720"/);
+    assert.match(stylesheet, /century-sizes[\s\S]*size-720/);
+  });
+
+  it("labels every Max readout value with its start date and compares CPI over the same span", () => {
+    const drawn = fanChart(catalog, "max", 1100);
+    const hospital = drawn.payload.series.find((row) => row.id === "hospital-services");
+    const cpi = drawn.payload.series.find((row) => row.id === "headline-cpi");
+    assert.ok(hospital && cpi);
+    assert.equal(hospital.startDate, "1996-12-01");
+    assert.equal(cpi.startDate, "1913-01-01");
+    const startIndex = drawn.payload.months.indexOf(hospital.startDate);
+    const last = drawn.payload.months.length - 1;
+    assert.ok(startIndex >= 0);
+    const cpiAtStart = cpi.percents[startIndex];
+    const cpiAtEnd = cpi.percents[last];
+    assert.ok(cpiAtStart != null && cpiAtEnd != null);
+    const startIndexValue = 100 * (1 + cpiAtStart / 100);
+    const endIndexValue = 100 * (1 + cpiAtEnd / 100);
+    const sameSpan = (endIndexValue / startIndexValue - 1) * 100;
+    assert.match(fanScript, /from \$\{formatMonth\(item\.startDate\)\}/);
+    assert.match(fanScript, /from \$\{formatMonth\(cpiStartDate\)\}|Official CPI \$\{[^}]*\} from/);
+    assert.match(fanScript, /100 \* \(1 \+ |rebase|sameSpan|item\.startDate/);
+    assert.ok(Math.abs(sameSpan) > 0);
+    assert.notEqual(Math.round(sameSpan * 10) / 10, Math.round(cpiAtEnd * 10) / 10);
+  });
+
+  it("explains Max in plain words and puts the mixed axis next to the chart", async () => {
+    const html = await homeHtml();
+    const century = html.slice(html.indexOf('id="chart-of-the-century"'), html.indexOf('id="where-ai-helps"'));
+    assert.equal(century.includes("Color follows the selected window, not a fixed list."), false);
+    assert.match(century, /rose faster than CPI in this window|Red rose faster/i);
+    assert.match(century, /century-axis-note/);
+    assert.match(century, /×2 means twice|twice the starting price/i);
+    assert.match(century, /−50% means half|half the starting price/i);
+  });
+
+  it("does not apply a late Max load after the user left, and failed loads can retry", () => {
+    assert.match(fanScript, /wantedWindow|pendingWindow|requestedWindow/);
+    assert.match(fanScript, /if \(windowId === "max"\)/);
+    assert.match(fanScript, /maxLoading = null/);
+    assert.match(fanScript, /Try again|Retry|failed to load/i);
+    assert.equal(/loadMaxCharts\(\)\.then\(go\)\.catch\(\(\) => go\(\)\)/.test(fanScript), false);
   });
 });

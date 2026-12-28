@@ -42,5 +42,6 @@ export {
   parseYearLabel,
 } from "./census-h5.ts";
 export { extendHouseholdIncome, fetchHousing, mortgagePayment, priceToIncome, monthlyPrincipalAndInterest } from "./housing.ts";
+export { readStoredJson } from "./stored.ts";
 export { buildEpochSeries, fetchAiSeries, parseCsv } from "./epoch.ts";
 export { buildFrontierFile, fetchFrontierFile, readFrontierUpdated } from "./epoch-frontier.ts";
