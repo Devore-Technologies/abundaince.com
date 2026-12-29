@@ -590,7 +590,7 @@ function chartCard(row: BoardRow, cpi: Series | undefined, studio: boolean): str
     : "";
   const href = SECTION_HREF[row.series.section] ?? "/";
   const sectionLabel = row.group === "ai" ? "All AI prices" : row.group === "housing" ? "Housing charts" : "Household prices";
-  const share = `<button type="button" class="board-share">↗ Share</button>`;
+  const share = `<button type="button" class="board-share">↗ Share</button><button type="button" class="board-share-image" data-share-image="/share/${escapeHtml(row.id)}.png">Share image</button><span class="board-share-status" role="status"></span>`;
   const titleClass = studio ? "studio-headline" : "drawer-headline";
   return `<p class="${titleClass}">${escapeHtml(headline)}</p><p class="drawer-compare">${escapeHtml(compare)}</p>${noteHtml}${charts}<p class="drawer-foot">${escapeHtml(footerLine(row, cpi))}</p><p class="drawer-more"><a href="${escapeHtml(href)}">${escapeHtml(sectionLabel)}</a>${share}</p>`;
 }

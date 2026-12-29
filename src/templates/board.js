@@ -1235,6 +1235,8 @@
       destMore.setAttribute("href", srcMore.getAttribute("href") || destMore.getAttribute("href") || "#");
       destMore.textContent = srcMore.textContent;
     }
+    const destImage = studio.querySelector(".board-share-image");
+    if (destImage && selectedId) destImage.setAttribute("data-share-image", `/share/${selectedId}.png`);
   }
 
   function applyPreview() {
@@ -1454,6 +1456,70 @@
     syncSortUi();
   }
 
+  const shareImageCache = new Map();
+
+  function shareImageUrl(id) {
+    return id ? `/share/${id}.png` : "";
+  }
+
+  function prefetchShareImage(id) {
+    const url = shareImageUrl(id);
+    if (!url || shareImageCache.has(id)) return shareImageCache.get(id) || Promise.resolve(null);
+    const pendingFile = fetch(url)
+      .then((response) => (response.ok ? response.blob() : null))
+      .then((blob) => (blob ? new File([blob], `abundaince-${id}.png`, { type: "image/png" }) : null))
+      .catch(() => null);
+    shareImageCache.set(id, pendingFile);
+    return pendingFile;
+  }
+
+  function shareStatus(button, message) {
+    const host = button.closest(".drawer-more");
+    const status = host ? host.querySelector(".board-share-status") : null;
+    if (!status) return;
+    status.textContent = message;
+    window.setTimeout(() => {
+      if (status.textContent === message) status.textContent = "";
+    }, 2200);
+  }
+
+  async function shareImage(button) {
+    const host = button.closest(".board-studio, .ticker") || board;
+    const id = host.getAttribute("data-id") || "";
+    const url = shareImageUrl(id) || button.getAttribute("data-share-image") || "";
+    const title = host.querySelector(".studio-headline, .drawer-headline")?.textContent.trim() || "Price Board";
+    const filePromise = prefetchShareImage(id);
+    let file = null;
+    try {
+      file = await filePromise;
+    } catch {
+      file = null;
+    }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title, text: `${title} · abundaince.com` });
+        return;
+      } catch (error) {
+        if (error && error.name === "AbortError") return;
+      }
+    }
+    const absolute = new URL(url, location.href).toString();
+    const link = document.createElement("a");
+    link.href = file ? URL.createObjectURL(file) : absolute;
+    link.download = file ? file.name : `abundaince-${id || "chart"}.png`;
+    link.rel = "noopener";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    if (file) {
+      shareStatus(button, "Image saved");
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1500);
+      return;
+    }
+    window.open(absolute, "_blank", "noopener");
+    shareStatus(button, "Opened image");
+  }
+
   async function shareChart(button) {
     const host = button.closest(".board-studio, .ticker") || board;
     const title = host.querySelector(".studio-headline, .drawer-headline")?.textContent.trim() || "Price Board";
@@ -1523,6 +1589,12 @@
   board.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    const imageBtn = target.closest(".board-share-image");
+    if (imageBtn) {
+      event.preventDefault();
+      shareImage(imageBtn);
+      return;
+    }
     const shareBtn = target.closest(".board-share");
     if (shareBtn) {
       event.preventDefault();
@@ -1560,7 +1632,7 @@
       applyAll();
       return;
     }
-    if (target.closest("a, .chart, .chart-legend, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-wrap, .board-range-label, .board-share, .board-toolbar, .board-search-toggle, .board-controls")) return;
+    if (target.closest("a, .chart, .chart-legend, .view-pill, .board-plot, .board-readout, .board-sort, .board-range-wrap, .board-range-label, .board-share, .board-share-image, .board-share-status, .board-toolbar, .board-search-toggle, .board-controls")) return;
     const button = target.closest(".ticker-toggle");
     if (!button) return;
     const article = button.closest(".ticker");
@@ -1573,6 +1645,7 @@
     const expanded = button.getAttribute("aria-expanded") === "true";
     button.setAttribute("aria-expanded", expanded ? "false" : "true");
     drawer.hidden = expanded;
+    if (!expanded) prefetchShareImage(article?.getAttribute("data-id") || "");
   });
 
   if (typeof desktopQuery.addEventListener === "function") {
