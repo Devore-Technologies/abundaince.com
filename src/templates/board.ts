@@ -272,7 +272,7 @@ export function boardRows(byId: Map<string, Series>): BoardRow[] {
     const series = byId.get(id);
     if (!series || series.status !== "available") continue;
     const from = id === HERO_LLM_ID ? AI_BASE : HOUSEHOLD_BASE;
-    const change = id === HERO_LLM_ID ? llmChange(series, byId.get("cpi-u-headline")) : changeSince(series, from);
+    const change = changeSince(series, from);
     if (!change) continue;
     const group = id === HERO_LLM_ID ? "ai" as const : series.section === "housing" ? "housing" as const : "household" as const;
     const index = isIndexUnits(series.units);
@@ -631,21 +631,6 @@ function legendHtml(items: { label: string; color: string; dash: string; dots: b
     return `<li>${swatch}<span>${escapeHtml(item.label)}</span></li>`;
   }).join("");
   return `<ul class="chart-legend" aria-label="Chart legend">${rows}</ul>`;
-}
-
-function llmChange(llm: Series, cpi: Series | undefined): SinceBase | null {
-  if (!cpi || cpi.status !== "available") return changeSince(llm, AI_BASE);
-  const hero = heroComparison(llm, cpi);
-  if (!hero) return changeSince(llm, AI_BASE);
-  return {
-    id: llm.id,
-    label: llm.title,
-    percent: hero.llmPercent,
-    startDate: hero.llmStartDate,
-    endDate: hero.llmEndDate,
-    start: hero.llmStart,
-    end: hero.llmEnd,
-  };
 }
 
 function priceSubtitle(series: Series, value: number): string {
