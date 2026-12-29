@@ -58,4 +58,4 @@ export {
 export { extendHouseholdIncome, fetchHousing, mortgagePayment, priceToIncome, monthlyPrincipalAndInterest } from "./housing.ts";
 export { readStoredJson } from "./stored.ts";
 export { buildEpochSeries, fetchAiSeries, parseCsv } from "./epoch.ts";
-export { buildFrontierFile, fetchFrontierFile, readFrontierUpdated } from "./epoch-frontier.ts";
+export { buildFrontierFile, fetchFrontierFile, omitMissingPreviousModels, readFrontierUpdated } from "./epoch-frontier.ts";
