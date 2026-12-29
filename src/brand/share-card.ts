@@ -1,6 +1,5 @@
 /** Build-time 4:5 Price Board share cards from published series files. */
 
-import { existsSync } from "node:fs";
 import { Resvg } from "@resvg/resvg-js";
 import {
   firstPublished,
@@ -37,6 +36,7 @@ import {
   WORDMARK_INK,
   markSvg,
 } from "./mark.ts";
+import { measureShareText, shareFonts } from "./font-metrics.ts";
 import { pngSize } from "./og.ts";
 
 /** 4:5 so the card stays readable when X scales it to about 400px wide. */
@@ -48,20 +48,9 @@ export const CPI_SHARE_ID = "cpi-u-headline";
 const CPI_LINE = "#5c6770";
 const GRID = "#e6e5e0";
 const PAD = 48;
-const FONT_SANS_FILES = [
-  "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-  "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-];
-const FONT_MONO_FILES = [
-  "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
-  "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-  "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
-];
-const FONT_SANS = existsSync(FONT_SANS_FILES[0]) ? "Liberation Sans" : "DejaVu Sans";
-const FONT_MONO = existsSync(FONT_MONO_FILES[0]) ? "Liberation Mono" : "DejaVu Sans Mono";
+const PINNED_FONTS = shareFonts();
+const FONT_SANS = PINNED_FONTS.sans;
+const FONT_MONO = PINNED_FONTS.mono;
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const SHARE_NAMES: Record<string, string> = {
@@ -105,12 +94,9 @@ const SHARE_SUBTITLES: Record<string, string> = {
   "health-insurance-premiums-family": "Average yearly premium for a job-based family plan at private-sector firms",
   "health-insurance-employee-share-family": "Average yearly worker share of a job-based family plan at private-sector firms",
   groceries: "Food at home, not restaurant meals",
-  rents: "Rent of a primary residence",
-  eggs: "Grade A large eggs",
   "new-home-price": "Median sale price of new U.S. homes",
-  "fhfa-purchase-only": "Purchase-only repeat sales of U.S. homes",
+  "fhfa-purchase-only": "Based on repeat sales of the same homes",
   "mortgage-payment-median-home": "Estimate for a median new home, 30-year fixed, 20% down, principal and interest only",
-  college: "Tuition and fees, not room and board",
   [CPI_SHARE_ID]: "U.S. consumer prices",
 };
 
@@ -170,37 +156,27 @@ export function shareImageUrl(id: string): string {
 }
 
 export function shareFontFiles(): string[] {
-  return [...FONT_SANS_FILES, ...FONT_MONO_FILES].filter((file) => existsSync(file));
+  return PINNED_FONTS.files;
 }
 
-export function textWidth(text: string, fontSize: number, mono = false): number {
-  if (mono) return text.length * fontSize * 0.62;
-  let width = 0;
-  for (const char of text) {
-    if (char === " ") width += 0.28;
-    else if ("iljtfrI.,:;'|!".includes(char)) width += 0.34;
-    else if ("mwMW@%".includes(char)) width += 0.82;
-    else if ("ABCDEFGHKNOPQRSUVXYZ".includes(char)) width += 0.68;
-    else if ("0123456789$+−▲▼".includes(char)) width += 0.58;
-    else width += 0.54;
-  }
-  return width * fontSize;
+export function textWidth(text: string, fontSize: number, mono = false, weight = 400): number {
+  return measureShareText(text, fontSize, mono, weight);
 }
 
-export function wrapText(text: string, maxWidth: number, fontSize: number, mono = false): string[] {
+export function wrapText(text: string, maxWidth: number, fontSize: number, mono = false, weight = 400): string[] {
   const words = text.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const lines: string[] = [];
   let current = "";
   const pushWord = (word: string) => {
-    if (textWidth(word, fontSize, mono) <= maxWidth) {
+    if (textWidth(word, fontSize, mono, weight) <= maxWidth) {
       current = word;
       return;
     }
     let chunk = "";
     for (const char of word) {
       const next = chunk + char;
-      if (chunk && textWidth(next, fontSize, mono) > maxWidth) {
+      if (chunk && textWidth(next, fontSize, mono, weight) > maxWidth) {
         lines.push(chunk);
         chunk = char;
       } else {
@@ -211,7 +187,7 @@ export function wrapText(text: string, maxWidth: number, fontSize: number, mono 
   };
   for (const word of words) {
     const next = current ? `${current} ${word}` : word;
-    if (!current || textWidth(next, fontSize, mono) <= maxWidth) current = next;
+    if (!current || textWidth(next, fontSize, mono, weight) <= maxWidth) current = next;
     else {
       lines.push(current);
       pushWord(word);
@@ -222,8 +198,8 @@ export function wrapText(text: string, maxWidth: number, fontSize: number, mono 
 }
 
 /** Keep a lone year or unit off its own headline line. */
-export function wrapHeadline(text: string, maxWidth: number, fontSize: number): string[] {
-  const lines = wrapText(text, maxWidth, fontSize);
+export function wrapHeadline(text: string, maxWidth: number, fontSize: number, weight = 700): string[] {
+  const lines = wrapText(text, maxWidth, fontSize, false, weight);
   if (lines.length < 2) return lines;
   const last = lines.at(-1) ?? "";
   const prev = lines.at(-2) ?? "";
@@ -232,7 +208,7 @@ export function wrapHeadline(text: string, maxWidth: number, fontSize: number): 
   if (lastWords.length === 1 && prevWords.length > 1) {
     const moved = prevWords.at(-1) ?? "";
     const nextLast = `${moved} ${last}`.trim();
-    if (moved && textWidth(nextLast, fontSize) <= maxWidth) {
+    if (moved && textWidth(nextLast, fontSize, false, weight) <= maxWidth) {
       lines[lines.length - 2] = prevWords.slice(0, -1).join(" ");
       lines[lines.length - 1] = nextLast;
     }
@@ -241,7 +217,7 @@ export function wrapHeadline(text: string, maxWidth: number, fontSize: number): 
     const words = (lines[index] ?? "").split(/\s+/).filter(Boolean);
     if (words.at(-1) !== "since" || words.length < 2) continue;
     const next = `since ${lines[index + 1] ?? ""}`.trim();
-    if (textWidth(next, fontSize) <= maxWidth) {
+    if (textWidth(next, fontSize, false, weight) <= maxWidth) {
       lines[index] = words.slice(0, -1).join(" ");
       lines[index + 1] = next;
     }
@@ -430,19 +406,19 @@ export function renderShareSvg(card: ShareCardModel): { svg: string; boxes: Text
   const mark = markSvg({ xmlns: false }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
   const contentWidth = SHARE_WIDTH - PAD * 2;
   const headlineSize = 46;
-  const headlineLines = wrapHeadline(card.headline, contentWidth, headlineSize);
-  const subtitleLines = card.subtitle ? wrapHeadline(card.subtitle, contentWidth, 28) : [];
+  const headlineLines = wrapHeadline(card.headline, contentWidth, headlineSize, 700);
+  const subtitleLines = card.subtitle ? wrapHeadline(card.subtitle, contentWidth, 28, 500) : [];
   let y = 128;
   const headlineMarkup = headlineLines.map((line, index) => {
     const top = y + index * 56;
-    boxes.push(boxAt("headline", line, PAD, top, headlineSize));
+    boxes.push(boxAt("headline", line, PAD, top, headlineSize, false, "start", 700));
     const headlineFill = card.index && !card.rate ? (card.cheaper ? ABUNDANCE : SCARCITY) : INK;
     return `<text x="${PAD}" y="${top}" font-family="${FONT_SANS}, sans-serif" font-size="${headlineSize}" font-weight="700" fill="${headlineFill}">${escapeXml(line)}</text>`;
   }).join("");
   y += headlineLines.length * 56;
   const subtitleMarkup = subtitleLines.map((line, index) => {
     const top = y + 6 + index * 34;
-    boxes.push(boxAt("subtitle", line, PAD, top, 28));
+    boxes.push(boxAt("subtitle", line, PAD, top, 28, false, "start", 500));
     return `<text x="${PAD}" y="${top}" font-family="${FONT_SANS}, sans-serif" font-size="28" font-weight="500" fill="${MUTED}">${escapeXml(line)}</text>`;
   }).join("");
   if (subtitleLines.length) y += 6 + subtitleLines.length * 34;
@@ -451,14 +427,14 @@ export function renderShareSvg(card: ShareCardModel): { svg: string; boxes: Text
   let changeMarkup = "";
   if (card.changeLine) {
     const changeY = y + 28;
-    boxes.push(boxAt("change", card.changeLine, PAD, changeY, 34));
+    boxes.push(boxAt("change", card.changeLine, PAD, changeY, 34, false, "start", 700));
     changeMarkup = `<text x="${PAD}" y="${changeY}" font-family="${FONT_SANS}, sans-serif" font-size="34" font-weight="700" fill="${changeColor}">${escapeXml(card.changeLine)}</text>`;
     y = changeY + 12;
   }
   let cpiMarkup = "";
   if (card.cpiLine) {
     const cpiY = y + 28;
-    boxes.push(boxAt("cpi", card.cpiLine, PAD, cpiY, 30));
+    boxes.push(boxAt("cpi", card.cpiLine, PAD, cpiY, 30, false, "start", 600));
     cpiMarkup = `<text x="${PAD}" y="${cpiY}" font-family="${FONT_SANS}, sans-serif" font-size="30" font-weight="600" fill="${CPI_LINE}">${escapeXml(card.cpiLine)}</text>`;
     y = cpiY + 18;
   } else {
@@ -475,8 +451,8 @@ export function renderShareSvg(card: ShareCardModel): { svg: string; boxes: Text
     boxes.push(boxAt(`footer-${index}`, line, PAD, top, 28, true));
     return `<text x="${PAD}" y="${top}" font-family="${FONT_MONO}, monospace" font-size="28" fill="${MUTED}">${escapeXml(line)}</text>`;
   }).join("");
-  boxes.push(boxAt("site", "abundaince.com", SHARE_WIDTH - PAD, 62, 26, false, "end"));
-  boxes.push(boxAt("wordmark", "abundAInce", 108, 64, 32));
+  boxes.push(boxAt("site", "abundaince.com", SHARE_WIDTH - PAD, 62, 26, false, "end", 500));
+  boxes.push(boxAt("wordmark", "abundAInce", 108, 64, 32, false, "start", 700));
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_WIDTH}" height="${SHARE_HEIGHT}" viewBox="0 0 ${SHARE_WIDTH} ${SHARE_HEIGHT}">
@@ -508,7 +484,7 @@ export function renderSharePng(card: ShareCardModel): Buffer {
     background: PAPER,
     font: {
       fontFiles,
-      loadSystemFonts: true,
+      loadSystemFonts: false,
       defaultFontFamily: FONT_SANS,
       sansSerifFamily: FONT_SANS,
       monospaceFamily: FONT_MONO,
@@ -638,7 +614,7 @@ function drawShareChart(
   const labelMarkup = placedLabels.map((item, index) => (
     item.lines.map((line, lineIndex) => {
       const baseline = item.y + 10 + lineIndex * 38;
-      boxes.push(boxAt(`end-${index}-${lineIndex}`, line, labelX, baseline, 30));
+      boxes.push(boxAt(`end-${index}-${lineIndex}`, line, labelX, baseline, 30, false, "start", 700));
       return `<text x="${labelX}" y="${baseline.toFixed(1)}" font-family="${FONT_SANS}, sans-serif" font-size="30" font-weight="700" fill="${item.color}">${escapeXml(line)}</text>`;
     }).join("")
   )).join("");
@@ -741,8 +717,9 @@ function boxAt(
   fontSize: number,
   mono = false,
   anchor: "start" | "end" | "middle" = "start",
+  weight = 400,
 ): TextBox {
-  const width = textWidth(text, fontSize, mono);
+  const width = textWidth(text, fontSize, mono, weight);
   const left = anchor === "end" ? x - width : anchor === "middle" ? x - width / 2 : x;
   return {
     id,
@@ -761,8 +738,8 @@ function formatSignedLabel(value: number): string {
 
 function endLabelLines(name: string, value: string, maxWidth: number): string[] {
   const combined = `${name} ${value}`;
-  if (textWidth(combined, 30) <= maxWidth) return [combined];
-  return [...wrapText(name, maxWidth, 30), value];
+  if (textWidth(combined, 30, false, 700) <= maxWidth) return [combined];
+  return [...wrapText(name, maxWidth, 30, false, 700), value];
 }
 
 function footerLines(
@@ -803,7 +780,7 @@ function shortOrg(org: string): string {
 
 function plainUnits(series: Series, id: string): string {
   if (id === "beef") return "U.S. average price per pound";
-  if (id === "eggs") return "U.S. average price per dozen";
+  if (id === "eggs") return "Grade A large, U.S. average price per dozen";
   if (id === "electricity") return "U.S. average price per kilowatt-hour";
   if (id === "gasoline") return "U.S. average price per gallon";
   if (id === "mortgage-payment-median-home") return "monthly payment";

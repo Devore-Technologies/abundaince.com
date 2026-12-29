@@ -244,7 +244,7 @@ describe("price board share cards", () => {
     assert.equal(college.headline.includes("$"), false);
     assert.equal(college.changeLine, "");
     for (const card of cards) {
-      const lines = wrapHeadline(card.headline, SHARE_WIDTH - 96, 46);
+      const lines = wrapHeadline(card.headline, SHARE_WIDTH - 96, 46, 700);
       assert.equal(lines.some((line) => /\bsince$/.test(line)), false, `${card.id} headline leaves since alone: ${lines.join(" | ")}`);
     }
 
@@ -287,8 +287,13 @@ describe("price board share cards", () => {
     assert.ok(groceries && rents && eggs);
     assert.match(groceries.subtitle, /Food at home/);
     assert.match(groceries.subtitle, /not restaurant meals/);
-    assert.match(rents.subtitle, /primary residence/);
-    assert.match(eggs.subtitle, /Grade A large/);
+    assert.equal(rents.subtitle, "");
+    assert.equal(eggs.subtitle, "");
+    assert.match(eggs.footerLines.join(" "), /Grade A large/);
+    assert.equal(college.subtitle, "");
+    const homes = cards.find((card) => card.id === "fhfa-purchase-only");
+    assert.ok(homes);
+    assert.match(homes.subtitle, /repeat sales of the same homes/);
 
     const cpiChange = changeSince(cpi, "2020-01-01");
     const cpiCard = cards.find((card) => card.id === CPI_SHARE_ID);
@@ -316,8 +321,8 @@ describe("price board share cards", () => {
       assert.match(svg, /20\d\d/);
       assert.equal(svg.includes("because of AI"), false);
       assert.equal(/caused/.test(svg), false);
-      for (const line of wrapHeadline(card.headline, SHARE_WIDTH - 96, 46)) {
-        assert.ok(textWidth(line, 46) <= SHARE_WIDTH - 96, `${card.id} headline line ${line}`);
+      for (const line of wrapHeadline(card.headline, SHARE_WIDTH - 96, 46, 700)) {
+        assert.ok(textWidth(line, 46, false, 700) <= SHARE_WIDTH - 96, `${card.id} headline line ${line}`);
         assert.equal(/^\d{4}$/.test(line), false, `${card.id} headline leaves a year alone: ${line}`);
       }
       for (const line of wrapText(card.sourceLine, SHARE_WIDTH - 96, 28, true)) {
@@ -358,6 +363,38 @@ describe("price board share cards", () => {
     const sourceCard = cards.find((card) => card.id === longestSource.id);
     assert.ok(titleCard && sourceCard);
     assert.match(renderShareSvg(sourceCard).svg, /Source:/);
+  });
+
+  it("keeps rendered card pixels inside a clear margin on every share image", async () => {
+    const series = await loadSeries();
+    const cards = shareCards(series);
+    const margin = 32;
+    for (const card of cards) {
+      const decoded = decodePngRgba(renderSharePng(card));
+      let minX = decoded.width;
+      let minY = decoded.height;
+      let maxX = -1;
+      let maxY = -1;
+      for (let y = 0; y < decoded.height; y += 1) {
+        for (let x = 0; x < decoded.width; x += 1) {
+          const i = (y * decoded.width + x) * 4;
+          const r = decoded.pixels[i] ?? 0;
+          const g = decoded.pixels[i + 1] ?? 0;
+          const b = decoded.pixels[i + 2] ?? 0;
+          if (r < 230 || g < 230 || b < 220) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      assert.ok(maxX >= 0, `${card.id} rendered no ink`);
+      assert.ok(minX >= margin, `${card.id} left margin ${minX}`);
+      assert.ok(minY >= margin, `${card.id} top margin ${minY}`);
+      assert.ok(decoded.width - 1 - maxX >= margin, `${card.id} right margin ${decoded.width - 1 - maxX}`);
+      assert.ok(decoded.height - 1 - maxY >= margin, `${card.id} bottom margin ${decoded.height - 1 - maxY}`);
+    }
   });
 
   it("renders readable PNG text with installed fonts and keeps Oct 2025 as a break", async () => {
