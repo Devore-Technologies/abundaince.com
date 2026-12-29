@@ -68,16 +68,16 @@ const SHARE_NAMES: Record<string, string> = {
   beef: "Ground beef",
   eggs: "Eggs",
   groceries: "Groceries",
-  gasoline: "Gasoline",
+  gasoline: "Regular gasoline",
   electricity: "Electricity",
   "car-insurance": "Car insurance",
-  "home-insurance": "Home insurance",
-  "health-insurance": "Health insurance",
+  "home-insurance": "Renters and household insurance",
+  "health-insurance": "The BLS health insurance index",
   "health-insurance-premiums-family": "Family health insurance",
   "health-insurance-employee-share-family": "Your share of family health insurance",
-  childcare: "Day care",
-  college: "College tuition",
-  "used-cars": "Used cars",
+  childcare: "Day care and preschool",
+  college: "College tuition and fees",
+  "used-cars": "Used cars and trucks",
   "new-cars": "New vehicles",
   rents: "Rent",
   "fhfa-purchase-only": "Home prices",
@@ -88,7 +88,10 @@ const SHARE_NAMES: Record<string, string> = {
 };
 
 const SHARE_END_NAMES: Record<string, string> = {
-  college: "College tuition",
+  college: "Tuition and fees",
+  "health-insurance": "BLS index",
+  "home-insurance": "Contents insurance",
+  gasoline: "Gasoline",
   "health-insurance-premiums-family": "Family premium",
   "health-insurance-employee-share-family": "Your share",
   "new-home-price": "New homes",
@@ -96,12 +99,18 @@ const SHARE_END_NAMES: Record<string, string> = {
 };
 
 const SHARE_SUBTITLES: Record<string, string> = {
-  [HERO_LLM_ID]: "Lowest listed price for GPT-3-level models",
-  "health-insurance-premiums-family": "Yearly premium for a family plan",
-  "health-insurance-employee-share-family": "What a worker pays toward a family plan",
-  "new-home-price": "U.S. median sale price",
-  "fhfa-purchase-only": "Repeat sales of U.S. homes",
-  "mortgage-payment-median-home": "Payment on a median-priced home",
+  [HERO_LLM_ID]: "Cheapest model scoring at least GPT-3 level on a general knowledge test",
+  "health-insurance": "Tracks what insurers keep after paying claims, not premiums",
+  "home-insurance": "Insurance on belongings, not a full homeowner policy",
+  "health-insurance-premiums-family": "Average yearly premium for a job-based family plan at private-sector firms",
+  "health-insurance-employee-share-family": "Average yearly worker share of a job-based family plan at private-sector firms",
+  groceries: "Food at home, not restaurant meals",
+  rents: "Rent of a primary residence",
+  eggs: "Grade A large eggs",
+  "new-home-price": "Median sale price of new U.S. homes",
+  "fhfa-purchase-only": "Purchase-only repeat sales of U.S. homes",
+  "mortgage-payment-median-home": "Estimate for a median new home, 30-year fixed, 20% down, principal and interest only",
+  college: "Tuition and fees, not room and board",
   [CPI_SHARE_ID]: "U.S. consumer prices",
 };
 
@@ -422,7 +431,7 @@ export function renderShareSvg(card: ShareCardModel): { svg: string; boxes: Text
   const contentWidth = SHARE_WIDTH - PAD * 2;
   const headlineSize = 46;
   const headlineLines = wrapHeadline(card.headline, contentWidth, headlineSize);
-  const subtitleLines = card.subtitle ? wrapText(card.subtitle, contentWidth, 28) : [];
+  const subtitleLines = card.subtitle ? wrapHeadline(card.subtitle, contentWidth, 28) : [];
   let y = 128;
   const headlineMarkup = headlineLines.map((line, index) => {
     const top = y + index * 56;
@@ -801,7 +810,7 @@ function plainUnits(series: Series, id: string): string {
   if (id === "health-insurance-premiums-family") return "yearly family premium";
   if (id === "health-insurance-employee-share-family") return "yearly worker share of a family premium";
   if (id === "new-home-price") return "U.S. median price";
-  if (id === HERO_LLM_ID) return "price per 1M tokens";
+  if (id === HERO_LLM_ID) return "blended price per 1M tokens";
   if (id === CPI_SHARE_ID || isIndexUnits(series.units)) return "U.S. price index";
   if (/\$\/year/i.test(series.units)) return "U.S. dollars a year";
   if (UNIT_PHRASE[id]) return `U.S. average price ${UNIT_PHRASE[id]}`;
