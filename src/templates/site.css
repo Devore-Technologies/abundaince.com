@@ -2156,6 +2156,7 @@ html[data-theme="dark"] .view-pill[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper);
   border-color: var(--ink);
+  white-space: nowrap;
 }
 
 .board-share-status {

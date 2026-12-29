@@ -4,6 +4,7 @@ import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { describe, it } from "node:test";
 import {
+  CPI_SHARE_ID,
   SHARE_HEIGHT,
   SHARE_WIDTH,
   boxesCollide,
@@ -12,6 +13,7 @@ import {
   shareCards,
   shareFontFiles,
   textWidth,
+  wrapHeadline,
   wrapText,
 } from "../src/brand/share-card.ts";
 import { pngSize } from "../src/brand/og.ts";
@@ -20,7 +22,7 @@ import { BOARD_IDS, boardRows, formatBoardMoney } from "../src/templates/board.t
 import { alignedItemCpi, isRateSeries } from "../src/templates/board-range.ts";
 import { headlineCpiAnnuals } from "../src/templates/cpi-annual.ts";
 import { boardScript, renderSite } from "../src/templates/index.ts";
-import { formatMagnitude, HERO_LLM_ID } from "../src/templates/stats.ts";
+import { changeSince, formatMagnitude, HERO_LLM_ID } from "../src/templates/stats.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
 async function loadSeries(): Promise<Series[]> {
@@ -120,16 +122,18 @@ function inkCount(pixels: Buffer, width: number, x0: number, y0: number, x1: num
 }
 
 describe("price board share cards", () => {
-  it("builds one 16:9 card per board chart from the same published numbers", async () => {
+  it("builds one 4:5 card per board chart from the same published numbers", async () => {
     const series = await loadSeries();
     const byId = new Map(series.map((item) => [item.id, item]));
     const cpi = byId.get("cpi-u-headline");
     assert.ok(cpi);
     const rows = boardRows(byId);
     const cards = shareCards(series);
-    assert.equal(cards.length, rows.length);
-    assert.deepEqual(cards.map((card) => card.id).sort(), [...BOARD_IDS].filter((id) => rows.some((row) => row.id === id)).sort());
-    assert.equal(SHARE_WIDTH / SHARE_HEIGHT, 16 / 9);
+    const boardCards = cards.filter((card) => card.id !== CPI_SHARE_ID);
+    assert.equal(boardCards.length, rows.length);
+    assert.deepEqual(boardCards.map((card) => card.id).sort(), [...BOARD_IDS].filter((id) => rows.some((row) => row.id === id)).sort());
+    assert.ok(cards.some((card) => card.id === CPI_SHARE_ID));
+    assert.equal(SHARE_WIDTH / SHARE_HEIGHT, 4 / 5);
     assert.ok(shareFontFiles().length > 0, "Liberation or DejaVu fonts must be installed for share cards");
 
     for (const row of rows) {
@@ -144,29 +148,36 @@ describe("price board share cards", () => {
         assert.equal(card.headline.includes("%"), false, row.id);
       } else {
         assert.equal(card.percent, row.change.percent, row.id);
-        assert.match(card.changeLine, /[▲▼]/);
-        assert.match(card.changeLine, /[+\u2212]/);
-        assert.match(card.changeLine, /up|down/);
+        const cue = `${card.headline} ${card.changeLine}`;
+        assert.match(cue, /[▲▼]/);
+        assert.match(cue, /Up|Down|went up|went down/);
+        assert.equal(/\+\d+\.\d% up/.test(cue), false, `${row.id} repeats the direction`);
+        assert.equal(/−\d+\.\d% down/.test(cue), false, `${row.id} repeats the direction`);
       }
       const aligned = alignedItemCpi(row.series, cpi, row.from, headlineCpiAnnuals());
       if (aligned) {
         assert.equal(card.cpiPercent, aligned.cpiPercent, row.id);
         assert.equal(card.cpiEndDate, aligned.endDate, row.id);
         if (row.change.endDate.slice(0, 7) !== aligned.endDate.slice(0, 7)) {
-          assert.match(card.cpiWindowNote, /Overall prices \(CPI\) end/);
+          assert.match(card.cpiLine, /through /);
+          assert.match(card.cpiWindowNote, /through /);
         } else {
           assert.equal(card.cpiWindowNote, "");
+          assert.equal(/through /.test(card.cpiLine), false, row.id);
         }
       }
       if (row.index) {
         assert.match(card.headline, new RegExp(`${formatMagnitude(row.change.percent).replace(".", "\\.")}`));
         assert.equal(card.headline.includes("$"), false, row.id);
+        assert.equal(card.changeLine, "", `${row.id} should not repeat the index headline`);
       } else if (!isRateSeries(row.series)) {
         assert.match(card.headline, new RegExp(formatBoardMoney(row.change.start).replace("$", "\\$")));
         assert.match(card.headline, new RegExp(formatBoardMoney(row.change.end).replace("$", "\\$")));
+        assert.match(card.headline, /went from/);
       }
-      assert.match(card.sourceLine, new RegExp(row.series.source_org.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+      assert.match(card.sourceLine, /Source:/);
       assert.match(card.updatedLine, /Updated /);
+      assert.equal(card.sourceLine.includes("U.S. Bureau of Labor Statistics. Overall prices"), false, row.id);
       const missingOctober = row.series.observations.find((observation) => observation.date.startsWith("2025-10") && observation.value === null);
       if (missingOctober) {
         const plotted = card.itemPoints.find((point) => point.date === missingOctober.date);
@@ -176,31 +187,65 @@ describe("price board share cards", () => {
 
     const beef = cards.find((card) => card.id === "beef");
     assert.ok(beef);
-    assert.equal(beef.headline, "Ground beef $3.89 to $6.76 a pound");
-    assert.match(beef.changeLine, /▲ \+74\.0% up since January 2020/);
-    assert.match(beef.cpiLine, /Overall prices \(CPI\)/);
-    assert.match(beef.windowLine, /January 2020 to November 2026/);
+    assert.equal(beef.headline, "Ground beef went from $3.89 to $6.76 a pound");
+    assert.equal(beef.changeLine, "▲ Up 74.0% since January 2020");
+    assert.match(beef.cpiLine, /Overall prices \(CPI\) ▲ up 30\.3%/);
+    assert.match(beef.footerLines.join(" "), /Jan 2020 – Nov 2026/);
+    assert.match(beef.footerLines.join(" "), /U\.S\. average price per pound/);
+    assert.match(beef.footerLines.join(" "), /Source: BLS/);
+    assert.equal(beef.footerLines.join(" ").includes("A pound"), false);
     const oct = beef.itemPoints.find((point) => point.date.startsWith("2025-10"));
     assert.equal(oct?.value, null);
 
     const tokens = cards.find((card) => card.id === HERO_LLM_ID);
     assert.ok(tokens);
-    assert.match(tokens.headline, /^AI tokens \$60 to /);
-    assert.match(tokens.cpiWindowNote, /AI tokens ends /);
-    assert.match(tokens.cpiWindowNote, /Overall prices \(CPI\) end /);
+    assert.match(tokens.headline, /^AI tokens went from \$60 to /);
+    assert.match(tokens.subtitle, /GPT-3-level/);
+    assert.equal(/caused|because of AI/i.test(`${tokens.headline} ${tokens.subtitle}`), false);
+    assert.match(tokens.cpiLine, /through /);
+    assert.match(tokens.sourceLine, /vendor pricing pages/);
+    assert.match(tokens.sourceLine, /CPI from BLS/);
+    assert.equal(tokens.footerLines.some((line) => /^\d{4}$/.test(line)), false);
+    for (const line of tokens.footerLines) {
+      assert.ok(textWidth(line, 28, true) <= SHARE_WIDTH - 96, line);
+    }
     const tokenYears = [...renderShareSvg(tokens).svg.matchAll(/>(20\d\d)</g)].map((match) => match[1]);
     assert.ok(tokenYears.includes("2022") || tokenYears.includes("2021"), tokenYears.join(","));
     assert.ok(tokenYears.includes("2026"), tokenYears.join(","));
     const tokenYearXs = [...renderShareSvg(tokens).svg.matchAll(/<text x="([\d.]+)" y="[\d.]+" text-anchor="middle"[^>]*>(20\d\d)<\/text>/g)]
       .map((match) => Number(match[1]));
     for (let index = 1; index < tokenYearXs.length; index += 1) {
-      assert.ok((tokenYearXs[index] ?? 0) - (tokenYearXs[index - 1] ?? 0) >= 52, `token years collide: ${tokenYearXs.join(",")}`);
+      assert.ok((tokenYearXs[index] ?? 0) - (tokenYearXs[index - 1] ?? 0) >= 96, `token years collide: ${tokenYearXs.join(",")}`);
     }
 
     const college = cards.find((card) => card.id === "college");
     assert.ok(college);
-    assert.match(college.headline, /College prices up /);
+    assert.match(college.headline, /College tuition went up /);
     assert.equal(college.headline.includes("$"), false);
+    assert.equal(college.changeLine, "");
+    for (const card of cards) {
+      const lines = wrapHeadline(card.headline, SHARE_WIDTH - 96, 46);
+      assert.equal(lines.some((line) => /\bsince$/.test(line)), false, `${card.id} headline leaves since alone: ${lines.join(" | ")}`);
+    }
+
+    const cars = cards.find((card) => card.id === "car-insurance");
+    assert.ok(cars);
+    assert.match(cars.headline, /Car insurance went up /);
+    assert.equal(cars.headline.includes("Car prices"), false);
+    assert.match(renderShareSvg(cars).svg, /Car insurance/);
+
+    const family = cards.find((card) => card.id === "health-insurance-premiums-family");
+    const share = cards.find((card) => card.id === "health-insurance-employee-share-family");
+    assert.ok(family && share);
+    assert.match(family.headline, /Family health insurance went from /);
+    assert.match(share.headline, /Your share of family health insurance went from /);
+
+    const cpiChange = changeSince(cpi, "2020-01-01");
+    const cpiCard = cards.find((card) => card.id === CPI_SHARE_ID);
+    assert.ok(cpiChange && cpiCard);
+    assert.equal(cpiCard.percent, cpiChange.percent);
+    assert.match(cpiCard.headline, /Overall prices went up /);
+    assert.equal(cpiCard.compareCpi, false);
   });
 
   it("wraps every title and source line inside the card with no collisions", async () => {
@@ -210,27 +255,42 @@ describe("price board share cards", () => {
     const longestSource = [...cards].sort((left, right) => right.sourceLine.length - left.sourceLine.length)[0];
     assert.ok(longestTitle && longestSource);
     assert.ok(longestTitle.title.length >= 20, longestTitle.title);
-    assert.ok(longestSource.sourceLine.length >= 40, longestSource.sourceLine);
+    assert.ok(longestSource.sourceLine.length >= 12, longestSource.sourceLine);
 
     for (const card of cards) {
       const { svg, boxes } = renderShareSvg(card);
-      assert.match(svg, /width="1600"/);
-      assert.match(svg, /height="900"/);
+      assert.match(svg, /width="1200"/);
+      assert.match(svg, /height="1500"/);
       assert.match(svg, /abundaince\.com/);
-      assert.match(svg, /Overall prices \(CPI\)/);
+      if (card.compareCpi) assert.match(svg, /Overall prices \(CPI\)/);
       assert.match(svg, /20\d\d/);
       assert.equal(svg.includes("because of AI"), false);
       assert.equal(/caused/.test(svg), false);
-      for (const line of wrapText(card.title, SHARE_WIDTH - 112, 22)) {
-        assert.ok(textWidth(line, 22) <= SHARE_WIDTH - 112, `${card.id} title line ${line}`);
+      for (const line of wrapHeadline(card.headline, SHARE_WIDTH - 96, 46)) {
+        assert.ok(textWidth(line, 46) <= SHARE_WIDTH - 96, `${card.id} headline line ${line}`);
+        assert.equal(/^\d{4}$/.test(line), false, `${card.id} headline leaves a year alone: ${line}`);
       }
-      for (const line of wrapText(card.sourceLine, SHARE_WIDTH - 112, 18, true)) {
-        assert.ok(textWidth(line, 18, true) <= SHARE_WIDTH - 112, `${card.id} source line ${line}`);
+      for (const line of wrapText(card.sourceLine, SHARE_WIDTH - 96, 28, true)) {
+        assert.ok(textWidth(line, 28, true) <= SHARE_WIDTH - 96, `${card.id} source line ${line}`);
+      }
+      const yearBoxes = boxes.filter((box) => box.id.startsWith("year-"));
+      for (let index = 1; index < yearBoxes.length; index += 1) {
+        const prev = yearBoxes[index - 1];
+        const current = yearBoxes[index];
+        if (!prev || !current) continue;
+        assert.ok(current.left - prev.right >= 12, `${card.id} year labels collide: ${prev.text} / ${current.text}`);
+      }
+      const endLabels = boxes.filter((box) => box.id.startsWith("end-")).map((box) => box.text);
+      if (card.id === "health-insurance") {
+        assert.ok(endLabels.some((text) => text.includes("Health insurance") && text.includes("24.2")), endLabels.join(" | "));
+      }
+      if (card.id === CPI_SHARE_ID) {
+        assert.ok(endLabels.some((text) => text.includes("Overall prices") && text.includes("30.3")), endLabels.join(" | "));
       }
       for (const box of boxes) {
-        assert.ok(box.left >= 24, `${card.id} ${box.id} left ${box.left}`);
-        assert.ok(box.right <= SHARE_WIDTH - 24, `${card.id} ${box.id} right ${box.right} ${box.text}`);
-        assert.ok(box.top >= 16, `${card.id} ${box.id} top ${box.top}`);
+        assert.ok(box.left >= 16, `${card.id} ${box.id} left ${box.left}`);
+        assert.ok(box.right <= SHARE_WIDTH - 16, `${card.id} ${box.id} right ${box.right} ${box.text}`);
+        assert.ok(box.top >= 12, `${card.id} ${box.id} top ${box.top}`);
         assert.ok(box.bottom <= SHARE_HEIGHT - 12, `${card.id} ${box.id} bottom ${box.bottom} ${box.text}`);
       }
       for (let i = 0; i < boxes.length; i += 1) {
@@ -246,7 +306,6 @@ describe("price board share cards", () => {
     const titleCard = cards.find((card) => card.id === longestTitle.id);
     const sourceCard = cards.find((card) => card.id === longestSource.id);
     assert.ok(titleCard && sourceCard);
-    assert.match(renderShareSvg(titleCard).svg, new RegExp(titleCard.title.slice(0, 18).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.match(renderShareSvg(sourceCard).svg, /Source:/);
   });
 
@@ -262,9 +321,9 @@ describe("price board share cards", () => {
     assert.deepEqual(pngSize(png), { width: SHARE_WIDTH, height: SHARE_HEIGHT });
     const decoded = decodePngRgba(png);
     assert.equal(decoded.width, SHARE_WIDTH);
-    const headlineInk = inkCount(decoded.pixels, decoded.width, 56, 80, 1200, 170);
+    const headlineInk = inkCount(decoded.pixels, decoded.width, 48, 90, 1100, 200);
     assert.ok(headlineInk > 400, `headline ink pixels ${headlineInk}`);
-    const footerInk = inkCount(decoded.pixels, decoded.width, 56, 720, 1400, 890);
+    const footerInk = inkCount(decoded.pixels, decoded.width, 48, 1280, 1100, 1480);
     assert.ok(footerInk > 80, `footer ink pixels ${footerInk}`);
   });
 
@@ -281,6 +340,18 @@ describe("price board share cards", () => {
     assert.match(boardScript, /board-share-image/);
     assert.match(boardScript, /canShare/);
     assert.match(boardScript, /navigator\.share/);
+    assert.match(boardScript, /shareImageFiles/);
+    assert.match(boardScript, /AbortError/);
+    assert.match(boardScript, /Share image · Since Jan 2020/);
+    assert.match(boardScript, /prefetchShareImage\(selectedId\)/);
+    assert.match(boardScript, /Preparing image/);
+    const shareFn = boardScript.slice(boardScript.indexOf("function shareImage"), boardScript.indexOf("async function shareChart"));
+    assert.equal(shareFn.includes("await "), false, "shareImage must call navigator.share without awaiting a fetch");
+    assert.match(shareFn, /if \(!file && navigator\.share\)/);
+    const preparing = shareFn.slice(shareFn.indexOf("if (!file && navigator.share)"));
+    assert.match(preparing, /Preparing image/);
+    assert.match(preparing, /return;/);
+    assert.equal(preparing.slice(0, preparing.indexOf("return;")).includes("downloadShareImage"), false, "a missing file on a share-capable phone must not download");
     const build = await readFile(path.join(process.cwd(), "scripts/build.ts"), "utf8");
     assert.match(build, /renderSharePngs/);
   });

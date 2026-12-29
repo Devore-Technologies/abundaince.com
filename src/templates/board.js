@@ -1237,6 +1237,8 @@
     }
     const destImage = studio.querySelector(".board-share-image");
     if (destImage && selectedId) destImage.setAttribute("data-share-image", `/share/${selectedId}.png`);
+    if (selectedId) prefetchShareImage(selectedId);
+    syncShareImageButtons();
   }
 
   function applyPreview() {
@@ -1257,6 +1259,7 @@
     applyFilter();
     applyPreview();
     syncSortUi();
+    syncShareImageButtons();
     const selected = selectedTicker();
     if (selected) selectRow(selected);
     window.dispatchEvent(new CustomEvent("abundaince:range", { detail: { range } }));
@@ -1457,52 +1460,41 @@
   }
 
   const shareImageCache = new Map();
+  const shareImageFiles = new Map();
 
   function shareImageUrl(id) {
     return id ? `/share/${id}.png` : "";
   }
 
+  function shareImageLabel() {
+    return range === "2020" && !historyOn ? "Share image" : "Share image · Since Jan 2020";
+  }
+
+  function syncShareImageButtons() {
+    const label = shareImageLabel();
+    for (const button of board.querySelectorAll(".board-share-image")) {
+      button.textContent = label;
+    }
+  }
+
   function prefetchShareImage(id) {
     const url = shareImageUrl(id);
-    if (!url || shareImageCache.has(id)) return shareImageCache.get(id) || Promise.resolve(null);
+    if (!url) return Promise.resolve(null);
+    if (shareImageFiles.has(id)) return Promise.resolve(shareImageFiles.get(id) || null);
+    if (shareImageCache.has(id)) return shareImageCache.get(id) || Promise.resolve(null);
     const pendingFile = fetch(url)
       .then((response) => (response.ok ? response.blob() : null))
-      .then((blob) => (blob ? new File([blob], `abundaince-${id}.png`, { type: "image/png" }) : null))
+      .then((blob) => {
+        const file = blob ? new File([blob], `abundaince-${id}.png`, { type: "image/png" }) : null;
+        if (file) shareImageFiles.set(id, file);
+        return file;
+      })
       .catch(() => null);
     shareImageCache.set(id, pendingFile);
     return pendingFile;
   }
 
-  function shareStatus(button, message) {
-    const host = button.closest(".drawer-more");
-    const status = host ? host.querySelector(".board-share-status") : null;
-    if (!status) return;
-    status.textContent = message;
-    window.setTimeout(() => {
-      if (status.textContent === message) status.textContent = "";
-    }, 2200);
-  }
-
-  async function shareImage(button) {
-    const host = button.closest(".board-studio, .ticker") || board;
-    const id = host.getAttribute("data-id") || "";
-    const url = shareImageUrl(id) || button.getAttribute("data-share-image") || "";
-    const title = host.querySelector(".studio-headline, .drawer-headline")?.textContent.trim() || "Price Board";
-    const filePromise = prefetchShareImage(id);
-    let file = null;
-    try {
-      file = await filePromise;
-    } catch {
-      file = null;
-    }
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title, text: `${title} · abundaince.com` });
-        return;
-      } catch (error) {
-        if (error && error.name === "AbortError") return;
-      }
-    }
+  function downloadShareImage(button, id, file, url) {
     const absolute = new URL(url, location.href).toString();
     const link = document.createElement("a");
     link.href = file ? URL.createObjectURL(file) : absolute;
@@ -1518,6 +1510,43 @@
     }
     window.open(absolute, "_blank", "noopener");
     shareStatus(button, "Opened image");
+  }
+
+  function shareStatus(button, message) {
+    const host = button.closest(".drawer-more");
+    const status = host ? host.querySelector(".board-share-status") : null;
+    if (!status) return;
+    status.textContent = message;
+    window.setTimeout(() => {
+      if (status.textContent === message) status.textContent = "";
+    }, 2200);
+  }
+
+  function shareImage(button) {
+    const host = button.closest(".board-studio, .ticker") || board;
+    const id = host.getAttribute("data-id") || "";
+    const url = shareImageUrl(id) || button.getAttribute("data-share-image") || "";
+    const title = host.querySelector(".studio-headline, .drawer-headline")?.textContent.trim() || "Price Board";
+    const file = shareImageFiles.get(id) || null;
+    if (!file) prefetchShareImage(id);
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      const sharing = navigator.share({ files: [file], title, text: `${title} · abundaince.com` });
+      if (sharing && typeof sharing.then === "function") {
+        sharing.catch((error) => {
+          if (error && (error.name === "AbortError" || error.name === "NotAllowedError")) return;
+          downloadShareImage(button, id, file, url);
+        });
+      }
+      return;
+    }
+    if (!file && navigator.share) {
+      shareStatus(button, "Preparing image");
+      prefetchShareImage(id).then((ready) => {
+        if (ready) shareStatus(button, "Tap again to share");
+      });
+      return;
+    }
+    downloadShareImage(button, id, file, url);
   }
 
   async function shareChart(button) {
@@ -1586,6 +1615,14 @@
       applyAll();
     });
   }
+  board.addEventListener("pointerdown", (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const imageBtn = target.closest(".board-share-image");
+    if (!imageBtn) return;
+    const host = imageBtn.closest(".board-studio, .ticker") || board;
+    prefetchShareImage(host.getAttribute("data-id") || "");
+  });
   board.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof Element)) return;
@@ -1645,7 +1682,10 @@
     const expanded = button.getAttribute("aria-expanded") === "true";
     button.setAttribute("aria-expanded", expanded ? "false" : "true");
     drawer.hidden = expanded;
-    if (!expanded) prefetchShareImage(article?.getAttribute("data-id") || "");
+    if (!expanded) {
+      prefetchShareImage(article?.getAttribute("data-id") || "");
+      syncShareImageButtons();
+    }
   });
 
   if (typeof desktopQuery.addEventListener === "function") {

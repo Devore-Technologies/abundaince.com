@@ -1,4 +1,4 @@
-/** Build-time 1600×900 Price Board share cards from published series files. */
+/** Build-time 4:5 Price Board share cards from published series files. */
 
 import { existsSync } from "node:fs";
 import { Resvg } from "@resvg/resvg-js";
@@ -22,11 +22,10 @@ import {
 import {
   DEFAULT_RANGE,
   alignedItemCpi,
-  formatSignedPercent,
   isRateSeries,
 } from "../templates/board-range.ts";
 import { headlineCpiAnnuals } from "../templates/cpi-annual.ts";
-import { formatMagnitude, HERO_LLM_ID } from "../templates/stats.ts";
+import { changeSince, formatMagnitude, HERO_LLM_ID } from "../templates/stats.ts";
 import {
   ABUNDANCE,
   CARD,
@@ -40,14 +39,15 @@ import {
 } from "./mark.ts";
 import { pngSize } from "./og.ts";
 
-/** 16:9 so a single image sits uncropped in the X feed. */
-export const SHARE_WIDTH = 1600;
-export const SHARE_HEIGHT = 900;
+/** 4:5 so the card stays readable when X scales it to about 400px wide. */
+export const SHARE_WIDTH = 1200;
+export const SHARE_HEIGHT = 1500;
 export const SHARE_DIR = "share";
+export const CPI_SHARE_ID = "cpi-u-headline";
 
 const CPI_LINE = "#5c6770";
 const GRID = "#e6e5e0";
-const PAD = 56;
+const PAD = 48;
 const FONT_SANS_FILES = [
   "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
   "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
@@ -63,6 +63,47 @@ const FONT_MONO_FILES = [
 const FONT_SANS = existsSync(FONT_SANS_FILES[0]) ? "Liberation Sans" : "DejaVu Sans";
 const FONT_MONO = existsSync(FONT_MONO_FILES[0]) ? "Liberation Mono" : "DejaVu Sans Mono";
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+const SHARE_NAMES: Record<string, string> = {
+  beef: "Ground beef",
+  eggs: "Eggs",
+  groceries: "Groceries",
+  gasoline: "Gasoline",
+  electricity: "Electricity",
+  "car-insurance": "Car insurance",
+  "home-insurance": "Home insurance",
+  "health-insurance": "Health insurance",
+  "health-insurance-premiums-family": "Family health insurance",
+  "health-insurance-employee-share-family": "Your share of family health insurance",
+  childcare: "Day care",
+  college: "College tuition",
+  "used-cars": "Used cars",
+  "new-cars": "New vehicles",
+  rents: "Rent",
+  "fhfa-purchase-only": "Home prices",
+  "new-home-price": "New-home prices",
+  "mortgage-payment-median-home": "Mortgage payments",
+  [HERO_LLM_ID]: "AI tokens",
+  [CPI_SHARE_ID]: "Overall prices",
+};
+
+const SHARE_END_NAMES: Record<string, string> = {
+  college: "College tuition",
+  "health-insurance-premiums-family": "Family premium",
+  "health-insurance-employee-share-family": "Your share",
+  "new-home-price": "New homes",
+  "mortgage-payment-median-home": "Mortgages",
+};
+
+const SHARE_SUBTITLES: Record<string, string> = {
+  [HERO_LLM_ID]: "Lowest listed price for GPT-3-level models",
+  "health-insurance-premiums-family": "Yearly premium for a family plan",
+  "health-insurance-employee-share-family": "What a worker pays toward a family plan",
+  "new-home-price": "U.S. median sale price",
+  "fhfa-purchase-only": "Repeat sales of U.S. homes",
+  "mortgage-payment-median-home": "Payment on a median-priced home",
+  [CPI_SHARE_ID]: "U.S. consumer prices",
+};
 
 export interface TextBox {
   id: string;
@@ -82,6 +123,7 @@ export interface ShareCardModel {
   id: string;
   name: string;
   title: string;
+  subtitle: string;
   headline: string;
   changeLine: string;
   cpiLine: string;
@@ -92,6 +134,7 @@ export interface ShareCardModel {
   cpiWindowNote: string;
   gapNote: string;
   creditLine: string;
+  footerLines: string[];
   startDate: string;
   endDate: string;
   startValue: number;
@@ -103,6 +146,8 @@ export interface ShareCardModel {
   index: boolean;
   rate: boolean;
   cheaper: boolean;
+  compareCpi: boolean;
+  frequency: string;
   itemPoints: SharePoint[];
   cpiPoints: SharePoint[];
 }
@@ -167,14 +212,44 @@ export function wrapText(text: string, maxWidth: number, fontSize: number, mono 
   return lines;
 }
 
+/** Keep a lone year or unit off its own headline line. */
+export function wrapHeadline(text: string, maxWidth: number, fontSize: number): string[] {
+  const lines = wrapText(text, maxWidth, fontSize);
+  if (lines.length < 2) return lines;
+  const last = lines.at(-1) ?? "";
+  const prev = lines.at(-2) ?? "";
+  const lastWords = last.split(/\s+/).filter(Boolean);
+  const prevWords = prev.split(/\s+/).filter(Boolean);
+  if (lastWords.length === 1 && prevWords.length > 1) {
+    const moved = prevWords.at(-1) ?? "";
+    const nextLast = `${moved} ${last}`.trim();
+    if (moved && textWidth(nextLast, fontSize) <= maxWidth) {
+      lines[lines.length - 2] = prevWords.slice(0, -1).join(" ");
+      lines[lines.length - 1] = nextLast;
+    }
+  }
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    const words = (lines[index] ?? "").split(/\s+/).filter(Boolean);
+    if (words.at(-1) !== "since" || words.length < 2) continue;
+    const next = `since ${lines[index + 1] ?? ""}`.trim();
+    if (textWidth(next, fontSize) <= maxWidth) {
+      lines[index] = words.slice(0, -1).join(" ");
+      lines[index + 1] = next;
+    }
+  }
+  return lines.filter(Boolean);
+}
+
 export function shareCards(series: readonly Series[]): ShareCardModel[] {
   const byId = new Map(series.map((item) => [item.id, item]));
   const cpi = byId.get("cpi-u-headline");
   if (!cpi || cpi.status !== "available") return [];
-  return boardRows(byId).flatMap((row) => {
+  const cards = boardRows(byId).flatMap((row) => {
     const card = shareCardModel(row, cpi);
     return card ? [card] : [];
   });
+  const cpiCard = cpiShareCard(cpi);
+  return cpiCard ? [...cards, cpiCard] : cards;
 }
 
 export function shareCardModel(row: BoardRow, cpi: Series): ShareCardModel | null {
@@ -182,45 +257,56 @@ export function shareCardModel(row: BoardRow, cpi: Series): ShareCardModel | nul
   const aligned = alignedItemCpi(row.series, cpi, row.from, headlineCpiAnnuals());
   const chart = shareChartPoints(row.series, cpi, row.from);
   if (!chart) return null;
+  const name = SHARE_NAMES[row.id] ?? row.name;
   const cheaper = row.change.percent < 0;
   const arrow = cheaper ? "▼" : "▲";
-  const signed = formatSignedPercent(row.change.percent);
   const startWhen = formatWindowDate(row.change.startDate, row.series.frequency);
-  const endWhen = formatWindowDate(row.change.endDate, row.series.frequency);
   const unitPhrase = UNIT_PHRASE[row.id] ?? unitFromUnits(row.series.units);
+  const unitBit = unitPhrase ? ` ${unitPhrase}` : "";
   const headline = rate
-    ? `${row.name} ${formatBoardMoney(row.change.end)}${unitPhrase ? ` ${unitPhrase}` : ""}`
+    ? `${name} is ${formatBoardMoney(row.change.end)}${unitBit}`
     : row.index
-      ? `${row.name} prices ${cheaper ? "down" : "up"} ${formatMagnitude(row.change.percent)} since ${startWhen}`
-      : `${row.name} ${formatBoardMoney(row.change.start)} to ${formatBoardMoney(row.change.end)}${unitPhrase ? ` ${unitPhrase}` : ""}`;
+      ? `${arrow} ${name} went ${cheaper ? "down" : "up"} ${formatMagnitude(row.change.percent)} since ${startWhen}`
+      : `${name} went from ${formatBoardMoney(row.change.start)} to ${formatBoardMoney(row.change.end)}${unitBit}`;
   const changeLine = rate
     ? `${formatBoardMoney(row.change.start)} in ${startWhen}, now ${formatBoardMoney(row.change.end)}`
-    : `${arrow} ${signed} ${cheaper ? "down" : "up"} since ${startWhen}`;
+    : row.index
+      ? ""
+      : `${arrow} ${cheaper ? "Down" : "Up"} ${formatMagnitude(row.change.percent)} since ${startWhen}`;
   const cpiPercent = aligned?.cpiPercent ?? null;
   const cpiCheaper = (cpiPercent ?? 0) < 0;
-  const cpiLine = cpiPercent === null
-    ? "Overall prices (CPI): no matching published month"
-    : `Overall prices (CPI) ${cpiCheaper ? "▼" : "▲"} ${formatSignedPercent(cpiPercent)} ${cpiCheaper ? "down" : "up"}`;
   const cpiStartDate = aligned?.startDate ?? chart.cpiStartDate;
   const cpiEndDate = aligned?.endDate ?? chart.cpiEndDate;
   const sameEnd = Boolean(cpiEndDate) && row.change.endDate.slice(0, 7) === cpiEndDate.slice(0, 7);
+  const through = !sameEnd && cpiEndDate ? ` through ${formatShortMonth(cpiEndDate)}` : "";
+  const cpiLine = cpiPercent === null
+    ? "Overall prices (CPI): no matching published month"
+    : `Overall prices (CPI) ${cpiCheaper ? "▼" : "▲"} ${cpiCheaper ? "down" : "up"} ${formatMagnitude(cpiPercent)}${through}`;
   const cpiWindowNote = sameEnd || !cpiEndDate
     ? ""
-    : `${row.name} ends ${endWhen}. Overall prices (CPI) end ${formatWindowDate(cpiEndDate, cpi.frequency)}.`;
+    : `Overall prices (CPI) through ${formatWindowDate(cpiEndDate, cpi.frequency)}`;
+  const windowLine = `${formatShortWindow(row.change.startDate, row.series.frequency)} – ${formatShortWindow(row.change.endDate, row.series.frequency)}`;
+  const unitsLine = plainUnits(row.series, row.id);
+  const sourceLine = sourceFooter(row.series);
+  const updatedLine = `Updated ${formatShortDate(row.series.last_updated)}`;
+  const gapNote = lapseNote(row.series, cpi);
+  const credit = creditLine(row.series);
   return {
     id: row.id,
-    name: row.name,
+    name,
     title: row.series.title,
+    subtitle: SHARE_SUBTITLES[row.id] ?? "",
     headline,
     changeLine,
     cpiLine,
-    windowLine: `${startWhen} to ${endWhen}`,
-    unitsLine: plainUnits(row.series),
-    sourceLine: `Source: ${row.series.source_org}. Overall prices: U.S. Bureau of Labor Statistics CPI-U.`,
-    updatedLine: `Updated ${formatShortDate(row.series.last_updated)}.`,
+    windowLine,
+    unitsLine,
+    sourceLine,
+    updatedLine,
     cpiWindowNote,
-    gapNote: lapseNote(row.series, cpi),
-    creditLine: creditLine(row.series),
+    gapNote,
+    creditLine: credit,
+    footerLines: footerLines(windowLine, unitsLine, sourceLine, updatedLine, gapNote, credit),
     startDate: row.change.startDate,
     endDate: row.change.endDate,
     startValue: row.change.start,
@@ -232,8 +318,63 @@ export function shareCardModel(row: BoardRow, cpi: Series): ShareCardModel | nul
     index: row.index,
     rate,
     cheaper,
+    compareCpi: true,
+    frequency: row.series.frequency,
     itemPoints: chart.itemPoints,
     cpiPoints: chart.cpiPoints,
+  };
+}
+
+function cpiShareCard(cpi: Series): ShareCardModel | null {
+  const change = changeSince(cpi, "2020-01-01");
+  if (!change) return null;
+  const itemBase = firstPublished(cpi, "2020-01-01");
+  if (!itemBase || itemBase.value === 0) return null;
+  const cheaper = change.percent < 0;
+  const arrow = cheaper ? "▼" : "▲";
+  const startWhen = formatWindowDate(change.startDate, cpi.frequency);
+  const itemPoints = cpi.observations
+    .filter((observation) => observation.date >= itemBase.date)
+    .map((observation) => ({
+      date: observation.date,
+      value: observation.value === null ? null : (observation.value / itemBase.value - 1) * 100,
+    }));
+  const windowLine = `${formatShortWindow(change.startDate, cpi.frequency)} – ${formatShortWindow(change.endDate, cpi.frequency)}`;
+  const unitsLine = "U.S. price index";
+  const sourceLine = "Source: BLS";
+  const updatedLine = `Updated ${formatShortDate(cpi.last_updated)}`;
+  const gapNote = lapseNote(cpi, cpi);
+  return {
+    id: CPI_SHARE_ID,
+    name: SHARE_NAMES[CPI_SHARE_ID] ?? "Overall prices",
+    title: cpi.title,
+    subtitle: SHARE_SUBTITLES[CPI_SHARE_ID] ?? "",
+    headline: `${arrow} Overall prices went ${cheaper ? "down" : "up"} ${formatMagnitude(change.percent)} since ${startWhen}`,
+    changeLine: "",
+    cpiLine: "",
+    windowLine,
+    unitsLine,
+    sourceLine,
+    updatedLine,
+    cpiWindowNote: "",
+    gapNote,
+    creditLine: "",
+    footerLines: footerLines(windowLine, unitsLine, sourceLine, updatedLine, gapNote, ""),
+    startDate: change.startDate,
+    endDate: change.endDate,
+    startValue: change.start,
+    endValue: change.end,
+    percent: change.percent,
+    cpiPercent: change.percent,
+    cpiStartDate: change.startDate,
+    cpiEndDate: change.endDate,
+    index: true,
+    rate: false,
+    cheaper,
+    compareCpi: false,
+    frequency: cpi.frequency,
+    itemPoints,
+    cpiPoints: [],
   };
 }
 
@@ -279,61 +420,65 @@ export function renderShareSvg(card: ShareCardModel): { svg: string; boxes: Text
   const boxes: TextBox[] = [];
   const mark = markSvg({ xmlns: false }).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
   const contentWidth = SHARE_WIDTH - PAD * 2;
-  const headlineLines = wrapText(card.headline, contentWidth, 44);
-  const titleLines = card.title !== card.name ? wrapText(card.title, contentWidth, 22) : [];
-  let y = 118;
+  const headlineSize = 46;
+  const headlineLines = wrapHeadline(card.headline, contentWidth, headlineSize);
+  const subtitleLines = card.subtitle ? wrapText(card.subtitle, contentWidth, 28) : [];
+  let y = 128;
   const headlineMarkup = headlineLines.map((line, index) => {
-    const top = y + index * 52;
-    boxes.push(boxAt("headline", line, PAD, top, 44));
-    return `<text x="${PAD}" y="${top}" font-family="${FONT_SANS}, sans-serif" font-size="44" font-weight="700" fill="${INK}">${escapeXml(line)}</text>`;
+    const top = y + index * 56;
+    boxes.push(boxAt("headline", line, PAD, top, headlineSize));
+    const headlineFill = card.index && !card.rate ? (card.cheaper ? ABUNDANCE : SCARCITY) : INK;
+    return `<text x="${PAD}" y="${top}" font-family="${FONT_SANS}, sans-serif" font-size="${headlineSize}" font-weight="700" fill="${headlineFill}">${escapeXml(line)}</text>`;
   }).join("");
-  y += headlineLines.length * 52 + 8;
-  const titleMarkup = titleLines.map((line, index) => {
-    const top = y + index * 28;
-    boxes.push(boxAt("title", line, PAD, top, 22));
-    return `<text x="${PAD}" y="${top}" font-family="${FONT_SANS}, sans-serif" font-size="22" font-weight="500" fill="${MUTED}">${escapeXml(line)}</text>`;
+  y += headlineLines.length * 56;
+  const subtitleMarkup = subtitleLines.map((line, index) => {
+    const top = y + 6 + index * 34;
+    boxes.push(boxAt("subtitle", line, PAD, top, 28));
+    return `<text x="${PAD}" y="${top}" font-family="${FONT_SANS}, sans-serif" font-size="28" font-weight="500" fill="${MUTED}">${escapeXml(line)}</text>`;
   }).join("");
-  y += titleLines.length * 28 + (titleLines.length ? 10 : 0);
+  if (subtitleLines.length) y += 6 + subtitleLines.length * 34;
+  else y -= 18;
   const changeColor = card.rate ? INK : card.cheaper ? ABUNDANCE : SCARCITY;
-  const changeY = y + 28;
-  boxes.push(boxAt("change", card.changeLine, PAD, changeY, 28));
-  const changeMarkup = `<text x="${PAD}" y="${changeY}" font-family="${FONT_SANS}, sans-serif" font-size="28" font-weight="700" fill="${changeColor}">${escapeXml(card.changeLine)}</text>`;
-  const cpiY = changeY + 36;
-  boxes.push(boxAt("cpi", card.cpiLine, PAD, cpiY, 24));
-  const cpiMarkup = `<text x="${PAD}" y="${cpiY}" font-family="${FONT_SANS}, sans-serif" font-size="24" font-weight="600" fill="${CPI_LINE}">${escapeXml(card.cpiLine)}</text>`;
-  const footerLines = [
-    card.windowLine,
-    card.unitsLine,
-    card.sourceLine,
-    card.updatedLine,
-    card.cpiWindowNote,
-    card.gapNote,
-    card.creditLine,
-  ].filter(Boolean);
-  const wrappedFooter = footerLines.flatMap((line) => wrapText(line, contentWidth, 18, true));
-  const footerBlock = wrappedFooter.length * 22;
-  const chartTop = cpiY + 24;
-  const footerTop = SHARE_HEIGHT - 36 - footerBlock;
-  const chartHeight = Math.max(280, footerTop - 20 - chartTop);
-  const chart = drawShareChart(card, PAD, chartTop, contentWidth, chartHeight);
+  let changeMarkup = "";
+  if (card.changeLine) {
+    const changeY = y + 28;
+    boxes.push(boxAt("change", card.changeLine, PAD, changeY, 34));
+    changeMarkup = `<text x="${PAD}" y="${changeY}" font-family="${FONT_SANS}, sans-serif" font-size="34" font-weight="700" fill="${changeColor}">${escapeXml(card.changeLine)}</text>`;
+    y = changeY + 12;
+  }
+  let cpiMarkup = "";
+  if (card.cpiLine) {
+    const cpiY = y + 28;
+    boxes.push(boxAt("cpi", card.cpiLine, PAD, cpiY, 30));
+    cpiMarkup = `<text x="${PAD}" y="${cpiY}" font-family="${FONT_SANS}, sans-serif" font-size="30" font-weight="600" fill="${CPI_LINE}">${escapeXml(card.cpiLine)}</text>`;
+    y = cpiY + 18;
+  } else {
+    y += 10;
+  }
+  const wrappedFooter = card.footerLines.flatMap((line) => wrapText(line, contentWidth, 28, true));
+  const footerBlock = wrappedFooter.length * 36;
+  const chartTop = y + 8;
+  const footerTop = SHARE_HEIGHT - 56 - footerBlock;
+  const chartHeight = Math.max(520, footerTop - 48 - chartTop);
+  const chart = drawShareChart(card, PAD, chartTop, contentWidth, chartHeight, boxes);
   const footerMarkup = wrappedFooter.map((line, index) => {
-    const top = footerTop + index * 22;
-    boxes.push(boxAt(`footer-${index}`, line, PAD, top, 18, true));
-    return `<text x="${PAD}" y="${top}" font-family="${FONT_MONO}, monospace" font-size="18" fill="${MUTED}">${escapeXml(line)}</text>`;
+    const top = footerTop + index * 36;
+    boxes.push(boxAt(`footer-${index}`, line, PAD, top, 28, true));
+    return `<text x="${PAD}" y="${top}" font-family="${FONT_MONO}, monospace" font-size="28" fill="${MUTED}">${escapeXml(line)}</text>`;
   }).join("");
-  boxes.push(boxAt("site", "abundaince.com", SHARE_WIDTH - PAD, 58, 22, false, "end"));
-  boxes.push(boxAt("wordmark", "abundAInce", 112, 60, 30));
+  boxes.push(boxAt("site", "abundaince.com", SHARE_WIDTH - PAD, 62, 26, false, "end"));
+  boxes.push(boxAt("wordmark", "abundAInce", 108, 64, 32));
 
   const svg = `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${SHARE_WIDTH}" height="${SHARE_HEIGHT}" viewBox="0 0 ${SHARE_WIDTH} ${SHARE_HEIGHT}">
   <rect width="${SHARE_WIDTH}" height="${SHARE_HEIGHT}" fill="${PAPER}"/>
-  <svg x="${PAD}" y="28" width="44" height="44" viewBox="0 0 32 32">${mark}</svg>
-  <text x="112" y="60" font-family="${FONT_SANS}, sans-serif" font-size="30" font-weight="700" letter-spacing="-0.03em">
+  <svg x="${PAD}" y="28" width="48" height="48" viewBox="0 0 32 32">${mark}</svg>
+  <text x="108" y="64" font-family="${FONT_SANS}, sans-serif" font-size="32" font-weight="700" letter-spacing="-0.03em">
     <tspan fill="${WORDMARK_INK}">abund</tspan><tspan fill="${ABUNDANCE}">AI</tspan><tspan fill="${WORDMARK_INK}">nce</tspan>
   </text>
-  <text x="${SHARE_WIDTH - PAD}" y="58" text-anchor="end" font-family="${FONT_SANS}, sans-serif" font-size="22" font-weight="500" fill="${MUTED}">abundaince.com</text>
+  <text x="${SHARE_WIDTH - PAD}" y="62" text-anchor="end" font-family="${FONT_SANS}, sans-serif" font-size="26" font-weight="500" fill="${MUTED}">abundaince.com</text>
   ${headlineMarkup}
-  ${titleMarkup}
+  ${subtitleMarkup}
   ${changeMarkup}
   ${cpiMarkup}
   ${chart}
@@ -388,11 +533,18 @@ export function boardShareIds(): readonly string[] {
   return BOARD_IDS;
 }
 
-function drawShareChart(card: ShareCardModel, x: number, y: number, width: number, height: number): string {
-  const left = 78;
-  const right = 168;
-  const top = 28;
-  const bottom = 48;
+function drawShareChart(
+  card: ShareCardModel,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  boxes: TextBox[],
+): string {
+  const left = 112;
+  const right = card.compareCpi ? 400 : 360;
+  const top = 40;
+  const bottom = 72;
   const plotLeft = x + left;
   const plotRight = x + width - right;
   const plotTop = y + top;
@@ -420,55 +572,91 @@ function drawShareChart(card: ShareCardModel, x: number, y: number, width: numbe
   const grid = ticks.map((tick) => {
     const gy = yOf(tick);
     const label = `${tick < 0 ? "−" : ""}${Math.abs(Math.round(tick))}%`;
-    return `<line x1="${plotLeft}" y1="${gy.toFixed(1)}" x2="${plotRight}" y2="${gy.toFixed(1)}" stroke="${GRID}" stroke-width="1"/><text x="${plotLeft - 10}" y="${(gy + 6).toFixed(1)}" text-anchor="end" font-family="${FONT_SANS}, sans-serif" font-size="18" fill="${MUTED}">${escapeXml(label)}</text>`;
+    const box = boxAt(`ytick-${label}`, label, plotLeft - 14, gy + 10, 34, false, "end");
+    boxes.push(box);
+    return `<line x1="${plotLeft}" y1="${gy.toFixed(1)}" x2="${plotRight}" y2="${gy.toFixed(1)}" stroke="${GRID}" stroke-width="1.5"/><text x="${plotLeft - 14}" y="${(gy + 10).toFixed(1)}" text-anchor="end" font-family="${FONT_SANS}, sans-serif" font-size="34" fill="${MUTED}">${escapeXml(label)}</text>`;
   }).join("");
-  const itemColor = card.cheaper ? ABUNDANCE : SCARCITY;
-  const itemPath = strokeSeries(card.itemPoints, xOf, yOf, itemColor, 4, "", card.id === HERO_LLM_ID ? "irregular" : "monthly");
-  const cpiPath = strokeSeries(card.cpiPoints, xOf, yOf, CPI_LINE, 2.4, "10 7", "monthly");
+  const itemColor = card.id === CPI_SHARE_ID ? CPI_LINE : card.cheaper ? ABUNDANCE : SCARCITY;
+  const itemDash = card.id === CPI_SHARE_ID ? "12 8" : "";
+  const itemFreq = card.id === HERO_LLM_ID ? "irregular" : card.frequency;
+  const itemPath = strokeSeries(card.itemPoints, xOf, yOf, itemColor, 5, itemDash, itemFreq);
+  const cpiPath = card.compareCpi
+    ? strokeSeries(card.cpiPoints, xOf, yOf, CPI_LINE, 3.2, "12 8", card.frequency === "annual" ? "annual" : "monthly")
+    : "";
   const itemLast = [...card.itemPoints].reverse().find((point) => point.value !== null);
   const cpiLast = [...card.cpiPoints].reverse().find((point) => point.value !== null);
+  const itemEndName = SHARE_END_NAMES[card.id] ?? card.name;
   const labels = [
     itemLast && itemLast.value !== null
-      ? { y: yOf(itemLast.value), color: itemColor, text: `${shortName(card.name)} ${formatSignedPercent(itemLast.value)}` }
+      ? { y: yOf(itemLast.value), endY: yOf(itemLast.value), color: itemColor, name: itemEndName, value: formatSignedLabel(itemLast.value) }
       : null,
-    cpiLast && cpiLast.value !== null
-      ? { y: yOf(cpiLast.value), color: CPI_LINE, text: `CPI ${formatSignedPercent(cpiLast.value)}` }
+    card.compareCpi && cpiLast && cpiLast.value !== null
+      ? { y: yOf(cpiLast.value), endY: yOf(cpiLast.value), color: CPI_LINE, name: "Overall prices", value: formatSignedLabel(cpiLast.value) }
       : null,
-  ].filter((item): item is { y: number; color: string; text: string } => item !== null);
-  labels.sort((a, b) => a.y - b.y);
-  for (let index = 1; index < labels.length; index += 1) {
-    const prev = labels[index - 1];
-    const current = labels[index];
-    if (prev && current && current.y - prev.y < 26) current.y = prev.y + 26;
+  ].filter((item): item is { y: number; endY: number; color: string; name: string; value: string } => item !== null);
+  const placedLabels = labels.map((item) => ({
+    ...item,
+    lines: endLabelLines(item.name, item.value, right - 40),
+  }));
+  const staggerLabels = () => {
+    placedLabels.sort((a, b) => a.y - b.y);
+    for (let index = 1; index < placedLabels.length; index += 1) {
+      const prev = placedLabels[index - 1];
+      const current = placedLabels[index];
+      if (!prev || !current) continue;
+      const prevBottom = prev.y + prev.lines.length * 38;
+      if (current.y < prevBottom + 18) current.y = prevBottom + 18;
+    }
+  };
+  staggerLabels();
+  for (const label of placedLabels) {
+    const other = placedLabels.find((item) => item !== label);
+    if (!other) continue;
+    const top = label.y - 24;
+    const bottom = label.y + (label.lines.length - 1) * 38 + 12;
+    if (other.endY >= top - 10 && other.endY <= bottom + 10) {
+      label.y = other.endY + (label.y >= other.endY ? 34 : -(label.lines.length * 38 + 14));
+    }
   }
-  const labelMarkup = labels.map((item) => (
-    `<text x="${plotRight + 12}" y="${(item.y + 6).toFixed(1)}" font-family="${FONT_SANS}, sans-serif" font-size="20" font-weight="700" fill="${item.color}">${escapeXml(item.text)}</text>`
+  staggerLabels();
+  for (const label of placedLabels) {
+    const minY = plotTop + 22;
+    const maxY = plotBottom - (label.lines.length - 1) * 38 - 10;
+    label.y = Math.min(Math.max(label.y, minY), maxY);
+  }
+  staggerLabels();
+  const labelX = plotRight + 36;
+  const labelMarkup = placedLabels.map((item, index) => (
+    item.lines.map((line, lineIndex) => {
+      const baseline = item.y + 10 + lineIndex * 38;
+      boxes.push(boxAt(`end-${index}-${lineIndex}`, line, labelX, baseline, 30));
+      return `<text x="${labelX}" y="${baseline.toFixed(1)}" font-family="${FONT_SANS}, sans-serif" font-size="30" font-weight="700" fill="${item.color}">${escapeXml(line)}</text>`;
+    }).join("")
   )).join("");
   const years = yearTicks(minDate, maxDate);
   const placedYears: { year: number; x: number }[] = [];
+  const yearGap = textWidth("2026", 34) + 18;
   for (const year of years) {
     const raw = `${year}-01-01`;
     const date = raw < minDate ? minDate : raw > maxDate ? maxDate : raw;
-    const x = Math.min(Math.max(xOf(date), plotLeft + 18), plotRight - 18);
+    const yearX = Math.min(Math.max(xOf(date), plotLeft + 28), plotRight - 28);
     const prev = placedYears.at(-1);
-    if (prev && x - prev.x < 52 && year !== years.at(-1)) continue;
-    if (prev && x - prev.x < 52 && year === years.at(-1)) placedYears.pop();
-    placedYears.push({ year, x });
+    if (prev && yearX - prev.x < yearGap && year !== years.at(-1)) continue;
+    if (prev && yearX - prev.x < yearGap && year === years.at(-1)) placedYears.pop();
+    placedYears.push({ year, x: yearX });
   }
-  const yearMarkup = placedYears.map((item) => (
-    `<text x="${item.x.toFixed(1)}" y="${plotBottom + 28}" text-anchor="middle" font-family="${FONT_SANS}, sans-serif" font-size="18" fill="${MUTED}">${item.year}</text>`
-  )).join("");
+  const yearMarkup = placedYears.map((item) => {
+    boxes.push(boxAt(`year-${item.year}`, String(item.year), item.x, plotBottom + 46, 34, false, "middle"));
+    return `<text x="${item.x.toFixed(1)}" y="${plotBottom + 46}" text-anchor="middle" font-family="${FONT_SANS}, sans-serif" font-size="34" fill="${MUTED}">${item.year}</text>`;
+  }).join("");
   const zero = yMin < 0 && yMax > 0
     ? `<line x1="${plotLeft}" y1="${yOf(0).toFixed(1)}" x2="${plotRight}" y2="${yOf(0).toFixed(1)}" stroke="${MUTED}" stroke-width="1.5" stroke-dasharray="4 5"/>`
     : "";
-  const legendY = y + 8;
-  const legend = `<line x1="${plotLeft}" y1="${legendY}" x2="${plotLeft + 36}" y2="${legendY}" stroke="${itemColor}" stroke-width="4" stroke-linecap="round"/><text x="${plotLeft + 46}" y="${legendY + 6}" font-family="${FONT_SANS}, sans-serif" font-size="20" fill="${INK}">${escapeXml(card.name)}</text>
-    <line x1="${plotLeft + 280}" y1="${legendY}" x2="${plotLeft + 316}" y2="${legendY}" stroke="${CPI_LINE}" stroke-width="3" stroke-dasharray="10 7" stroke-linecap="round"/><text x="${plotLeft + 326}" y="${legendY + 6}" font-family="${FONT_SANS}, sans-serif" font-size="20" fill="${INK}">Overall prices (CPI)</text>`;
-  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="12" fill="${CARD}" stroke="${HAIRLINE}"/>
-    ${legend}
+  const gutterMask = `<rect x="${(plotRight + 2).toFixed(1)}" y="${(y + 2).toFixed(1)}" width="${(x + width - plotRight - 4).toFixed(1)}" height="${(plotBottom - y - 2).toFixed(1)}" fill="${CARD}"/>`;
+  return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="16" fill="${CARD}" stroke="${HAIRLINE}"/>
     <line x1="${plotLeft}" y1="${plotTop}" x2="${plotLeft}" y2="${plotBottom}" stroke="${GRID}"/>
     <line x1="${plotLeft}" y1="${plotBottom}" x2="${plotRight}" y2="${plotBottom}" stroke="${GRID}"/>
-    ${grid}${zero}${cpiPath}${itemPath}${labelMarkup}${yearMarkup}`;
+    ${grid}${zero}${cpiPath}${itemPath}${gutterMask}${labelMarkup}${yearMarkup}`;
 }
 
 function strokeSeries(
@@ -500,11 +688,11 @@ function strokeSeries(
     if (segment.length === 1) {
       const point = segment[0];
       if (!point) return "";
-      return `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="4" fill="${color}"/>`;
+      return `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="5" fill="${color}"/>`;
     }
     const commands = segment.map((point, index) => `${index === 0 ? "M" : "L"}${xOf(point.date).toFixed(1)},${yOf(point.value).toFixed(1)}`).join(" ");
     const dots = frequency === "irregular"
-      ? segment.map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="4.5" fill="${color}"/>`).join("")
+      ? segment.map((point) => `<circle cx="${xOf(point.date).toFixed(1)}" cy="${yOf(point.value).toFixed(1)}" r="5.5" fill="${color}"/>`).join("")
       : "";
     return `<path d="${commands}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"${dashAttr}/>${dots}`;
   }).join("");
@@ -543,10 +731,10 @@ function boxAt(
   baseline: number,
   fontSize: number,
   mono = false,
-  anchor: "start" | "end" = "start",
+  anchor: "start" | "end" | "middle" = "start",
 ): TextBox {
   const width = textWidth(text, fontSize, mono);
-  const left = anchor === "end" ? x - width : x;
+  const left = anchor === "end" ? x - width : anchor === "middle" ? x - width / 2 : x;
   return {
     id,
     text,
@@ -557,19 +745,66 @@ function boxAt(
   };
 }
 
-function shortName(name: string): string {
-  if (/ground beef/i.test(name)) return "Beef";
-  if (/ai tokens/i.test(name)) return "Tokens";
-  if (/mortgage/i.test(name)) return "Mortgage";
-  if (/new-home/i.test(name)) return "Homes";
-  const first = name.trim().split(/\s+/)[0] ?? name;
-  return first.length <= 12 ? first : first.slice(0, 10);
+function formatSignedLabel(value: number): string {
+  const sign = value < 0 ? "−" : "+";
+  return `${sign}${formatMagnitude(value)}`;
 }
 
-function plainUnits(series: Series): string {
+function endLabelLines(name: string, value: string, maxWidth: number): string[] {
+  const combined = `${name} ${value}`;
+  if (textWidth(combined, 30) <= maxWidth) return [combined];
+  return [...wrapText(name, maxWidth, 30), value];
+}
+
+function footerLines(
+  windowLine: string,
+  unitsLine: string,
+  sourceLine: string,
+  updatedLine: string,
+  gapNote: string,
+  credit: string,
+): string[] {
+  const lines = [`${windowLine} · ${unitsLine}`];
+  const sourceUpdated = `${sourceLine} · ${updatedLine}`;
+  if (textWidth(sourceUpdated, 28, true) <= SHARE_WIDTH - PAD * 2) lines.push(sourceUpdated);
+  else lines.push(sourceLine, updatedLine);
+  const extra = [gapNote, credit].filter(Boolean).join(" · ");
+  if (extra) lines.push(extra);
+  return lines;
+}
+
+function sourceFooter(series: Series): string {
+  const item = shortOrg(series.source_org);
+  if (/bureau of labor statistics/i.test(series.source_org)) return `Source: ${item}`;
+  return `Source: ${item} · CPI from BLS`;
+}
+
+function shortOrg(org: string): string {
+  if (/bureau of labor statistics/i.test(org)) return "BLS";
+  if (/energy information administration/i.test(org)) return "EIA";
+  if (/federal housing finance/i.test(org)) return "FHFA";
+  if (/census bureau and freddie mac/i.test(org)) return "Census and Freddie Mac";
+  if (/ahrq/i.test(org) && /census/i.test(org)) return "AHRQ and Census";
+  if (/census bureau/i.test(org)) return "Census";
+  if (/vendor pricing/i.test(org)) return "vendor pricing pages";
+  if (/epoch ai/i.test(org)) return "Epoch AI";
+  if (/bureau of economic analysis/i.test(org)) return "BEA";
+  return org.replace(/^U\.S\.\s+/, "");
+}
+
+function plainUnits(series: Series, id: string): string {
+  if (id === "beef") return "U.S. average price per pound";
+  if (id === "eggs") return "U.S. average price per dozen";
+  if (id === "electricity") return "U.S. average price per kilowatt-hour";
+  if (id === "gasoline") return "U.S. average price per gallon";
+  if (id === "mortgage-payment-median-home") return "monthly payment";
+  if (id === "health-insurance-premiums-family") return "yearly family premium";
+  if (id === "health-insurance-employee-share-family") return "yearly worker share of a family premium";
+  if (id === "new-home-price") return "U.S. median price";
+  if (id === HERO_LLM_ID) return "price per 1M tokens";
+  if (id === CPI_SHARE_ID || isIndexUnits(series.units)) return "U.S. price index";
   if (/\$\/year/i.test(series.units)) return "U.S. dollars a year";
-  if (UNIT_PHRASE[series.id]) return capitalize(UNIT_PHRASE[series.id]);
-  if (isIndexUnits(series.units)) return "Price index";
+  if (UNIT_PHRASE[id]) return `U.S. average price ${UNIT_PHRASE[id]}`;
   if (/dollar|usd/i.test(series.units)) return "U.S. dollars";
   return series.units;
 }
@@ -587,13 +822,14 @@ function lapseNote(series: Series, cpi: Series): string {
   if (!own) return "";
   const noted = own.note?.trim()
     || cpi.observations.find((observation) => observation.date.startsWith("2025-10") && observation.note)?.note?.trim()
-    || "Data unavailable due to the 2025 lapse in appropriations";
-  return `October 2025: ${noted}.`;
+    || "";
+  if (/lapse/i.test(noted)) return "Oct 2025: no published value";
+  return noted ? `Oct 2025: ${noted}` : "Oct 2025: no published value";
 }
 
 function creditLine(series: Series): string {
   if (/epoch ai/i.test(series.source_org) || /creativecommons.org\/licenses\/by\/4.0/i.test(series.method_notes)) {
-    return "Credit Epoch AI, CC BY 4.0.";
+    return "Epoch AI, CC BY 4.0";
   }
   return "";
 }
@@ -605,6 +841,20 @@ function formatWindowDate(date: string, frequency: string): string {
     return Number.isFinite(day) ? `${month} ${day}, ${date.slice(0, 4)}` : formatMonth(date);
   }
   return formatPeriod(date, frequency);
+}
+
+function formatShortWindow(date: string, frequency: string): string {
+  if (frequency === "weekly" || frequency === "daily" || frequency === "irregular") {
+    return formatWindowDate(date, frequency);
+  }
+  if (frequency === "annual") return date.slice(0, 4);
+  if (frequency === "quarterly") return formatPeriod(date, frequency);
+  return formatShortMonth(date);
+}
+
+function formatShortMonth(date: string): string {
+  const month = SHORT_MONTHS[Number(date.slice(5, 7)) - 1] ?? date;
+  return `${month} ${date.slice(0, 4)}`;
 }
 
 function formatShortDate(date: string): string {
@@ -627,10 +877,6 @@ function periodStart(date: string, frequency: string): string {
 
 function dayNumber(date: string): number {
   return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86400000;
-}
-
-function capitalize(value: string): string {
-  return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
 function escapeXml(value: string): string {
