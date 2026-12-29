@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { renderOgPng } from "../src/brand/og.ts";
+import { renderSharePngs } from "../src/brand/share-card.ts";
 import type { FrontierFile, FrontierLeadersFile } from "../src/llm/types.ts";
 import type { Series } from "../src/schema/index.ts";
 import { FAN_SIZES, FAN_WINDOWS, fanChart, loadFanCatalog } from "../src/chart/fan.ts";
@@ -85,6 +86,12 @@ await writeFile(path.join(dist, "theme.js"), themeScript);
 await writeFile(path.join(dist, board.path), board.json);
 await writeFile(path.join(dist, "favicon.svg"), await readFile(path.join(root, "src/brand/favicon.svg")));
 await writeFile(path.join(dist, "og.png"), renderOgPng(series));
+const shareCards = renderSharePngs(series);
+for (const card of shareCards) {
+  const target = path.join(dist, card.path);
+  await mkdir(path.dirname(target), { recursive: true });
+  await writeFile(target, card.png);
+}
 await writeFile(path.join(dist, "sitemap.xml"), renderSitemap(pages));
 for (const page of pages) {
   const target = path.join(dist, page.path);
