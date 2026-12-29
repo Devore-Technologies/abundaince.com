@@ -6,12 +6,12 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
-import { boardCompareChart, miniSparkline } from "../src/chart/index.ts";
+import { boardCompareChart, firstPublished, lastPublished, miniSparkline } from "../src/chart/index.ts";
 import type { Series } from "../src/schema/index.ts";
-import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, sortBoardRows } from "../src/templates/board.ts";
-import { annualizedPercent, changeFromBoardRange, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate, sortKey, spanYears } from "../src/templates/board-range.ts";
+import { BOARD_IDS, boardDataFile, boardRows, formatBoardMoney, renderPriceBoard, sortBoardRows } from "../src/templates/board.ts";
+import { alignedItemCpi, annualizedPercent, changeFromBoardRange, changeFromRange, fedTargetPace, formatAnnualRate, rangeFromDate, sortKey, spanYears } from "../src/templates/board-range.ts";
 import { basketScript, boardScript, chartScript, fanScript, renderSite, stylesheet, themeScript, whereAiScript } from "../src/templates/index.ts";
-import { changeSince, formatMagnitude, heroComparison, HERO_AI_ID, HERO_LLM_ID } from "../src/templates/stats.ts";
+import { changeSince, formatMagnitude, heroComparison, HERO_AI_ID, HERO_LLM_ID, percentChange } from "../src/templates/stats.ts";
 import { availableSeries } from "./support.ts";
 import { validateSeries } from "../src/validate/index.ts";
 
@@ -39,6 +39,99 @@ function ticker(html: string, id: string): string {
   assert.ok(article >= 0 && end > article, id);
   return html.slice(article, end + "</article>".length);
 }
+
+function tickerPrice(row: string): string {
+  return row.match(/class="ticker-value(?: [^"]*)?">([^<]+)/)?.[1] ?? "";
+}
+
+function tickerPercent(row: string): string {
+  const pill = row.match(/class="change-pill[^"]*">\s*<span[^>]*>[^<]*<\/span>\s*([^<]+)/)?.[1]?.trim();
+  if (pill) return pill;
+  return row.match(/class="ticker-value (?:cheaper|pricier)">\s*<span[^>]*>[^<]*<\/span>\s*([^<]+)/)?.[1]?.trim() ?? "";
+}
+
+function chartEndPercent(row: string, name: string): string {
+  const labels = [...row.matchAll(/class="line-label"[^>]*>([^<]+)/g)].map((match) => match[1] ?? "");
+  const hit = labels.find((label) => label.startsWith(`${name} `) || label.startsWith("Tokens "));
+  return hit?.split(/\s+/).at(-1) ?? "";
+}
+
+describe("price board latest sourced price", () => {
+  it("prints the latest token price on the static row when CPI ends in an earlier month", () => {
+    const llm = availableSeries({
+      id: HERO_LLM_ID,
+      title: "Cheapest blended token price, GPT-3 level",
+      section: "ai-deflation",
+      units: "USD per 1M tokens",
+      frequency: "irregular",
+      observations: [
+        { date: "2021-11-20", value: 50, provenance: "derived" },
+        { date: "2025-06-01", value: 1, provenance: "derived" },
+        { date: "2025-07-15", value: 0.5, provenance: "derived" },
+      ],
+    });
+    const cpi = availableSeries({
+      id: "cpi-u-headline",
+      title: "Headline CPI",
+      section: "cpi",
+      units: "Index 1982-84=100",
+      frequency: "monthly",
+      observations: [
+        { date: "2021-11-01", value: 200, provenance: "source" },
+        { date: "2025-06-01", value: 240, provenance: "source" },
+      ],
+    });
+    const html = renderPriceBoard(new Map([[llm.id, llm], [cpi.id, cpi]]));
+    const row = ticker(html, HERO_LLM_ID);
+    const latestPrice = `${formatBoardMoney(0.5)}/1M tok`;
+    const latestPercent = `−${formatMagnitude(percentChange(50, 0.5))}`;
+    const stalePrice = `${formatBoardMoney(1)}/1M tok`;
+    assert.equal(tickerPrice(row), latestPrice);
+    assert.equal(tickerPercent(row), latestPercent);
+    assert.equal(chartEndPercent(row, "Tokens"), latestPercent);
+    assert.equal(row.includes(stalePrice), false, "static row must not keep the last CPI-month token price");
+    const aligned = alignedItemCpi(llm, cpi, "2021-11-01");
+    assert.ok(aligned);
+    assert.equal(aligned.endDate, "2025-06-01");
+    assert.match(row, new RegExp(`CPI \\+${formatMagnitude(aligned.cpiPercent).replace(".", "\\.")}`));
+  });
+
+  it("keeps every board row's static ticker and chart end label on that series' latest published point", async () => {
+    const series = await loadSeries();
+    const pages = renderSite(series);
+    const home = pages.find((page) => page.path === "index.html");
+    assert.ok(home);
+    const byId = new Map(series.map((item) => [item.id, item]));
+    const cpi = byId.get("cpi-u-headline");
+    assert.ok(cpi);
+    for (const id of BOARD_IDS) {
+      const item = byId.get(id);
+      if (!item || item.status !== "available") continue;
+      const from = id === HERO_LLM_ID ? "2021-11-01" : "2020-01-01";
+      const start = firstPublished(item, from);
+      const end = lastPublished(item);
+      assert.ok(start && end, id);
+      const row = ticker(home.html, id);
+      const percent = percentChange(start.value, end.value);
+      const signed = `${percent < 0 ? "−" : "+"}${formatMagnitude(percent)}`;
+      assert.equal(tickerPercent(row), signed, `${id} static percent`);
+      const endName = id === HERO_LLM_ID ? "Tokens" : undefined;
+      if (endName) assert.equal(chartEndPercent(row, endName), signed, `${id} chart end label`);
+      if (!/^index/i.test(item.units.trim())) {
+        const unit = id === HERO_LLM_ID ? "/1M tok" : "";
+        if (unit) assert.equal(tickerPrice(row), `${formatBoardMoney(end.value)}${unit}`, `${id} static price`);
+      }
+      const aligned = alignedItemCpi(item, cpi, from);
+      if (aligned) {
+        assert.match(
+          row,
+          new RegExp(`CPI ${aligned.cpiPercent < 0 ? "−" : "\\+"}${formatMagnitude(aligned.cpiPercent).replace(".", "\\.")}`),
+          `${id} CPI comparison`,
+        );
+      }
+    }
+  });
+});
 
 describe("board money", () => {
   it("prints whole dollars, two-decimal small dollars, and grouped mortgage-scale amounts", () => {
@@ -305,8 +398,10 @@ describe("snappy price board", () => {
     assert.match(eggsRow, / hidden/);
 
     const tokenRow = ticker(html, HERO_LLM_ID);
+    const tokenEnd = lastPublished(llm);
+    assert.ok(tokenEnd);
     assert.match(tokenRow, /AI tokens/);
-    assert.match(tokenRow, /\$0\.20\/1M tok/);
+    assert.match(tokenRow, new RegExp(`${formatBoardMoney(tokenEnd.value).replaceAll("$", "\\$")}/1M tok`));
     assert.match(tokenRow, /class="change-pill cheaper"/);
     assert.match(tokenRow, /\$60 per 1M tokens in November 2021/);
     assert.match(tokenRow, /Data starts Nov 2021/);
