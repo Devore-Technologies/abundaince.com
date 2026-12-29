@@ -57,7 +57,15 @@ export interface FrontierModel {
   link: string;
 }
 
-/** An ECI record-setter left off the priced plot because Epoch published no price. */
+export type FrontierOmittedReason = "no published price" | `no longer in Epoch AI data as of ${string}`;
+
+export const DROPPED_EPOCH_REASON = /^no longer in Epoch AI data as of \d{4}-\d{2}-\d{2}$/;
+
+export function isDroppedEpochReason(reason: string): boolean {
+  return DROPPED_EPOCH_REASON.test(reason);
+}
+
+/** A model left off the priced plot: no published price, or Epoch no longer lists it. */
 export interface FrontierOmitted {
   id_model_version: string;
   name: string;
@@ -66,7 +74,7 @@ export interface FrontierOmitted {
   eci: number;
   eci_ci_low: number | null;
   eci_ci_high: number | null;
-  reason: "no published price";
+  reason: FrontierOmittedReason;
 }
 
 export interface FrontierFile {

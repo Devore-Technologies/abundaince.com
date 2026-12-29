@@ -4,7 +4,7 @@
  */
 
 import { blendPrice } from "../llm/derive.ts";
-import type { FrontierFile, FrontierModel, FrontierOmitted } from "../llm/types.ts";
+import { isDroppedEpochReason, type FrontierFile, type FrontierModel, type FrontierOmitted, type FrontierOmittedReason } from "../llm/types.ts";
 import { isIsoDate } from "../schema/index.ts";
 import { parseCsv } from "./epoch.ts";
 import { parseFredUpdatedLabel } from "./parse.ts";
@@ -14,6 +14,15 @@ const PAGE_URL = "https://epoch.ai/eci";
 const CSV_URL = "https://epoch.ai/data/benchmarked_models.csv";
 const LICENSE_URL = "https://creativecommons.org/licenses/by/4.0/";
 const BLEND_FORMULA = "(3 * input + output) / 4";
+function listNames(names: readonly string[]): string {
+  if (names.length === 1) return names[0] ?? "";
+  return `${names.slice(0, -1).join(", ")}, and ${names.at(-1)}`;
+}
+
+function droppedReason(previous: string | undefined, retrieved: string): FrontierOmittedReason {
+  if (previous && isDroppedEpochReason(previous)) return previous as FrontierOmittedReason;
+  return `no longer in Epoch AI data as of ${retrieved}`;
+}
 
 function round6(value: number): number {
   return Math.round(value * 1_000_000) / 1_000_000;
@@ -50,7 +59,12 @@ interface ScoredRow {
   link: string;
 }
 
-export function buildFrontierFile(csvText: string, lastUpdated: string, retrieved: string): FrontierFile {
+export function buildFrontierFile(
+  csvText: string,
+  lastUpdated: string,
+  retrieved: string,
+  previous?: Pick<FrontierFile, "models" | "omitted_record_setters">,
+): FrontierFile {
   const table = parseCsv(csvText);
   if (table.length < 2) throw new Error("Epoch frontier CSV has no observations");
   const header = table[0];
@@ -148,7 +162,7 @@ export function buildFrontierFile(csvText: string, lastUpdated: string, retrieve
     return left.id_model_version < right.id_model_version ? -1 : 1;
   });
 
-  return {
+  const file: FrontierFile = {
     schema_version: 1,
     source_org: "Epoch AI",
     source_url: PAGE_URL,
@@ -174,6 +188,87 @@ export function buildFrontierFile(csvText: string, lastUpdated: string, retrieve
     models,
     omitted_record_setters: omitted,
   };
+  return omitMissingPreviousModels(file, previous, new Set(scored.map((row) => row.id)));
+}
+
+/** Record models from the previous file that this Epoch copy no longer scores. Do not keep their stale scores on the plot. */
+export function omitMissingPreviousModels(
+  file: FrontierFile,
+  previous: Pick<FrontierFile, "models" | "omitted_record_setters"> | undefined,
+  presentIds?: Set<string>,
+): FrontierFile {
+  if (!previous) return file;
+  const kept = presentIds ?? new Set([
+    ...file.models.map((model) => model.id_model_version),
+    ...file.omitted_record_setters.map((model) => model.id_model_version),
+  ]);
+  const omitted = [...file.omitted_record_setters];
+  const seen = new Set(omitted.map((model) => model.id_model_version));
+  for (const model of file.models) seen.add(model.id_model_version);
+
+  const droppedNames: string[] = [];
+  const droppedRecordNames: string[] = [];
+  const previousRows: {
+    id_model_version: string;
+    name: string;
+    organization: string;
+    released: string;
+    eci: number;
+    eci_ci_low: number | null;
+    eci_ci_high: number | null;
+    reason?: string;
+    record_setter?: boolean;
+  }[] = [
+    ...previous.models,
+    ...previous.omitted_record_setters,
+  ];
+
+  for (const row of previousRows) {
+    if (kept.has(row.id_model_version) || seen.has(row.id_model_version)) continue;
+    seen.add(row.id_model_version);
+    const wasRecord = "record_setter" in row ? row.record_setter === true : row.reason === "no published price";
+    omitted.push({
+      id_model_version: row.id_model_version,
+      name: row.name,
+      organization: row.organization,
+      released: row.released,
+      eci: row.eci,
+      eci_ci_low: row.eci_ci_low,
+      eci_ci_high: row.eci_ci_high,
+      reason: droppedReason(row.reason, file.retrieved),
+    });
+    droppedNames.push(row.name);
+    if (wasRecord) droppedRecordNames.push(row.name);
+  }
+
+  if (droppedNames.length === 0) return file;
+
+  omitted.sort((left, right) => {
+    const leftDropped = isDroppedEpochReason(left.reason);
+    const rightDropped = isDroppedEpochReason(right.reason);
+    if (leftDropped !== rightDropped) return leftDropped ? 1 : -1;
+    if (left.released !== right.released) return left.released < right.released ? -1 : 1;
+    if (left.eci !== right.eci) return left.eci - right.eci;
+    return left.id_model_version < right.id_model_version ? -1 : 1;
+  });
+
+  const asOf = droppedReason(undefined, file.retrieved);
+  const dropNote = [
+    `Models previously recorded that Epoch AI no longer lists are ${listNames(droppedNames)}.`,
+    `Their stale scores are not plotted.`,
+    `Reason: ${asOf}.`,
+    droppedRecordNames.length > 0
+      ? `Among them, ${listNames(droppedRecordNames)} had been a new top score.`
+      : "",
+  ].filter(Boolean).join(" ");
+  const credit = "Epoch AI publishes this under the Creative Commons Attribution 4.0 license";
+  const notes = file.method_notes.includes(dropNote)
+    ? file.method_notes
+    : file.method_notes.includes(credit)
+      ? file.method_notes.replace(credit, `${dropNote} ${credit}`)
+      : `${file.method_notes} ${dropNote}`;
+
+  return { ...file, omitted_record_setters: omitted, method_notes: notes };
 }
 
 export function readFrontierUpdated(html: string): string {
@@ -193,11 +288,14 @@ export function readFrontierUpdated(html: string): string {
   return parseFredUpdatedLabel(match[1].replace(/\./g, ""));
 }
 
-export async function fetchFrontierFile(retrieved = new Date().toISOString().slice(0, 10)): Promise<FrontierFile> {
+export async function fetchFrontierFile(
+  retrieved = new Date().toISOString().slice(0, 10),
+  previous?: Pick<FrontierFile, "models" | "omitted_record_setters">,
+): Promise<FrontierFile> {
   const page = await request(PAGE_URL, "text/html");
   const lastUpdated = readFrontierUpdated(await page.text());
   const csv = await request(CSV_URL, "text/csv");
-  return buildFrontierFile(await csv.text(), lastUpdated, retrieved);
+  return buildFrontierFile(await csv.text(), lastUpdated, retrieved, previous);
 }
 
 async function request(url: string, accept: string): Promise<Response> {

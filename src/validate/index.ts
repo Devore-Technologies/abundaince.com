@@ -3,6 +3,7 @@
 import { FAN_SPECS, SMARTPHONES_ID } from "../schema/index.ts";
 import { blendPrice } from "../llm/derive.ts";
 import { ADA_FALLBACK_NOTE, deriveLeaderMonths, deriveYearlyAnchors, monthsFrom } from "../llm/frontier-leaders.ts";
+import { isDroppedEpochReason } from "../llm/types.ts";
 import type { FrontierLeaderMonth, FrontierLeaderTransition, FrontierLeadersFile, FrontierModel, FrontierOmitted } from "../llm/types.ts";
 import { FREQUENCIES, SECTION_IDS, addMonths, isIsoDate } from "../schema/index.ts";
 
@@ -292,14 +293,16 @@ export function validateFrontierFile(input: unknown): string[] {
     } else {
       seen.add(model.id_model_version);
     }
-    if (model.reason !== "no published price") errors.push(`${id}: omitted reason must be no published price`);
+    if (model.reason !== "no published price" && !isDroppedEpochReason(model.reason)) {
+      errors.push(`${id}: omitted reason must be no published price or no longer in Epoch AI data as of an ISO date`);
+    }
     requireText(errors, id, "name", model.name);
     requireDate(errors, id, "released", model.released);
     if (typeof model.eci !== "number" || !Number.isFinite(model.eci)) errors.push(`${id}: eci must be a finite number`);
     if ("input_per_million" in row || "output_per_million" in row || "blend_per_million" in row) {
       errors.push(`${id}: omitted record-setter must not include a price`);
     }
-    if (typeof model.eci === "number" && typeof model.released === "string") {
+    if (typeof model.eci === "number" && typeof model.released === "string" && model.reason === "no published price") {
       events.push({ id, released: model.released, eci: model.eci, flagged: true });
     }
   }

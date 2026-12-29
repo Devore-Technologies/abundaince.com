@@ -11,9 +11,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import { fetchFrontierFile } from "../src/fetch/epoch-frontier.ts";
+import { readStoredJson } from "../src/fetch/stored.ts";
 import { deriveTokenSeries } from "../src/llm/derive.ts";
 import { parseAnthropicPrices, parseDeepSeekPrices, parseGooglePrices, parseGrokPrice, parseOpenAiStandard, type ParsedPrice } from "../src/llm/parse.ts";
-import type { BenchmarkScore, ThresholdFile, TokenPrice } from "../src/llm/types.ts";
+import type { BenchmarkScore, FrontierFile, ThresholdFile, TokenPrice } from "../src/llm/types.ts";
 import { validateFrontierFile, validateSeries } from "../src/validate/index.ts";
 
 const USER_AGENT = "abundAInce-fetch/0.1 (public price tracker; weekly vendor price refresh)";
@@ -152,7 +153,8 @@ async function main(): Promise<void> {
     return 0;
   });
   await writeFile(path.join(root, "data/llm/prices.json"), `${JSON.stringify(prices, null, 2)}\n`);
-  const frontier = await fetchFrontierFile(today);
+  const previousFrontier = await readStoredJson<FrontierFile>(path.join(root, "data/llm/frontier.json"));
+  const frontier = await fetchFrontierFile(today, previousFrontier);
   const frontierErrors = validateFrontierFile(frontier);
   if (frontierErrors.length > 0) {
     console.error(frontierErrors.join("\n"));

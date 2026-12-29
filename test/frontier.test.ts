@@ -164,6 +164,51 @@ describe("Epoch frontier file", () => {
     assert.equal(file.models.some((model) => model.id_model_version === "gpt-ada_max"), false);
   });
 
+  it("records previously shown models that Epoch no longer lists, and does not chart their stale scores", () => {
+    const previous = sampleFrontier();
+    previous.models.push({
+      id_model_version: "gpt-3.5-turbo-0125",
+      name: "GPT-3.5 Turbo (Jan 2024)",
+      organization: "OpenAI",
+      released: "2024-01-25",
+      eci: 111.47,
+      eci_ci_low: 105.62,
+      eci_ci_high: 116.4,
+      input_per_million: 0.5,
+      output_per_million: 1.5,
+      blend_per_million: 0.75,
+      record_setter: false,
+      link: "https://platform.openai.com/docs/models/gpt-3.5-turbo",
+    });
+    const file = buildFrontierFile(sampleCsv(), "2026-12-28", "2026-12-28", previous);
+    assert.equal(file.models.some((model) => model.id_model_version === "gpt-3.5-turbo-0125"), false);
+    const dropped = file.omitted_record_setters.find((model) => model.id_model_version === "gpt-3.5-turbo-0125");
+    assert.ok(dropped);
+    assert.equal(dropped.reason, "no longer in Epoch AI data as of 2026-12-28");
+    assert.equal(dropped.name, "GPT-3.5 Turbo (Jan 2024)");
+    assert.equal("input_per_million" in dropped, false);
+    assert.match(file.method_notes, /GPT-3\.5 Turbo \(Jan 2024\)/);
+    assert.match(file.method_notes, /no longer in Epoch AI data as of 2026-12-28/);
+    assert.equal(/stale scores are not plotted/i.test(file.method_notes), true);
+    assert.deepEqual(validateFrontierFile(file), []);
+  });
+
+  it("names a dropped record-setter in the method notes and still does not plot it", () => {
+    const previous = sampleFrontier();
+    const csv = sampleCsv()
+      .split("\n")
+      .filter((line) => !line.includes("claude-3-5-sonnet"))
+      .join("\n");
+    const file = buildFrontierFile(csv, "2026-12-28", "2026-12-28", previous);
+    assert.equal(file.models.some((model) => model.id_model_version === "claude-3-5-sonnet"), false);
+    const dropped = file.omitted_record_setters.find((model) => model.id_model_version === "claude-3-5-sonnet");
+    assert.ok(dropped);
+    assert.equal(dropped.reason, "no longer in Epoch AI data as of 2026-12-28");
+    assert.match(file.method_notes, /Claude 3\.5 Sonnet/);
+    assert.match(file.method_notes, /had been a new top score/);
+    assert.deepEqual(validateFrontierFile(file), []);
+  });
+
   it("reads the CC BY license and Updated date from the Epoch ECI page", () => {
     const html = [
       '<link rel="preload" as="fetch" href="/data/benchmarked_models.csv">',
@@ -285,6 +330,37 @@ describe("committed Epoch frontier file", () => {
     assert.equal(file.license, "CC BY 4.0");
     assert.equal(file.csv_url, "https://epoch.ai/data/benchmarked_models.csv");
   });
+
+  it("records the three models Epoch stopped listing, instead of dropping them silently", async () => {
+    const file = JSON.parse(await readFile(path.join(process.cwd(), "data/llm/frontier.json"), "utf8")) as FrontierFile;
+    const dropped = ["gpt-3.5-turbo-0125", "claude-opus-4-6_120K", "gpt-5.4-pro-2026-03-05_none"];
+    for (const id of dropped) {
+      assert.equal(file.models.some((model) => model.id_model_version === id), false, id);
+      const row = file.omitted_record_setters.find((model) => model.id_model_version === id);
+      assert.ok(row, id);
+      assert.equal(row.reason, "no longer in Epoch AI data as of 2026-12-28", id);
+    }
+    assert.match(file.method_notes, /GPT-3\.5 Turbo \(Jan 2024\)/);
+    assert.match(file.method_notes, /Claude Opus 4\.6 \(120k thinking\)/);
+    assert.match(file.method_notes, /GPT-5\.4 Pro \(no thinking\)/);
+    assert.match(file.method_notes, /no longer in Epoch AI data as of 2026-12-28/);
+    const directory = path.join(process.cwd(), "data", "series");
+    const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+    const series: Series[] = [];
+    for (const seriesFile of files) series.push(JSON.parse(await readFile(path.join(directory, seriesFile), "utf8")) as Series);
+    const pages = renderSite(series, file);
+    const ai = pages.find((page) => page.path === "ai-deflation/index.html");
+    assert.ok(ai);
+    assert.match(ai.html, /previously recorded/);
+    assert.match(ai.html, /GPT-3\.5 Turbo \(Jan 2024\)/);
+    assert.match(ai.html, /Claude Opus 4\.6 \(120k thinking\)/);
+    assert.match(ai.html, /GPT-5\.4 Pro \(no thinking\)/);
+    assert.match(ai.html, /no longer in Epoch AI data as of 2026-12-28/);
+    const chart = frontierToChart(file, { size: 360 });
+    for (const id of dropped) {
+      assert.equal(chart.points.some((point) => point.modelId === id), false, id);
+    }
+  });
 });
 
 describe("Getting cheaper page", () => {
@@ -310,6 +386,13 @@ describe("Getting cheaper page", () => {
     assert.match(ai.html, /LLaMA-65B/);
     assert.match(ai.html, /GPT-Ada/);
     assert.match(ai.html, /no published price/);
+    const method = pages.find((page) => page.path === "methodology/index.html");
+    assert.ok(method);
+    assert.match(method.html, /GPT-3\.5 Turbo \(Jan 2024\)/);
+    assert.match(method.html, /Claude Opus 4\.6 \(120k thinking\)/);
+    assert.match(method.html, /GPT-5\.4 Pro \(no thinking\)/);
+    assert.match(method.html, /as of 2026-12-28/);
+    assert.match(method.html, /stale scores are not plotted/);
     assert.match(ai.html, /\(3 × input \+ output\) \/ 4/);
     assert.match(ai.html, /class="chart-legend"/);
     assert.match(ai.html, /kind":"frontier"/);
@@ -319,5 +402,35 @@ describe("Getting cheaper page", () => {
     const listed = SECTION_PAGES.find((section) => section.id === "ai-deflation")?.seriesIds ?? [];
     assert.equal(listed[0], "llm-token-mmlu-gpt3-blend");
     assert.equal(listed[3], "llm-token-mmlu-gpt4-blend");
+  });
+
+  it("names models Epoch stopped listing in the frontier caption", async () => {
+    const directory = path.join(process.cwd(), "data", "series");
+    const files = (await readdir(directory)).filter((name) => name.endsWith(".json")).sort();
+    const series: Series[] = [];
+    for (const file of files) series.push(JSON.parse(await readFile(path.join(directory, file), "utf8")) as Series);
+    const previous = sampleFrontier();
+    previous.models.push({
+      id_model_version: "gpt-3.5-turbo-0125",
+      name: "GPT-3.5 Turbo (Jan 2024)",
+      organization: "OpenAI",
+      released: "2024-01-25",
+      eci: 111.47,
+      eci_ci_low: 105.62,
+      eci_ci_high: 116.4,
+      input_per_million: 0.5,
+      output_per_million: 1.5,
+      blend_per_million: 0.75,
+      record_setter: false,
+      link: "https://platform.openai.com/docs/models/gpt-3.5-turbo",
+    });
+    const frontier = buildFrontierFile(sampleCsv(), "2026-12-28", "2026-12-28", previous);
+    const ai = renderSite(series, frontier).find((page) => page.path === "ai-deflation/index.html");
+    assert.ok(ai);
+    assert.match(ai.html, /previously recorded/);
+    assert.match(ai.html, /GPT-3\.5 Turbo \(Jan 2024\)/);
+    assert.match(ai.html, /no longer in Epoch AI data as of 2026-12-28/);
+    const chart = frontierToChart(frontier, { size: 360 });
+    assert.equal(chart.points.some((point) => point.modelId === "gpt-3.5-turbo-0125"), false);
   });
 });

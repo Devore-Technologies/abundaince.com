@@ -10,7 +10,7 @@
   "retrieved": "2026-12-28",
   "units": "ECI and USD per 1M blended tokens",
   "blend_formula": "(3 * input + output) / 4",
-  "method_notes": "Copied on 2026-12-28 from Epoch AI’s benchmarked models file at https://epoch.ai/data/benchmarked_models.csv. The ECI page is https://epoch.ai/eci. Each row is one id_model_version with a published ECI score, a published input price, a published output price, and a version release date. Variants are kept as separate rows. They are not averaged. A missing ECI, price, or date is left out. No number is interpolated. The blended price is derived as (3 * input + output) / 4, in USD per 1M tokens. A new top score is a model version whose ECI is a new all-time high on its release date, among versions with a published ECI and date. Record-setters with no published input or output price are listed separately and are not drawn on the cost panel. Epoch AI publishes this under the Creative Commons Attribution 4.0 license, https://creativecommons.org/licenses/by/4.0/. Credit Epoch AI.",
+  "method_notes": "Copied on 2026-12-28 from Epoch AI’s benchmarked models file at https://epoch.ai/data/benchmarked_models.csv. The ECI page is https://epoch.ai/eci. Each row is one id_model_version with a published ECI score, a published input price, a published output price, and a version release date. Variants are kept as separate rows. They are not averaged. A missing ECI, price, or date is left out. No number is interpolated. The blended price is derived as (3 * input + output) / 4, in USD per 1M tokens. A new top score is a model version whose ECI is a new all-time high on its release date, among versions with a published ECI and date. Record-setters with no published input or output price are listed separately and are not drawn on the cost panel. Models previously recorded that Epoch AI no longer lists are GPT-3.5 Turbo (Jan 2024), Claude Opus 4.6 (120k thinking), and GPT-5.4 Pro (no thinking). Their stale scores are not plotted. Reason: no longer in Epoch AI data as of 2026-12-28. Epoch AI publishes this under the Creative Commons Attribution 4.0 license, https://creativecommons.org/licenses/by/4.0/. Credit Epoch AI.",
   "models": [
     {
       "id_model_version": "gpt-4-0314",
@@ -8881,6 +8881,36 @@
       "eci_ci_low": 172.58,
       "eci_ci_high": 182.73,
       "reason": "no published price"
+    },
+    {
+      "id_model_version": "gpt-3.5-turbo-0125",
+      "name": "GPT-3.5 Turbo (Jan 2024)",
+      "organization": "OpenAI",
+      "released": "2024-01-25",
+      "eci": 111.47,
+      "eci_ci_low": 105.62,
+      "eci_ci_high": 116.4,
+      "reason": "no longer in Epoch AI data as of 2026-12-28"
+    },
+    {
+      "id_model_version": "claude-opus-4-6_120K",
+      "name": "Claude Opus 4.6 (120k thinking)",
+      "organization": "Anthropic",
+      "released": "2026-02-05",
+      "eci": 155.99,
+      "eci_ci_low": 154.31,
+      "eci_ci_high": 157.84,
+      "reason": "no longer in Epoch AI data as of 2026-12-28"
+    },
+    {
+      "id_model_version": "gpt-5.4-pro-2026-03-05_none",
+      "name": "GPT-5.4 Pro (no thinking)",
+      "organization": "OpenAI",
+      "released": "2026-03-05",
+      "eci": 160.25,
+      "eci_ci_low": 157.81,
+      "eci_ci_high": 162.97,
+      "reason": "no longer in Epoch AI data as of 2026-12-28"
     }
   ]
 }

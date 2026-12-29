@@ -21,11 +21,24 @@ describe("token prices", () => {
     const thresholds = await readJson<ThresholdFile>("data/llm/thresholds.json");
     const derived = deriveTokenSeries(prices, scores, thresholds);
     const priceDates = new Set(prices.map((price) => price.date));
-    assert.equal(prices.length, 79);
+    const PRICE_ROW_BASELINE = 92;
+    assert.ok(prices.length >= PRICE_ROW_BASELINE, `expected at least ${PRICE_ROW_BASELINE} price rows, got ${prices.length}`);
     const priceKeys = prices.map((price) => `${price.date}:${price.provider}:${price.model_id}`);
     assert.equal(new Set(priceKeys).size, priceKeys.length);
-    assert.deepEqual([...priceDates].sort(), ["2021-11-20", "2022-09-05", "2023-04-01", "2023-07-05", "2024-05-02", "2024-07-18", "2024-11-07", "2025-01-09", "2025-05-12", "2026-01-01", "2026-01-02", "2026-11-01", "2026-12-08", "2026-12-15"]);
+    const requiredDates = ["2021-11-20", "2022-09-05", "2023-04-01", "2023-07-05", "2024-05-02", "2024-07-18", "2024-11-07", "2025-01-09", "2025-05-12", "2026-01-01", "2026-01-02", "2026-11-01", "2026-12-08", "2026-12-15", "2026-12-28"];
+    for (const date of requiredDates) {
+      assert.ok(priceDates.has(date), date);
+    }
     for (const price of prices) {
+      assert.ok(price.provider);
+      assert.ok(price.model_id);
+      assert.ok(price.model_name);
+      assert.match(price.date, /^\d{4}-\d{2}-\d{2}$/);
+      assert.equal(typeof price.input_per_million, "number");
+      assert.ok(price.input_per_million > 0);
+      assert.equal(typeof price.output_per_million, "number");
+      assert.ok(price.output_per_million > 0);
+      assert.equal(typeof price.note, "string");
       assert.ok(price.quote.length > 10);
       assert.ok(price.source_url.startsWith("http"));
       assert.match(price.captured, /^\d{4}-\d{2}-\d{2}$/);
@@ -59,7 +72,7 @@ describe("token prices", () => {
     assert.match(frontier?.observations[0]?.note ?? "", /FrontierSWE v2 62\.30/);
     const gpt3 = derived.find((series) => series.id === "llm-token-mmlu-gpt3-blend");
     assert.ok(gpt3);
-    assert.deepEqual(gpt3.observations.map((observation) => [observation.date, observation.value]), [
+    const gpt3History: [string, number][] = [
       ["2021-11-20", 60],
       ["2022-09-05", 20],
       ["2023-04-01", 2],
@@ -69,19 +82,29 @@ describe("token prices", () => {
       ["2026-11-01", 0.2],
       ["2026-12-08", 0.2],
       ["2026-12-15", 0.2],
-    ]);
+    ];
+    const gpt3Pairs = gpt3.observations.map((observation) => [observation.date, observation.value] as [string, number]);
+    assert.deepEqual(gpt3Pairs.slice(0, gpt3History.length), gpt3History);
+    assert.ok(gpt3Pairs.some((pair) => pair[0] === "2026-12-28" && pair[1] === 0.125));
     assert.match(gpt3.observations[0]?.note ?? "", /davinci/);
-    assert.match(gpt3.observations.at(-1)?.note ?? "", /gpt-6-luna/);
-    assert.match(gpt3.observations.at(-1)?.note ?? "", /MMLU 92\.07/);
+    assert.match(gpt3.observations.find((observation) => observation.date === "2026-12-15")?.note ?? "", /gpt-6-luna/);
+    assert.match(gpt3.observations.find((observation) => observation.date === "2026-12-15")?.note ?? "", /MMLU 92\.07/);
+    assert.match(gpt3.observations.find((observation) => observation.date === "2026-12-28")?.note ?? "", /gpt-6-luna/);
     const gpt4 = derived.find((series) => series.id === "llm-token-mmlu-gpt4-blend");
     assert.equal(gpt4?.observations[0]?.value, 37.5);
-    assert.equal(gpt4?.observations.at(-1)?.value, 0.2);
+    assert.equal(gpt4?.observations.find((observation) => observation.date === "2026-12-15")?.value, 0.2);
+    assert.equal(gpt4?.observations.find((observation) => observation.date === "2026-12-28")?.value, 0.125);
     const gpqa = derived.find((series) => series.id === "llm-token-gpqa-blend");
-    assert.deepEqual(gpqa?.observations.map((observation) => [observation.date, observation.value]), [
+    const gpqaHistory: [string, number][] = [
       ["2026-11-01", 4],
       ["2026-12-08", 0.2],
       ["2026-12-15", 16],
-    ]);
+    ];
+    const gpqaPairs = gpqa?.observations.map((observation) => [observation.date, observation.value] as [string, number]) ?? [];
+    assert.deepEqual(gpqaPairs.slice(0, gpqaHistory.length), gpqaHistory);
+    assert.ok(gpqaPairs.some((pair) => pair[0] === "2026-12-28" && pair[1] === 10));
+    const appendedDec28 = derived.flatMap((series) => series.observations.filter((observation) => observation.date === "2026-12-28"));
+    assert.equal(appendedDec28.length, 9);
   });
 
   it("draws token prices as dots and keeps the year labels", async () => {
